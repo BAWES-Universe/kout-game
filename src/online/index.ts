@@ -49,6 +49,9 @@ export function connect(
         clearTimeout(timer)
         onStatus('connected')
         resolve({
+          arrange: action => connection.reducers.move({
+            action: JSON.stringify(action), revision, code: room,
+          }),
           act: action => connection.reducers.move({
             action: JSON.stringify(action), revision, code: room,
           }),
@@ -59,7 +62,8 @@ export function connect(
       onState(snapshot)
     }
     const enter = (db: DbConnection) => db.reducers.enter({
-      code: room, options: ranked ? 'ranked' : JSON.stringify(options), name: profile.name, avatar: profile.avatar,
+      // A reconnect may need to recover the final result after settlement.
+      code: room, options: ranked && !ready ? 'ranked' : JSON.stringify(options), name: profile.name, avatar: profile.avatar,
     })
     const connection = DbConnection.builder()
       .withUri(uri)

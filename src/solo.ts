@@ -1,16 +1,16 @@
 import { botPlayers, chooseAction } from './game/bots'
 import {
-  act, createGame, view, type Action, type Game, type Options,
+  act, createGame, replay, view, type Action, type Game, type Options,
 } from './game/rules'
 import type { Profile, Session, Snapshot } from './session'
 
 const saveKey = 'kout.solo.v1'
 const lessonKey = 'kout.lesson.v1'
 
-function saveGame({ phase, seed, log, options }: Game, key: string, tips: boolean) {
+function saveGame({ phase, seed, log, options, commitment }: Game, key: string, tips: boolean) {
   try {
     if (phase === 'end') localStorage.removeItem(key)
-    else localStorage.setItem(key, JSON.stringify({ seed, options, log, tips }))
+    else localStorage.setItem(key, JSON.stringify({ seed, options, log, tips, commitment }))
     // Continue always prioritizes an existing match. Once the player returns
     // to it, don't bring back an abandoned lesson when the match ends.
     if (key === saveKey) localStorage.removeItem(lessonKey)
@@ -23,8 +23,7 @@ function loadGame(key: string) {
   try {
     const data = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (!data || !Array.isArray(data.log)) return
-    let game = createGame(data.options, data.seed)
-    for (const move of data.log) game = act(game, game.turn, move)
+    const game = replay(data.options, data.seed, data.log, data.commitment)
     if (game.phase !== 'end') {
       return { game, key, tips: data.tips === true && game.round === 1 && game.phase !== 'round' }
     }

@@ -15,7 +15,7 @@ import { enableEffects, locked, paint, resetTable, setCoach, updateClock, update
 import * as panel from './panels'
 import { lobby, updateVisitor, welcome } from './lobby'
 import { cachedCareer, updateCareer, showCareer, badge } from './career'
-import type { Session, Snapshot } from './session'
+import type { Seating, Session, Snapshot } from './session'
 
 const dialog = panel.dialog
 const initialCode = new URL(location.href).searchParams.get('room')
@@ -72,6 +72,7 @@ function beginTable(tips: boolean) {
   audio.scene('table')
 }
 function receive(snapshot: Snapshot) {
+  const wasWaiting = state?.lobby && state.code === snapshot.code
   if (snapshot.code && state?.code === snapshot.code) {
     const prior = state
     snapshot.players.forEach((p, seat) => {
@@ -84,9 +85,13 @@ function receive(snapshot: Snapshot) {
   }
   if (snapshot.code && snapshot.view.phase === 'end' && recent === snapshot.code) setRecent(null)
   state = snapshot
+  if (snapshot.lobby) {
+    panel.share(snapshot)
+    return
+  }
+  if (wasWaiting) dialog.close()
   observe(snapshot)
   paint(snapshot)
-  if (dialog.open && dialog.dataset.id === 'share' && snapshot.code) panel.share(snapshot)
   if (dialog.open && dialog.dataset.id === 'scores') panel.scores(snapshot)
 }
 function openSolo(mode: 'new' | 'resume' | 'lesson' = 'new', tips = false) {
@@ -147,18 +152,32 @@ async function online(code: string | null, ranked = false) {
     if (state.view.phase !== 'end') setRecent(state.code)
     storage.set('played-online', 'true')
     history.replaceState(null, '', panel.urlFor(state.code))
+    if (state.lobby) return
     dialog.close()
-    if (!code && !state.ranked) panel.share(state)
-    else if (!state.ranked) toast(t('You’re in!', 'حيّاك بالديوانية'))
+    if (!state.ranked) toast(t('You’re in!', 'حيّاك بالديوانية'))
   } catch (error) {
     status = 'connected'
     const reason = String(error)
-    const missing = reason.includes('Table not found')
+    if (ranked && reason.includes('Challenge closed')) {
+      if (code === recent) setRecent(null)
+      if (!state) paintHome()
+      panel.display(
+        'error',
+        t('That challenge ended', 'خلص هالتحدّي'),
+        `<p>${t('This didn’t use another chance.', 'ما حسبنا عليك فرصة ثانية.')}</p>
+        <button class="gold" data-do="ranked">${t('See challenges', 'شوف التحدّي')}</button>`,
+      )
+      return
+    }
+    const started = reason.includes('Table started')
+    const missing = reason.includes('Table not found') || started
     if (missing && code === recent) {
       setRecent(null)
       if (!state) paintHome()
     }
-    const problem = reason.includes('Table full')
+    const problem = started
+      ? t('The game has started. Join your friends next game.', 'بلّشوا اللعب. دش معاهم اللعبة الياية.')
+      : reason.includes('Table full')
       ? t('All seats are taken.', 'الطاولة فل، ما بقى مكان.')
       : missing
         ? t('Check the code. This table may have closed.', 'تأكّد من الرمز، يمكن سكّروا الطاولة.')
@@ -180,6 +199,18 @@ async function online(code: string | null, ranked = false) {
 function reportError() {
   audio.play('error')
   toast(t('Wait for your turn', 'نطر دورك شوي'))
+}
+async function arrange(action: Seating) {
+  if (!state?.lobby || !session?.arrange) return
+  try {
+    await session.arrange(action)
+    if (action.type === 'leave') {
+      setRecent(null)
+      home()
+    }
+  } catch {
+    if (state?.lobby) toast(t('Seats changed. Try again.', 'تغيّرت الأماكن، جرّب مرّة ثانية'))
+  }
 }
 async function act(a: Action) {
   if (locked() || status !== 'connected') return
@@ -205,12 +236,20 @@ function challenge() {
     <h3>${t('Bo 4 · First to 31', 'بو أربعة · لي 31')}</h3>
     <p>${t('Team up with an expert against two more. Each win in your first five deals of the day earns 10 ranking points.', 'معاك لعيب وضدّكم لعيبين من العيار الثقيل. كل توزيعة تفوز فيها من أول خمس باليوم تعطيك 10 نقاط للصدارة.')}</p>
     <small id="allowance">${t('New deals at midnight in Kuwait', 'تتجدّد الفرص الساعة 12 بالليل بتوقيت الكويت')}</small>
-    <button class="gold" data-do="start-ranked">${label(!!previous?.active)}</button>
+    <button class="gold" data-do="start-ranked" disabled>${t('Just a moment…', 'لحظة…')}</button>
     <button class="quiet-button" data-do="leaders">${icon('Medal')}${t('Rankings', 'شوف الترتيب')}</button></div>`,
   )
+  const button = dialog.querySelector<HTMLButtonElement>('[data-do=start-ranked]')!
   void updateCareer(profile).then((data) => {
-    if (!data || !dialog.open || dialog.dataset.id !== 'challenge') return
-    dialog.querySelector('[data-do=start-ranked]')!.textContent = label(data.active)
+    if (!button.isConnected || !dialog.open || dialog.dataset.id !== 'challenge') return
+    button.disabled = false
+    if (!data) {
+      button.dataset.do = 'ranked'
+      button.textContent = t('Try again', 'جرّب مرّة ثانية')
+      return
+    }
+    button.dataset.match = data.active ?? ''
+    button.textContent = label(!!data.active)
     $('allowance').textContent = data.remaining
       ? t(`${data.remaining} of 5 scoring deals left today`, `باقي لك ${data.remaining} من 5 فرص اليوم`)
       : t(
@@ -226,7 +265,7 @@ function switchLanguage() {
   if (state) paint(state, true)
   else paintHome()
 }
-async function handle(action: string) {
+async function handle(action: string, match?: string) {
   if (
     !ready &&
     ['quick', 'learn', 'invite', 'ranked', 'new', 'identity', 'link', 'resume'].includes(action)
@@ -293,7 +332,7 @@ async function handle(action: string) {
       challenge()
       break
     case 'start-ranked':
-      await online(null, true)
+      await online(match || null, true)
       break
     case 'retry':
       retry()
@@ -339,12 +378,18 @@ async function handle(action: string) {
       settings = state ? { ...state.view.options } : { ...base, players: count }
       showSetup(false)
       break
+    case 'start-table':
+      await arrange({ type: 'start' })
+      break
+    case 'decline':
+      await arrange({ type: 'decline' })
+      break
+    case 'leave-table':
+      await arrange({ type: 'leave' })
+      break
     case 'invite':
-      if (state?.code && !state.ranked && state.view.phase !== 'end') panel.share(state)
-      else {
-        settings = state ? { ...state.view.options } : { ...base, players: count }
-        showSetup(true)
-      }
+      settings = state ? { ...state.view.options } : { ...base, players: count }
+      showSetup(true)
       break
     case 'friends':
       showSetup(true)
@@ -410,7 +455,7 @@ async function handle(action: string) {
 }
 
 dialog.addEventListener('cancel', (e) => {
-  if (dialog.dataset.id === 'waiting') e.preventDefault()
+  if (dialog.dataset.id === 'waiting' || state?.lobby) e.preventDefault()
 })
 dialog.addEventListener('change', (e) => {
   const select = e.target as HTMLSelectElement
@@ -424,7 +469,7 @@ dialog.addEventListener('change', (e) => {
 document.addEventListener('pointerdown', enableEffects, { once: true })
 document.addEventListener('click', async (event) => {
   const target = event.target as Element
-  if (target === dialog && dialog.dataset.id !== 'waiting') {
+  if (target === dialog && dialog.dataset.id !== 'waiting' && !state?.lobby) {
     const rect = dialog.getBoundingClientRect()
     if (
       event.clientX < rect.left ||
@@ -438,6 +483,11 @@ document.addEventListener('click', async (event) => {
   const button = target.closest('button')
   if (!button) return
   const d = button.dataset
+  if (d.sit !== undefined) {
+    audio.play('chip')
+    await arrange({ type: 'sit', seat: Number(d.sit) })
+    return
+  }
   if (d.card) {
     if (button.classList.contains('playable')) {
       audio.play('slide')
@@ -472,7 +522,7 @@ document.addEventListener('click', async (event) => {
   else if (d.do !== 'career' && d.do !== 'leaders') audio.play('ui')
   if (d.bid) await act({ type: 'bid', bid: +d.bid })
   if (d.trump) await act({ type: 'trump', suit: d.trump as Suit })
-  if (d.do) await handle(d.do)
+  if (d.do) await handle(d.do, d.match)
   if (d.players) {
     settings = { ...settings, players: d.players === '6' ? 6 : 4, old: d.players === '0' }
     showSetup(dialog.dataset.id === 'invite')

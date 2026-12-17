@@ -39,7 +39,7 @@ bindings against the checked-in SDK, starts a clean standalone server and runs
 [smoke.ts](smoke.ts) with six independent WebSocket identities. Tests include
 SQL access as seated and unseated callers, full-room rejection, one hand per
 identity, a complete match and seed replay, illegal moves, reactions, variants,
-bot takeover, a scheduled bot turn, a human timeout and restoring an identity
+private seat changes, locked starts, a scheduled bot turn, a human timeout and restoring an identity
 with its original deadline. The same run checks the new private tables,
 rejects forged credits, compares personal records after a replay attempt,
 and plays a full competition deal against scheduled Expert bots. Allow
@@ -62,16 +62,22 @@ terminal, build with the default local endpoint and run the Playwright check.
 npx playwright install chromium
 npm run build
 npm run rooms
+npm run seating
 npm run career
 ```
 
 Use `CHROMIUM_PATH=/usr/bin/chromium npm run rooms` to select an existing
 Chromium installation. The script serves the production build through Vite
 preview, then creates a private table on an English desktop and follows the
-invite on an Arabic phone in a separate browser context. It checks bot
-replacement, distinct hands, identity recovery after reload and a coffee
-reaction. Both players complete a trick through the UI and compare the cards,
+invite on an Arabic phone in a separate browser context. It checks pre-game seating,
+distinct hands, identity recovery after reload and a coffee
+reaction. Both players play a hand through the UI and compare the cards,
 winner and shuffle commitment in their scoreboards.
+
+The [seating check](../scripts/seating.mjs) drives three browsers in both
+languages at phone and desktop sizes. It decodes the actual QR pixels with
+jsQR, checks both sides of a seat exchange and rejects a late visitor.
+Set `GALLERY_DB` if the database runs on a different loopback port.
 
 The [career check](../scripts/career.mjs) uses the same local endpoint. A
 touch player opens the challenge immediately after naming their character.
@@ -99,11 +105,12 @@ again. Starting the next deal clears that receipt.
 | Competition | Yes | First five competition deals started each Kuwait day |
 
 For a deal to count, the player must bid or pass themselves and play at least
-seven cards themselves. Bot substitutions and timeouts do not count as manual
+seven cards themselves, or every card required if the deal ends earlier.
+Bot substitutions and timeouts do not count as manual
 actions. There is no reward for a passed-out deal. A match counts towards wins,
 losses and streaks if the player qualifies on the last deal and at least half
 the deals overall. A personal bid counts when the player is the highest bidder.
-Tricks count for the person who takes them.
+Each hand taken counts for the player who won it.
 
 Each of the first twenty qualifying deals completed per Kuwait day earns 10 XP.
 Winning the deal adds 5 XP. Winning a counted match adds 10 more. Level 1 begins
@@ -122,6 +129,11 @@ cannot occupy bot seats, even with a valid link. Switching rooms or reloading
 can resume that match until the normal empty-table timeout. The reservation
 is made **before the hand is shown**. Re-entry reuses the commitment, deal
 and attempt. Letting the table expire consumes the attempt.
+
+The owner's private career response includes their active challenge code.
+The Continue button sends that exact code with the ranked request. The server
+rejects stale confirmations before changing tables or using another attempt.
+The player can then check the current challenge and choose whether to play.
 
 Winning one of the first five competition deals started per Kuwait day earns
 10 points. Losing earns zero. After five, play continues for records and XP.
@@ -147,8 +159,11 @@ here means play history, with no address book upload or access to contacts.
 Each player sees only their own list.
 
 The authenticated browser token is the account key. It survives ordinary
-reloads in the same browser profile. First-use requests share one identity
-using Web Locks where available. Blocking site storage limits identity reuse
+reloads in the same browser profile. Web Locks coordinate first-use requests
+across tabs. Where Web Locks are unavailable, an IndexedDB transaction selects
+a single token in local storage before either tab requests a profile or seat.
+With both locking mechanisms blocked, simultaneous first visits can still
+create separate identities. Blocking site storage limits identity reuse
 to the tab session. Clearing the token loses access to this record. A local
 database restart can invalidate old development tokens.
 
@@ -209,8 +224,17 @@ requires a running local server or a host that provides that route.
   sender's active room and checks its seat ownership. It returns one hand,
   legal choices for that seat, public cards, scores and player metadata. A
   database operator is trusted with all hands. No room directory is exposed.
-- The invitation is a 60-bit bearer capability. Anyone with the link can take
-  a vacant bot seat. Keep it in the intended group. Anonymous identities
+- A new private table begins in a waiting room. The server withholds hands,
+  legal actions, turns and the commitment until the host starts. Before play,
+  the host and guests may use `move` with `sit` and a zero-based seat number.
+  Taking a bot seat is immediate. Two people must request each other’s seats
+  to swap. Either participant or the host may cancel with `decline`. An explicit
+  `leave` releases the seat and passes hosting rights if needed. A pending swap
+  blocks `start`. Only the host can start.
+- The invitation is a 60-bit bearer capability. Share a link or its locally
+  generated QR code only with the intended group. Once the host starts,
+  every seat stays locked for the entire match, including between deals.
+  No new identity can occupy a bot seat. Anonymous identities
   prevent a login wall but cannot stop one person using several browser
   profiles to occupy multiple seats. Only the original token recovers a
   claimed seat. Clearing site storage loses that token.

@@ -1,9 +1,9 @@
-import type { Options } from './game/rules'
+import { callPoints, type Options } from './game/rules'
 import { cardURL } from './cards'
 
 /** Show one useful example first. The fine print follows the current table. */
 export function guide(options: Options, ar: boolean): string {
-  const { players, old, timer, target, forceDealer, malzoom, jokerLead, kout, bawan } = options
+  const { players, old, timer, target, forceDealer, jokerLead, kout, bawan } = options
   const t = (en: string, kw: string) => (ar ? kw : en)
   const section = (title: string, lines: string[]) =>
     `<details><summary>${title}</summary>${lines
@@ -25,21 +25,21 @@ export function guide(options: Options, ar: boolean): string {
       : t('Your teammates sit two seats away on either side.', 'بينك وبين كل واحد من ربعك لاعب.')
   const intro = `<div class="guide-tip">
     <strong>${mode} · ${t('First to', 'نلعب لي')} ${target}</strong>
-    <p>${team} ${t('Everyone plays one card. The winner takes the whole pile. That’s a trick.', 'كل واحد ينزّل ورقة، واللي ياكلهم ياخذ لمّة.')}</p>
+    <p>${team} ${t('Everyone plays one card. Whoever plays the strongest card takes the hand.', 'كل واحد ينزّل ورقة، واللي ياكلهم ياخذ لمّة.')}</p>
     ${cards(players === 4 ? ['8H', 'AH', '7S', 'JH'] : ['8H', 'AH', '7S', 'JH', '4H', 'QD'], 2)}
     <p>${t('Spades are trumps here. The 7♠ beats even the ace of hearts!', 'هني السبيت حكم. شفت شلون سبعة السبيت قصّت على إكّة الهاص؟')}</p>
-    <button class="gold" data-do="learn">${t('Play a practice hand with tips', 'جرّبها معاي خطوة بخطوة')}</button>
+    <button class="gold" data-do="learn">${t('Play a deal with tips', 'جرّبها معاي خطوة بخطوة')}</button>
   </div>`
 
   const bidding = section(t('What do I call?', 'جم أطلب؟'), [
     t(
-      `You have ${size} cards. Call how many tricks you and your team can take together.`,
+      `You have ${size} cards. Call how many hands your team can take together.`,
       `عندك ${size} ورقات. جم لمّة تقدر تاخذ إنت وربعك؟ هذا طلبك.`,
     ),
     old
       ? t('Start at five and go up to eight.', 'أقل شي باب، يعني خمس. وأعلى شي كوت، يعني الثمان كلّهم.')
       : t(
-          'Start at five. Think you can win every trick? Call all nine.',
+          'Start at five. Think you can take every hand? Call all nine.',
           'الباب خمس لمّات. تقدرون تاخذون التسع؟ قول باون!',
         ),
     t(
@@ -52,20 +52,17 @@ export function guide(options: Options, ar: boolean): string {
           'إذا الكل قال طاف، الموزّع ملزوم بباب أو أكثر.',
         )
       : t('If everyone passes, deal again. Nobody scores.', 'إذا الكل طاف نوزّع من يديد، وماكو نقاط.'),
-    t(
-      'The highest caller chooses trumps and leads the first trick.',
-      'اللي طلب أكثر شي يحكّم وينزّل أول ورقة.',
-    ),
+    t('The highest caller chooses trumps and plays the first card.', 'اللي طلب أكثر شي يحكّم وينزّل أول ورقة.'),
   ])
 
   const ranks = old ? 'A K Q J 10 9 8 7' : players === 4 ? 'A K Q J 10 9 8 7 6' : 'A K Q J 10 … 2'
-  const play = section(t('Which card takes the trick?', 'منو ياخذ اللمّة؟'), [
+  const play = section(t('Who takes the hand?', 'منو ياخذ اللمّة؟'), [
     t(
       'Someone led hearts? Play a heart if you have one. No hearts? Play anything, even a trump.',
       'بلّشوا بهاص؟ نزّل هاص إذا عندك. ما عندك؟ نزّل اللي تبي، وتقدر تقصّ بالحكم.',
     ),
     t(
-      'The highest trump wins. No trumps? The highest card in the first suit wins. Take a trick and you go first next time.',
+      'The highest trump wins. No trumps? The highest card in the first suit wins. Take a hand and you go first next time.',
       'أقوى حكم ياكل. محد قصّ؟ أكبر ورقة من نفس نوع أول ورقة تاخذ اللمّة. وإذا خذيتها، إنت تبلّش اللي بعدها.',
     ),
     t('Spades ♠ · Hearts ♥ · Diamonds ♦ · Clubs ♣', 'سبيت ♠ · هاص ♥ · ديمن ♦ · شيريا ♣'),
@@ -91,7 +88,7 @@ export function guide(options: Options, ar: boolean): string {
         'Once the ace, king, queen and jack of trumps are out, anyone can lead either joker.',
         'وعقب ما ينزلون <bdi dir="ltr">A K Q J</bdi> الحكم كلّهم، أي واحد يقدر يبلّش بأي جوكر.',
       ),
-    bid: byBid + ' ' + t('Otherwise, keep them for later in the trick.', 'غير جذي، خلّهم حق الرد.'),
+    bid: byBid + ' ' + t('Otherwise, wait for someone else to lead.', 'غير جذي، خلّهم حق الرد.'),
     ace: t(
       'Anyone can lead a joker once the trump ace is out. If you chose trumps and don’t have that ace, you can lead either joker right away.',
       'تقدر تبلّش بأي جوكر عقب ما تنزل إكّة الحكم. وإنت إذا حكّمت وما عندك الإكّة، تقدر تبلّش بأي واحد من أولها.',
@@ -120,25 +117,30 @@ export function guide(options: Options, ar: boolean): string {
         ),
       ])
 
-  const scores: [string, number, number][] = [
-    [t('5', '5 · باب'), 5, old ? 5 : 10],
-    ['6', 6, old ? 6 : 12],
-    ['7', 7, old ? 7 : 14],
-    [old ? t('8 · All eight', '8 · كوت') : '8', old ? 31 : 8, old ? 8 : 16],
-  ]
-  if (forceDealer && !old) scores.unshift([t('Forced 5', '5 · ملزوم'), 5, malzoom])
-  if (!old) scores.push([t('9 · All nine', '9 · باون'), 36, 18])
+  const scoreRow = (bid: number, label = String(bid), malzoom = false) => {
+    const call = { options, bid, malzoom }
+    return `<tr><th scope="row">${label}</th><td>${t('You get', 'لكم')} ${callPoints(call, true)}</td><td>${t('They get', 'لهم')} ${callPoints(call, false)}</td></tr>`
+  }
   const scoring = section(t('How do we score?', 'شلون نحسب؟'), [
     t(
-      'Called six and won seven tricks? You get six points. Miss your call and only the other team scores.',
-      'طلبتوا ست وخذيتوا سبع؟ لكم ست نقاط. وإذا انكسر طلبكم، الحسبة لهم بس.',
+      'The deal ends as soon as you make your call or the other team stops you. Only one team scores.',
+      'أول ما تييبون طلبكم أو يكسرونه، تخلص التوزيعة. النقاط لفريق واحد بس.',
     ),
-    `<table><thead><tr><th>${t('Your call', 'طلبكم')}</th><th>${t('You make it', 'إذا يبتوه')}</th><th>${t('If you miss', 'إذا انكسر')}</th></tr></thead><tbody>${scores
-      .map(
-        ([bid, made, missed]) =>
-          `<tr><th scope="row">${bid}</th><td>${t('You get', 'لكم')} ${made}</td><td>${t('They get', 'لهم')} ${missed}</td></tr>`,
-      )
-      .join('')}</tbody></table>`,
+    old
+      ? t(
+          'Call six? Take six hands for 6 points. If they take three first, they get 6.',
+          'طلبتوا ست؟ خذوا ست لمّات ولكم 6 نقاط. إذا سبقوكم بثلاث، لهم 6.',
+        )
+      : t(
+          'Call six? Take six hands for 6 points. If they take four first, they get double — 12 points.',
+          'طلبتوا ست؟ خذوا ست لمّات ولكم 6 نقاط. إذا سبقوكم بأربع، لهم الدبل، 12 نقطة.',
+        ),
+    `<table><thead><tr><th>${t('Your call', 'طلبكم')}</th><th>${t('You make it', 'إذا يبتوه')}</th><th>${t('They stop you', 'إذا انكسر')}</th></tr></thead><tbody>
+      ${forceDealer && !old ? scoreRow(5, t('Forced 5', '5 · ملزوم'), true) : ''}
+      ${scoreRow(5, t('5', '5 · باب'))}${scoreRow(6)}${scoreRow(7)}
+      ${scoreRow(8, old ? t('8 · All eight', '8 · كوت') : '8')}
+      ${old ? '' : scoreRow(9, t('9 · All nine', '9 · باون'))}
+    </tbody></table>`,
     kout && target >= 51
       ? t(
           'Reach 51 or more while they’re still on zero and you win by shutout.',

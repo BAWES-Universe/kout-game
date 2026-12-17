@@ -41,7 +41,9 @@ async function join(host, guest) {
   const code = await host.locator('.room-code').innerText()
   assert.equal(new URL(invite).searchParams.get('room'), code)
   assert.match(code, /^[2-9A-HJ-NP-Z]{12}$/)
-  await host.locator('.seat.p1 .frame[title$="Bot"]').waitFor()
+  await host.locator('#dialog .invite-qr').waitFor()
+  await host.locator('#dialog [data-do=start-table]').waitFor()
+  assert.equal(await host.locator('#hand [data-card]').count(), 0)
 
   await guest.goto(invite)
   await guest.locator('#name').fill('فاطمة')
@@ -53,21 +55,27 @@ async function join(host, guest) {
     assert.equal(await guest.locator('[data-avatar="6"]').getAttribute('aria-pressed'), 'true')
   }
   await guest.locator('[data-do=welcome]').tap()
+  await host.getByText('2 / 4 seats taken').waitFor()
+  await guest.locator('#dialog [data-sit="2"]:enabled').tap()
+  await guest.locator('#dialog [data-sit="1"]:enabled').tap()
+  await guest.locator('#dialog [data-sit="2"]:enabled').waitFor()
+  assert.equal(await guest.locator('#dialog [data-do=start-table]:enabled').count(), 0)
+  for (const page of [host, guest]) {
+    assert.equal(await page.locator('#hand [data-card], [data-bid]:enabled').count(), 0)
+  }
+  await host.locator('#dialog [data-do=start-table]').click()
   await guest.locator('html[lang=ar][dir=rtl] .seat.p0[data-seat="1"] .frame').waitFor()
   await guest.locator('.seat[data-seat="0"]').getByText('Mubarak').waitFor()
-  await host.getByText('2 / 4 seats taken').waitFor()
   assert.doesNotMatch(await host.locator('.seat.p1 .frame').getAttribute('title'), /Bot/)
   const hostHand = await hand(host)
   const guestHand = await hand(guest)
   assert.equal(new Set([...hostHand, ...guestHand]).size, 18)
-  console.log('✓ Phone joined the desktop invite, replacing a bot with a distinct nine-card hand.')
+  console.log('✓ Guest moved seats. Only the host started play, dealing two distinct nine-card hands.')
 
   await guest.reload()
   await guest.locator('.seat.p0[data-seat="1"] .frame').waitFor()
   assert.deepEqual(await hand(guest), guestHand)
   assert.deepEqual(await hand(host), hostHand)
-  await host.getByText('2 / 4 seats taken').waitFor()
-  await host.locator('[data-do=close]').click()
   await guest.locator('[data-do=react]').tap()
   await guest.locator('[data-react="3"]').tap()
   await Promise.all(
@@ -146,8 +154,15 @@ async function firstTrick(host, guest) {
       played.set(actor, await playCard(actor, actor === guest))
     }
   }
-  // Waiting for the next human turn avoids depending on trick animation timing.
-  await humanTurn(pages)
+  // A failed call for all nine settles on the first lost set. Either a player
+  // can act again or both browsers must see the same completed deal.
+  const done = await Promise.race(
+    pages.map(async (page) => {
+      await page.locator('.card.playable, #actions.round, #actions.end').first().waitFor()
+      return (await page.locator('#actions.round, #actions.end').count()) > 0
+    }),
+  )
+  if (done) await Promise.all(pages.map((page) => page.locator('#actions.round, #actions.end').waitFor()))
   const [first, second] = await Promise.all(pages.map(scorecard))
   assert.deepEqual(first, second)
   assert.equal(first.trick.length, 4)

@@ -25,12 +25,14 @@ The default output directory is `artifacts/visual`. Each run replaces the follow
 | `desktop-ar` | Arabic Bo 4 | 1440 × 900 |
 | `phone` | English Bo 4 | 390 × 844 |
 | `phone-ar` | Arabic Bo 6 | 390 × 844 |
-| `bawan` | Arabic, final trick of a first-deal sweep | 390 × 844 |
-| `kout` | English, final trick of a 51–0 shutout | 1440 × 900 |
+| `five` | Arabic, five made for +5 | 390 × 844 |
+| `double` | English, five broken for +10 | 390 × 844 |
+| `bawan` | Arabic, deciding hand of a first-deal sweep | 390 × 844 |
+| `kout` | English, deciding hand of a 51–0 shutout | 1440 × 900 |
 
-Review all six MP4s with audio. For each of the four openings, inspect the title, call and trick screenshots. Check card indices, hand spacing, portraits, active controls and collection. Check Arabic shaping and direction at both table sizes. `ONLY=phone-ar,kout` limits the run.
+Review all eight MP4s with audio. For each of the four openings, inspect the title, call and play screenshots. Check card indices, hand spacing, portraits, active controls and collection. Check Arabic shaping and direction at both table sizes. `ONLY=phone-ar,kout` limits the run.
 
-The script starts a loopback Vite preview of the production build. Each opening starts with an empty browser profile. The Arabic runs leave coaching enabled. The English runs switch languages and opt out of tips. The app deals randomly and plays through two tricks. To show rare wins on demand, [positions.mjs](../scripts/positions.mjs) reconstructs two legal local practice saves from a known seed and the actions up to the last card. The script resumes those matches and plays the last card through the UI. No scores are injected.
+The script starts a loopback Vite preview of the production build. Each opening starts with an empty browser profile. The Arabic runs leave coaching enabled. The English runs switch languages and opt out of tips. The app deals randomly and plays through the opening hands, stopping sooner if the call is settled. To show rare wins on demand, [positions.mjs](../scripts/positions.mjs) reconstructs four legal local practice saves from known seeds and moves up to the deciding play. The script resumes those matches and plays the deciding card through the UI. No scores are injected.
 
 Playwright records Chromium frames and taps the game’s Web Audio output after a real user gesture. FFmpeg aligns the two streams on the browser clock. The capture fails on missing images, page exceptions, HTTP errors, inaccessible actions, wrong counts or results, absent video, silent audio or excessive duration mismatch.
 

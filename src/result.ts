@@ -20,25 +20,27 @@ function headline(mark: Mark, win: boolean, r: Result) {
   return win ? t('We stopped them!', 'كسرنا طلبهم!') : t('We fell short', 'كسروا طلبنا')
 }
 function reason(v: View, r: Result, win: boolean) {
-  if (v.reason === 'kout')
-    return win
-      ? t('They didn’t score a single point', 'ما عطيناهم ولا نقطة')
-      : t('We didn’t score a point', 'ولا نقطة لنا')
+  if (!r.bid) return t('No points. New dealer.', 'ماكو نقاط، نوزّع من يديد')
   if (v.reason === 'bawan')
     return r.round === 1
       ? t('First deal, instant win', 'من أول توزيعة، خلصت اللعبة')
       : t('All nine wins the game', 'باون يخلّص اللعبة')
-  if (!r.bid) return t('No points. New dealer.', 'ماكو نقاط، نوزّع من يديد')
-  if (r.made)
-    return r.bid === 9
-      ? t('All nine are worth 36', 'تسع لمّات، ست وثلاثين نقطة')
+  const side = win ? t('for us', 'لنا') : t('for them', 'لهم')
+  const points = `<bdi dir="ltr">${r.points}</bdi>`
+  if (!r.made && r.points === 2 * r.bid) {
+    const doubled = `<bdi dir="ltr">${r.bid} × 2 = ${r.points}</bdi>`
+    return t(`Double ${side} · ${doubled}`, `دبل ${side} · ${doubled}`)
+  }
+  const why = !r.made
+    ? r.malzoom && r.bid === 5
+      ? t('Forced five', 'ملزوم')
+      : t('Call stopped', 'انكسر الطلب')
+    : r.bid === 9
+      ? t('All nine', 'باون')
       : v.options.old && r.bid === 8
-        ? t('All eight are worth 31', 'الثمان لمّات بـ٣١ نقطة')
-        : t(`Made the call for ${r.points} points`, win ? 'خذينا نقاط الطلب' : 'خذوا نقاط الطلب')
-  if (r.malzoom && r.bid === 5) return t(`Forced five costs ${r.points}`, `ملزوم، تنحسب ${r.points}`)
-  return r.points === 2 * r.bid
-    ? t('Fell short. Double points!', 'انكسر الطلب، تنحسب دبل!')
-    : t('Fell short', 'انكسر الطلب')
+        ? t('All eight', 'كوت')
+        : t('Call made', 'نقاط الطلب')
+  return t(`${why} · ${points} points ${side}`, `${why} · ${points} ${side}`)
 }
 
 export function celebration(s: Snapshot) {
@@ -61,10 +63,9 @@ export function celebration(s: Snapshot) {
     </div>`
   }
   const who = `<bdi>${r.maker < 0 ? '' : seatName(s, r.maker)}</bdi>`
-  const ourCall = r.maker % 2 === ours
-  const won = r.won[r.maker % 2]
+  const won = r.won[r.team]
   const called = r.maker === v.seat ? t('You called', 'طلبت') : t(`${who} called`, `طلب ${who}`)
-  const took = ourCall ? t('We took', 'خذينا') : t('They took', 'خذوا')
+  const took = win ? t('We took', 'خذينا') : t('They took', 'خذوا')
   const bid =
     r.maker < 0
       ? ''
@@ -78,7 +79,7 @@ export function celebration(s: Snapshot) {
     </div>
     <div class="result-board">
       <div class="result-score">${score(ours)}<span>–</span>${score(1 - ours)}</div>
-      <div class="result-story">${bid}<div>${detail}</div></div>
+      <div class="result-story">${bid}<div class="settlement ${win ? 'us' : 'them'}">${detail}</div></div>
       ${awardLine(s)}
       <div class="result-buttons">
         <button class="gold" data-do="${end ? 'again' : 'next'}">${end ? t('Play again', 'نلعب مرّة ثانية') : t('Next deal', 'وزّع')}${icon('ArrowRight')}</button>

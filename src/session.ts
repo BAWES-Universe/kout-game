@@ -15,10 +15,15 @@ export interface Snapshot {
   deadline: number // Unix ms, 0 for no timer
   code: string | null // null for solo
   ranked?: boolean // one owner vs three server bots
+  lobby?: boolean
+  host?: number
+  swap?: { from: number; to: number }
   reward?: Reward // current deal only
   reaction: { seat: number; id: number; at: number } | null // id 0..7, Unix ms
 }
+export type Seating = { type: 'sit'; seat: number } | { type: 'start' | 'decline' | 'leave' }
 export interface Session {
+  arrange?(action: Seating): Promise<void>
   readonly lesson?: boolean
   dismissTips?(): void
   act(action: Action): void | Promise<void>

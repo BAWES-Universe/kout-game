@@ -10,7 +10,7 @@ Tap a portrait or open a menu on the title screen to start the music. The first 
 | --- | ---: | --- |
 | [danah.mp3](../public/sound/danah.mp3) | 43.49 s | Title theme **دانة**. Twenty-four bars in 6/8. Doubled oud and qanun figures, a breathy pipe, bowed strings and a mirwas-inspired hand drum. The middle eight move from Hijaz to Bayati and back. |
 | [pearl.mp3](../public/sound/pearl.mp3) | 31.33 s | Sixteen cues for menus, portraits, sharing, score, ranks, awards and match endings. |
-| [table.mp3](../public/sound/table.mp3) | 19.20 s | Three variants each of the deal, slide and snap. Riffle, chip, interface, error, turn, emote, trick and round endings. The two original special endings at the end of this file are superseded by the Danah arrangements. |
+| [table.mp3](../public/sound/table.mp3) | 19.20 s | Three variants each of the deal, slide and snap. Riffle, chip, interface, error, turn, emote, hand and round endings. The two original special endings at the end of this file are superseded by the Danah arrangements. |
 | [calls.mp3](../public/sound/calls.mp3) | 40.56 s | 42 individually cued performances. Two Kuwaiti voices cover the welcome, bids, malzoom, suits, kout and all eight reactions. |
 | [evening.mp3](../public/sound/evening.mp3) | 56.64 s | Original instrumental loop, **ليلة في الديوانية**. A doubled plucked string modeled on an oud, bell-like responses and frame drum in 6/8. The D Hijaz opening returns after a Bayati phrase. |
 | [room.mp3](../public/sound/room.mp3) | 28.33 s | A stereo room tone with a porcelain finjan, coffee pour and overlapping fragments of the two voices, cut into unintelligible syllables. |
@@ -19,7 +19,7 @@ The paper sounds combine the generated card take with synthesized edge releases,
 
 ## Danah cues
 
-The short gestures share the title theme's tuning. The score opens with a swipe and a brass clasp. A rising cluster of bright, struck tones follows the point count. The match victory theme returns to the opening figure. A loss winds down with a descending line and the breath of a pipe. Bawan starts with nine ascending plucks, one for each trick. A shutout gets a five-second reprise with low drum hits and a final spread chord. The losing side hears a separate, lower arrangement.
+The short gestures share the title theme's tuning. The score opens with a swipe and a brass clasp. A rising cluster of bright, struck tones follows the point count. The match victory theme returns to the opening figure. A loss winds down with a descending line and the breath of a pipe. Bawan starts with nine ascending plucks, one for each hand taken. A shutout gets a five-second reprise with low drum hits and a final spread chord. The losing side hears a separate, lower arrangement.
 
 | Offset in pearl.mp3 | Cue sequence |
 | --- | --- |

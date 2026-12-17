@@ -19,7 +19,19 @@ import { hint, lesson } from './lesson'
 import { celebration, showTally } from './result'
 import { cardURL } from './cards'
 import { audio } from './audio'
-import { isJoker, lead, rank, suit, suits, winner, type Card, type Play, type View } from './game/rules'
+import {
+  callPoints,
+  handTarget,
+  isJoker,
+  lead,
+  rank,
+  suit,
+  suits,
+  winner,
+  type Card,
+  type Play,
+  type View,
+} from './game/rules'
 import type { Snapshot } from './session'
 
 const hand = $('hand')
@@ -67,37 +79,50 @@ export function resetTable() {
   $('cloth').className = ''
 }
 
-function tricks(count: number) {
-  return t(count === 1 ? 'trick' : 'tricks', count === 1 ? 'لمّة' : 'لمّات')
+function taken(count: number) {
+  return t(`${count} taken`, `${count} ${count === 1 ? 'لمّة' : 'لمّات'}`)
 }
+
+const settled = (v: View) => v.phase === 'round' || v.phase === 'end'
 
 export function updateHeader(s: Snapshot) {
   const { options, seat, scores, won, bid, trump, maker } = s.view
   const us = seat % 2
+  const live = bid > 0 && !settled(s.view) && ![0, 1].some((side) => won[side] >= handTarget(s.view, side))
+  const needed = (side: number) => handTarget(s.view, side)
+  const points = (side: number) => callPoints(s.view, maker % 2 === side)
+  const readScore = (side: number) => {
+    const progress = live
+      ? t(
+          `${won[side]} of ${needed(side)} for ${points(side)} points`,
+          `${won[side]} من ${needed(side)} عشان ${points(side)} نقاط`,
+        )
+      : taken(won[side])
+    return `${team(side === us)} ${scores[side]} · ${progress}`
+  }
   const score = (ours: boolean) => {
     const side = ours ? us : 1 - us
     const count = won[side]
-    const label = `${count} ${tricks(count)}`
+    const label = live
+      ? `<span class="hand-goal" title="${readScore(side)}"><bdi dir="ltr">${count}<span>/</span>${needed(side)}</bdi><bdi class="stake" dir="ltr">+${points(side)}</bdi></span>`
+      : `<span>${taken(count)}</span>`
     const ratio = Math.min(100, (scores[side] * 100) / options.target)
     const pearls = Array.from(
       { length: options.old ? 8 : 9 },
-      (_, i) =>
-        `<i class="${i < count ? 'full' : ''} ${maker % 2 === side && i + 1 === bid ? 'goal' : ''}"></i>`,
+      (_, i) => `<i class="${i < count ? 'full' : ''} ${bid && i + 1 === needed(side) ? 'goal' : ''}"></i>`,
     ).join('')
     return `<span class="wing ${ours ? 'us' : 'them'}" style="--reach:${ratio}%">
       <span class="total"><span><i class="gem"></i>${team(ours)}</span><b>${scores[side]}</b></span>
-      <span class="trail"><span>${label}</span><span class="pearls" aria-hidden="true">${pearls}</span></span>
+      <span class="trail">${label}<span class="pearls" aria-hidden="true">${pearls}</span></span>
     </span>`
   }
   const call = bid
     ? `<span class="call-number ${maker % 2 === us ? 'us' : 'them'}"><b>${bid}</b>${trump ? pip(trump) : ''}</span>`
     : ''
   const target = `<span class="finish-line" title="${t('Goal', 'الهدف')}">${icon('Trophy')}${options.target}</span>`
-  const readScore = (side: number) =>
-    `${team(side === us)} ${scores[side]} · ${won[side]} ${tricks(won[side])}`
   const readCall = bid ? ` · ${t('Call', 'الطلب')} ${bid} ${trump ? suitName(trump) : ''}` : ''
   const label = `${readScore(us)} · ${readScore(1 - us)}${readCall} · ${t('Goal', 'الهدف')} ${options.target}`
-  const invite = s.ranked
+  const invite = s.code
     ? tool('leaders', 'Trophy', t('Leaderboard', 'الصدارة'))
     : `<button class="invite" data-do="invite" aria-label="${t('Invite friends', 'اعزم ربعك')}">${icon('UserRoundPlus')}<span>${t('Invite', 'اعزم ربعك')}</span></button>`
   setContent(
@@ -161,7 +186,7 @@ function paintSeats(s: Snapshot, deal: boolean) {
     )
     if (me) continue
     const rack = tile.querySelector('.rack')!
-    const count = v.counts[seat]
+    const count = settled(v) && !collecting ? 0 : v.counts[seat]
     if (deal || rack.childElementCount !== count) {
       while (rack.children.length > count) rack.lastChild!.remove()
       for (let j = 0; j < count; j++) {
@@ -217,8 +242,8 @@ function sortValue(c: Card) {
   return isJoker(c) ? 160 - rank(c) : ['S', 'H', 'C', 'D'].indexOf(suit(c)!) * 32 - rank(c)
 }
 function renderHand(v: View, deal: boolean) {
-  const cards =
-    v.phase === 'round' || v.phase === 'end' ? [] : [...v.hand].sort((a, b) => sortValue(a) - sortValue(b))
+  hand.inert = !!collecting || settled(v)
+  const cards = settled(v) && !collecting ? [] : [...v.hand].sort((a, b) => sortValue(a) - sortValue(b))
   const mine = v.phase === 'play' && isMe(v)
   const legal = v.legal.flatMap((a) => (a.type === 'play' ? [a.card] : []))
   const old = new Map(
@@ -295,18 +320,21 @@ function actionPanel(s: Snapshot, best: number) {
   const turn = `<bdi>${seatName(s, v.turn)}</bdi>`
   const thinking = t(`${turn}’s turn`, `دور ${turn}`)
   if (collecting) {
-    const winner =
-      best === v.seat
-        ? t('You took it!', 'اللمّة لك!')
-        : t(`${seatName(s, best)} took it`, `اللمّة لـ${seatName(s, best)}`)
-    html = `<div class="prompt">${icon('Crown')}${winner}</div>`
+    const name = `<bdi>${seatName(s, best)}</bdi>`
+    const winner = best === v.seat ? t('You took it!', 'اللمّة لك!') : t(`${name} took it`, `اللمّة لـ${name}`)
+    const result = settled(v) ? v.history.at(-1) : null
+    const award =
+      result && result.team === best % 2
+        ? `<bdi class="stake ${result.team === v.seat % 2 ? 'us' : 'them'}" dir="ltr">+${result.points}</bdi>`
+        : ''
+    html = `<div class="prompt">${icon('Crown')}${winner}${award}</div>`
     steps.className = 'play'
   } else if (phase === 'bid' || phase === 'trump') {
     const bidding = phase === 'bid'
     const prompt = bidding
       ? v.malzoom
         ? t('Five or more?', 'ملزوم.. باب ولا أكثر؟')
-        : t('How many tricks?', 'جم تطلب؟')
+        : t('How many for us?', 'جم تطلب؟')
       : t('What’s trump?', 'شنو الحكم؟')
     const choices = options.old ? [5, 6, 7, 8, 0] : [5, 6, 7, 8, 9, 0]
     const bids = choices
@@ -395,11 +423,11 @@ export function paint(s: Snapshot, refresh = false) {
     clearTimeout(pending)
     collecting = undefined
     center.replaceChildren()
-    if (deal && v.hand.length) audio.deal(v.hand.length, 1.2)
+    if (deal && !settled(v) && v.hand.length) audio.deal(v.hand.length, 1.2)
   }
   const justTook = !deal && v.tricks.length > old.tricks.length
   if (justTook) collecting = v.tricks.at(-1)
-  if (v.phase === 'round' || v.phase === 'end') coaching = false
+  if (settled(v)) coaching = false
   if (!refresh && !deal) {
     v.bids.forEach((bid, i) => {
       if (bid !== null && old.bids[i] === null) {
@@ -408,7 +436,7 @@ export function paint(s: Snapshot, refresh = false) {
       }
     })
     if (v.trump && !old.trump) audio.say(v.trump, s.players[v.maker].avatar, pan(v, v.maker))
-    if (v.hand.length || justTook) {
+    if ((!settled(v) && v.hand.length) || justTook) {
       if (justTook || v.trick.length > old.trick.length) audio.play('snap', pan(v, old.turn), 0.205)
       if (isMe(v) && v.turn !== old.turn) audio.play('turn')
     }
@@ -422,6 +450,7 @@ export function paint(s: Snapshot, refresh = false) {
     if (el) from.set(p.seat, el.getBoundingClientRect())
   }
   $('cloth').className = `bo${v.options.players} phase-${collecting ? 'play' : v.phase}`
+  $('cloth').classList.toggle('clinched', !!collecting && settled(v))
   updateHeader(s)
   paintSeats(s, deal)
   renderHand(v, deal)

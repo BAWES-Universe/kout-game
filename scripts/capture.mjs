@@ -14,11 +14,12 @@ const scratch = await mkdtemp(join(out, '.capture-'))
 
 // A card's centre is often hidden under its neighbour. Find an exposed part
 // of a legal card and use the same physical click or touch as a player.
-async function play(page, mobile) {
+async function play(page, mobile, target) {
   await page.locator('.card.playable').first().waitFor()
   await page.waitForTimeout(630)
-  const point = await page.evaluate(() => {
+  const point = await page.evaluate((target) => {
     for (const card of document.querySelectorAll('.card.playable')) {
+      if (target && target !== card.dataset.card) continue
       const { left, top, width, height } = card.getBoundingClientRect()
       for (const dx of [0.25, 0.4, 0.15, 0.5, 0.65, 0.8]) {
         for (const dy of [0.4, 0.55, 0.25, 0.7]) {
@@ -28,7 +29,7 @@ async function play(page, mobile) {
         }
       }
     }
-  })
+  }, target)
   assert(point, 'No legal card reachable through the fan')
   if (mobile) await page.touchscreen.tap(point.x, point.y)
   else {
@@ -113,8 +114,10 @@ async function capture(browser, name, mobile, ar) {
       await tap('[data-trump]')
     }
     let capturedTrick = false
+    let played = 0
     for (let trick = 0; trick < 2; trick++) {
       await play(page, mobile)
+      played++
       await page.waitForFunction(() => {
         const pile = document.querySelector('#trick')
         return pile.querySelector('.taken') && !pile.getAnimations({ subtree: true }).length
@@ -131,9 +134,11 @@ async function capture(browser, name, mobile, ar) {
           )
       }
       await page.locator('#trick .taken').waitFor({ state: 'detached' })
+      if (await page.locator('#actions.round, #actions.end').count()) break
     }
-    assert.equal(await page.locator('#hand .card').count(), 7)
-    await page.waitForTimeout(480)
+    const settled = await page.locator('#actions.round, #actions.end').count()
+    if (!settled) assert.equal(await page.locator('#hand .card').count(), 9 - played)
+    await page.waitForTimeout(settled ? 3100 : 480)
     await finish(start)
     assert.deepEqual(errors, [])
   } finally {
@@ -141,8 +146,8 @@ async function capture(browser, name, mobile, ar) {
   }
 }
 
-// A repeatable last trick lets reviewers see the rarest celebrations in
-// motion. Only the prior legal inputs and seed are preselected.
+// Record the fifth hand of an ordinary call and the two special finishes.
+// Only the prior legal inputs and seed are preselected.
 async function finishGame(browser, name, mobile, ar) {
   const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }
   const page = await browser.newPage({ viewport, hasTouch: mobile, isMobile: mobile })
@@ -153,6 +158,7 @@ async function finishGame(browser, name, mobile, ar) {
   })
   page.setDefaultTimeout(15000)
   try {
+    const { save, card } = practice(name)
     await page.addInitScript(installAudioTap)
     await page.addInitScript(
       ({ lang, save }) => {
@@ -160,7 +166,7 @@ async function finishGame(browser, name, mobile, ar) {
         localStorage.setItem('kout:language', lang)
         localStorage.setItem('kout.solo.v1', save)
       },
-      { lang: ar ? 'ar' : 'en', save: practice(name) },
+      { lang: ar ? 'ar' : 'en', save },
     )
     await page.goto(url)
     await page.locator('#lobby [data-do=resume]').click()
@@ -170,8 +176,13 @@ async function finishGame(browser, name, mobile, ar) {
     const finish = await record(page, scratch, join(out, name + '.mp4'))
     const start = await page.evaluate(() => Date.now())
     await page.waitForTimeout(500)
-    await play(page, mobile)
-    await page.locator('#actions.end .result.won.' + name).waitFor()
+    await play(page, mobile, card)
+    if (name === 'five' || name === 'double') {
+      const side = name === 'five' ? 'won' : 'lost'
+      await page.locator('#actions.round .result.' + side).waitFor()
+      assert.equal(await page.locator('.result-team.earned strong').innerText(), name === 'five' ? '+5' : '+10')
+      assert.equal(await page.locator('#hand .playable').count(), 0)
+    } else await page.locator('#actions.end .result.won.' + name).waitFor()
     await page.waitForTimeout(5100)
     await finish(start)
     assert.deepEqual(errors, [])
@@ -191,9 +202,11 @@ try {
     ['phone', true, false],
     ['bawan', true, true],
     ['kout', false, false],
+    ['five', true, true],
+    ['double', true, false],
   ]) {
     if (selected && !selected.includes(name)) continue
-    if (name === 'bawan' || name === 'kout') await finishGame(browser, name, mobile, ar)
+    if (['bawan', 'kout', 'five', 'double'].includes(name)) await finishGame(browser, name, mobile, ar)
     else await capture(browser, name, mobile, ar)
   }
 } finally {

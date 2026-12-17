@@ -33,9 +33,9 @@ const awardNames = () =>
     caller: [t('True to your word', 'قدّها'), t('Make 10 of your bids', 'ييب طلبك 10 مرّات')],
     sweep: [t('All nine', 'باون يا بطل'), t('Call nine and take all nine', 'اطلب باون وييبه')],
     kout: [t('Shutout', 'كوت عليهم'), t('Win by shutout', 'خلّص اللعبة بكوت')],
-    streak: [t('Hat trick', 'ثلاث ورا بعض'), t('Win 3 matches in a row', 'فز ثلاث مرّات ورا بعض')],
+    streak: [t('Three in a row', 'ثلاث ورا بعض'), t('Win 3 matches in a row', 'فز ثلاث مرّات ورا بعض')],
     circle: [t('Good company', 'لمّة ربع'), t('Finish a deal with a friend', 'كمّل توزيعة مع رفيجك')],
-    veteran: [t('Old hand', 'راعي الديوانية'), t('Finish 100 deals', 'كمّل 100 توزيعة')],
+    veteran: [t('Table regular', 'راعي الديوانية'), t('Finish 100 deals', 'كمّل 100 توزيعة')],
   }) satisfies Record<Achievement, [string, string]>
 
 // No scores in local storage. A profile load can overlap an invite or a game,
@@ -136,7 +136,7 @@ function playerCard(p: Stats | undefined, profile: Profile) {
       ${stat(p.played ? Math.round((100 * p.wins) / p.played) + '%' : '—', t('Win rate', 'نسبة الفوز'))}
     </div>${journey(p)}
     <div class="cr-more">
-      ${stat(p.tricks, t('Tricks', 'لمّاتك'))}
+      ${stat(p.tricks, t('Hands taken', 'لمّاتك'))}
       ${stat(p.made + ' / ' + p.bids, t('Bids made', 'طلباتك اللي يبتها'))}
       ${stat(p.best, t('Best win streak', 'أكثر فوز ورا بعض'))}
       ${stat(p.deals, t('Deals', 'توزيعاتك'))}

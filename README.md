@@ -1,12 +1,12 @@
 # Kout · كوت
 
-**حيّاك بديوانية كوت.** اختار بو أربعة أو بو ستة والعب الحين. تبي تتعلّم؟ اضغط **علّمني**. تبي تعزم ربعك؟ افتح طاولة ودز لهم الرابط.
+**حيّاك بديوانية كوت.** اختار بو أربعة أو بو ستة والعب الحين. تبي تتعلّم؟ اضغط **علّمني**. تبي تعزم ربعك؟ افتح طاولة ودز لهم الرابط أو خلّهم يصوّرون الرمز. اختاروا أماكنكم قبل لا تبلّشون.
 
 **Danah** opens on Kuwait Bay in Arabic. **English** switches the whole experience. Pick Bo 4 or Bo 6, tap **Play now**, choose your name and portrait and play a free practice hand. Leave first-hand tips on for a suggested call, suit and card. You can dismiss them at any time. **Learn to play** brings them back. The sliders open Old Kout, difficulty and house rules.
 
 ![Danah · كوت](docs/evidence/danah/after/ar-desktop/home.webp)
 
-- **Friends** creates a table with a private link. Anyone with the link can take a vacant bot seat. Return with the same browser to reclaim yours.
+- **Friends** opens one private table. Send a link or scan its QR code. Tap a bot to move to that seat, or tap a friend to offer a swap. When the host starts, bots fill the remaining seats. Teams stay locked until the match ends. Return with the same browser to reclaim your seat.
 - **Ranked** starts or resumes a fixed Bo 4 challenge to 31 against Expert bots. Win any of the first five challenge deals started each Kuwait day to score ten points apiece.
 - **Rankings** compares lifetime, weekly and friends’ points. Tap your portrait to see your record, crew title and badges or share a player card. [Progression and privacy](docs/progression.md) explain what earns credit. The anonymous browser identity is the key to your online record. Clearing it loses access.
 - **Practice** is local and does not require a database. Online progression requires a live server. No coins, entry fees, ads or sign-up.
@@ -22,7 +22,7 @@ npm ci
 npm run dev
 ```
 
-Open the printed Vite URL. Call how many tricks you can take together or pass. The highest caller picks trump and leads. Tap a legal card or drag it upwards to play. The top score opens the round history, previous tricks and deal receipt. The speech button sends a preset reaction. Audio unlocks on the first interaction. Arabic includes Kuwaiti calls. In English you can enable them in Settings.
+Open the printed Vite URL. Call how many hands your team can take or pass. The highest caller picks trump and leads. Tap a legal card or drag it upwards to play. The top score shows what each team needs and what it can earn. Tap it for past deals, hands taken and the receipt. The deal ends as soon as either side settles the call. Make a regular five to earn five points. Lose it and the other side gets ten. The speech button sends a preset reaction. Audio unlocks on the first interaction. Arabic includes Kuwaiti calls. In English you can enable them in Settings.
 
 For private games, rankings and profiles start **a second terminal** in the repository and run the following command. The [server guide](server/README.md) covers CLI installation, security, CI and Maincloud publishing.
 
@@ -51,10 +51,11 @@ npm run visual
 npm run match
 # In another terminal start the local database with --serve, then run
 npm run rooms
+npm run seating
 npm run career
 ```
 
-The [capture guide](docs/capture.md) includes FFmpeg setup and system Chromium support. CI checks a fresh build, private SQL and WebSocket access, six separate server identities, multiplayer, ranked rewards, complete matches with replay downloads, and six audiovisual runs.
+The [capture guide](docs/capture.md) includes FFmpeg setup and system Chromium support. CI checks a fresh build, private SQL and WebSocket access, six separate server identities, seating and QR codes, ranked rewards, complete matches with replay downloads, and eight audiovisual runs.
 
 ## Review and deployment
 

@@ -520,7 +520,7 @@ dialog[data-id='profile'] .profiles .selected svg {
   justify-content: flex-end;
 }
 
-/* Scorebook. Team order follows the language. The lead in each trick
+/* Scorebook. Team order follows the language. The lead in each hand
    stays on the left to match the seat-independent replay order. */
 .score-book {
   position: relative;
@@ -616,7 +616,7 @@ dialog .players > span {
   padding-bottom: 9px;
   flex: 1;
 }
-.tricks-won {
+.hands-won {
   border-top: var(--rule);
   width: 100%;
   display: flex;
@@ -627,9 +627,30 @@ dialog .players > span {
   font-size: 0.9em;
   color: var(--washed);
 }
-.tricks-won b {
+.hands-won b {
   color: var(--team);
   font-size: 1.25em;
+}
+.deal-points {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 6px;
+  padding-bottom: 9px;
+  font-size: 0.85em;
+  line-height: 1.45;
+  color: var(--pale);
+}
+.deal-points bdi {
+  font-size: 1.16em;
+  font-weight: 700;
+  color: var(--team);
+}
+.call-outcome {
+  display: block;
+  color: var(--pale);
+  font-size: 0.94em;
 }
 .current-deal {
   display: flex;
@@ -762,48 +783,251 @@ dialog code {
   height: auto;
   color: #f9d68d;
 }
-.invite-pass .players {
-  gap: 6px;
-}
-.invite-pass .vacant {
-  background: #02131559;
-  color: #baae8b;
-  border: 1px dashed #d7bc76b3;
-}
-.vacant svg {
-  width: 1.2em;
-  height: 1.2em;
-}
-.headcount {
-  color: var(--brass);
-  font-weight: 650;
-  font-size: 0.92em;
-  margin-top: 0.6em;
-}
-.invite-code {
+.invite-ticket {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  column-gap: 12px;
-  margin: 14px auto 8px;
+  padding: 13px;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 70% 18%, #45867c66, transparent 64%), #061e26a6;
+  border: var(--line);
+  box-shadow: inset 0 1px 0 #ffedba29;
 }
-.invite-code span {
+.invite-qr {
+  width: clamp(104px, 30vw, 136px);
+  height: auto;
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 2px #e5bb73,
+    0 4px 10px #02131777;
+}
+.invite-code {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  padding-inline-start: 10px;
   color: var(--pale);
-  font-size: 0.9em;
+  font-size: 0.91em;
+}
+.invite-code .dhow {
+  width: min(100%, 222px);
+  margin-bottom: 5px;
 }
 .invite-code .room-code {
   margin: 0;
-  text-align: center;
   user-select: all;
   font-family: 'DM Sans Variable', sans-serif;
-  font-size: 1.38em;
-  letter-spacing: 0.11em;
+  font-size: clamp(16px, 4.7vw, 23px);
+  letter-spacing: 0.05em;
+}
+.invite-tools,
+.waiting-actions,
+.seat-choice > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.invite-tools {
+  margin: 10px 0 14px;
+}
+.invite-tools .outline,
+.seat-choice .outline {
+  width: auto;
+  margin: 0;
+  padding: 5px 11px;
+  min-height: 44px;
+  white-space: nowrap;
+  font-size: 0.92em;
+  gap: 6px;
 }
 #link {
+  flex: 1;
   user-select: all;
-  margin-top: 3px;
-  font-size: 0.91em;
+  font-size: 0.92em;
+  text-overflow: ellipsis;
+}
+.waiting-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 1px 10px;
+  border-top: var(--rule);
+  font-size: 0.94em;
+  color: var(--pale);
+}
+.waiting-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.waiting-teams section {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--team) 13%, transparent), #06191d55);
+  border: 1px solid color-mix(in srgb, var(--team) 45%, transparent);
+  border-radius: 16px;
+  padding: 6px;
+}
+.waiting-teams h3 {
+  margin: 0 0 6px;
+  text-align: center;
+  font-size: 1em;
+  color: var(--team);
+}
+.waiting-seat {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 55px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  gap: 11px;
+  text-align: start;
+  background: #02181c7a;
+  border: 1px solid #e5faed1a;
+}
+.waiting-seat + .waiting-seat {
+  margin-top: 5px;
+}
+.waiting-seat.mine {
+  background: linear-gradient(145deg, #ffe29221, #e6ad5724);
+  border-color: #ebc479a3;
+  color: #ffe3ac;
+}
+.waiting-seat:not(:disabled):hover {
+  border-color: var(--team);
+}
+.seat-face {
+  position: relative;
+  width: clamp(36px, 9.5vw, 44px);
+  flex: none;
+  padding: 1.5px;
+  background: var(--gold-fill);
+  border-radius: 50%;
+}
+.seat-face b {
+  position: absolute;
+  inset-inline-end: -4px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 1px solid #ffdf99;
+  border-radius: 50%;
+  font:
+    700 11px/1 'DM Sans Variable',
+    sans-serif;
+  color: #fff5dd;
+  background: #082c32;
+}
+.seat-id {
+  min-width: 0;
+}
+.seat-id bdi {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.42;
+}
+.seat-id small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.82em;
+  font-weight: 500;
+  color: var(--pale);
+}
+.waiting-seat:enabled small {
+  color: var(--team);
+}
+.seat-id small svg {
+  width: 1em;
+  height: 1em;
+  color: var(--brass);
+}
+.seat-choice {
+  text-wrap: balance;
+  text-align: center;
+  padding: 12px 4px;
+  color: var(--pale);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+.seat-choice > div {
+  justify-content: center;
+  margin-top: 7px;
+}
+.seat-choice [data-sit] {
+  background: #22574f;
+  color: #fff2ca;
+}
+.waiting-actions {
+  border-top: var(--rule);
+  padding-top: 11px;
+}
+.waiting-actions .quiet-button {
+  width: auto;
+  min-width: 28%;
+  margin: 0;
+}
+.waiting-actions .gold:disabled {
+  opacity: 0.55;
+}
+.waiting-actions span {
+  flex: 1;
+  font-size: 0.93em;
+  color: var(--brass);
+  text-align: center;
+}
+@media (max-width: 480px) {
+  .waiting-seat {
+    gap: 8px;
+    padding-inline: 5px;
+  }
+  .waiting-teams {
+    gap: 7px;
+  }
+  .seat-id small {
+    font-size: 0.78em;
+  }
+}
+@media (max-width: 360px) {
+  .invite-ticket {
+    padding: 9px;
+  }
+  .invite-qr {
+    width: 92px;
+  }
+  .invite-code {
+    font-size: 0.79em;
+  }
+  .invite-tools .outline {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+  .waiting-teams section {
+    padding: 4px;
+  }
+  .waiting-seat {
+    font-size: 0.88em;
+  }
+  .seat-face {
+    width: 31px;
+  }
+}
+@media (max-height: 780px) {
+  .waiting-seat {
+    min-height: 46px;
+    padding-block: 3px;
+  }
+  .seat-choice {
+    padding-block: 7px;
+  }
+  .waiting-actions {
+    padding-top: 7px;
+  }
+  .invite-tools {
+    margin-block: 7px;
+  }
 }
 .invite-pass label {
   display: block;
@@ -973,6 +1197,13 @@ dialog .credit {
   }
   .totals {
     gap: 8px;
+  }
+  .totals section {
+    padding-inline: 4px;
+  }
+  .deal-points {
+    font-size: 0.8em;
+    gap: 0 4px;
   }
   .invite-pass {
     padding-inline: 9px;

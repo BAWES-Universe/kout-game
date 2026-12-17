@@ -178,12 +178,16 @@ function deal(options: Options, seed: string, dealer: number, round: number) {
   }
 }
 
+function commitmentFor(options: Options, seed: string, version: 'kout-v1' | 'kout-v2') {
+  return bytesToHex(sha256(JSON.stringify([version, 'commit', options, seed])))
+}
+
 export function createGame(input: Options, seed: string): Game {
   const options = parseOptions(input)
   if (typeof seed !== 'string' || !seed) throw new Error('Missing seed')
   return {
     options, seed, log: [],
-    commitment: bytesToHex(sha256(JSON.stringify(['kout-v1', 'commit', options, seed]))),
+    commitment: commitmentFor(options, seed, 'kout-v2'),
     ...deal(options, seed, firstDealer(options, seed), 1),
     scores: [0, 0], history: [], winner: null, reason: null,
   }
@@ -292,11 +296,17 @@ export function view(g: Game, seat: number): View {
   }
 }
 
-function pointsFor(g: Game, made: boolean): number {
+/** Points credited to the calling side on success, or the other side on a break. */
+export function callPoints(g: Pick<View, 'options' | 'bid' | 'malzoom'>, made: boolean): number {
   const { options, bid, malzoom } = g
   if (options.old) return made && bid === 8 ? 31 : bid
   if (made) return bid === 9 ? 36 : bid
   return malzoom && bid === 5 ? options.malzoom : bid * 2
+}
+
+export function handTarget(g: Pick<View, 'options' | 'bid' | 'maker'>, team: number): number {
+  if (!g.bid || g.maker < 0) return 0
+  return g.maker % 2 === team ? g.bid : (g.options.old ? 9 : 10) - g.bid
 }
 
 function victory(options: Options, result: Result): Game['reason'] {
@@ -312,7 +322,7 @@ function settle(g: Game): Game {
   const { options, maker, bid, round, trump, malzoom, won } = g
   const made = maker >= 0 && won[maker % 2] >= bid
   const team = maker < 0 ? -1 : made ? maker % 2 : 1 - maker % 2
-  const points = pointsFor(g, made)
+  const points = callPoints(g, made)
   const scores: Pair = [...g.scores]
   if (team >= 0) scores[team] += points
   const result: Result = { round, maker, bid, trump, malzoom, won, made, team, points, scores }
@@ -335,6 +345,10 @@ function matches(a: Action, b: Action) {
 
 /** Immutable transition using only a canonical, server-computed legal action. */
 export function act(game: Game, seat: number, request: Action): Game {
+  return applyAction(game, seat, request, false)
+}
+
+function applyAction(game: Game, seat: number, request: Action, historicalPlay: boolean): Game {
   checkSeat(game, seat)
   const action = choices(game, seat).find(a => matches(a, request))
   if (!action) throw new Error('Illegal action')
@@ -371,9 +385,33 @@ export function act(game: Game, seat: number, request: Action): Game {
       g.won[g.turn % 2]++
       g.tricks = [...g.tricks, trick]
       g.trick = []
-      return g.hands[seat].length === 0 ? settle(g) : g
+      // Count only a completed hand. The two thresholds sum to one more
+      // than the deck permits, so both sides cannot get there together.
+      const decided = g.won.some((count, team) => count >= handTarget(g, team))
+      return (decided && !historicalPlay) || !g.hands[seat].length ? settle(g) : g
     }
   }
+}
+
+/** Replay older receipts without requiring a second shuffle or discarding a
+ * saved game. Only a v1 commitment can contain cards after the deciding hand.
+ * Live actions always use the current rule, including after a v1 reconnect. */
+export function replay(
+  options: Options, seed: string, log: Action[], commitment?: string,
+  onDeal?: (game: Game) => void,
+): Game {
+  let game = createGame(options, seed)
+  // Diwaniya saves predate the commitment field. Exported receipts include it.
+  const legacy = commitment === undefined || commitment !== game.commitment
+  if (legacy) {
+    game.commitment = commitmentFor(game.options, seed, 'kout-v1')
+    if (commitment !== undefined && game.commitment !== commitment) throw new Error('Invalid commitment')
+  }
+  for (let i = 0; i < log.length; i++) {
+    if (onDeal && game.bids.every(b => b === null)) onDeal(game)
+    game = applyAction(game, game.turn, log[i], legacy && log[i + 1]?.type === 'play')
+  }
+  return game
 }
 
 // A JSON export may reorder object keys. Array order (cards, plays, bids)
@@ -390,14 +428,11 @@ export function verify(
   commitment: string = final.commitment,
   checkDeal?: (opening: View) => boolean,
 ): boolean {
-  if (final.phase !== 'end' || !final.reveal || final.commitment !== commitment) return false
+  if (final.phase !== 'end' || !final.reveal || !commitment || final.commitment !== commitment) return false
   try {
-    let game = createGame(final.options, final.reveal.seed)
-    if (game.commitment !== commitment) return false
-    for (const action of final.reveal.log) {
-      if (checkDeal && game.bids.every(b => b === null) && !checkDeal(view(game, final.seat))) return false
-      game = act(game, game.turn, action)
-    }
+    const game = replay(final.options, final.reveal.seed, final.reveal.log, commitment, opening => {
+      if (checkDeal && !checkDeal(view(opening, final.seat))) throw new Error('Invalid hand')
+    })
     return canonicalView(view(game, final.seat)) === canonicalView(final)
   } catch {
     return false

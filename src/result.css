@@ -220,6 +220,11 @@
   font-size: 0.93em;
   color: #d4e0d6;
 }
+.settlement bdi {
+  color: var(--team);
+  font-weight: 820;
+  font-variant-numeric: tabular-nums;
+}
 .summary-bid {
   display: flex;
   align-items: center;

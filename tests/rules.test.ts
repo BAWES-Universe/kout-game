@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  act, createGame, deck, defaults, isJoker, lead, legalCards, parseOptions,
-  playOf, rank, suit, verify, view, winner,
+  act, callPoints, createGame, deck, defaults, handTarget, isJoker, lead, legalCards, parseOptions,
+  playOf, rank, replay, suit, verify, view, winner,
   type Action, type Card, type Game, type Options, type Play, type PlayContext,
 } from '../src/game/rules'
 
@@ -31,9 +31,12 @@ test('exact deck composition, uniqueness, rank and balanced hands', () => {
   }
 })
 
-test('fixed v1 draw, shuffle, cut, commitment and dealing order', () => {
+test('v2 commits to decisive play while keeping the v1 dealer, shuffle, cut and cards', () => {
   const g = start()
-  assert.equal(g.commitment, '4aa8d8023ae8f71ce23d935640ac29a51d25e433a2f71a67922d7ded06dc2ab3')
+  const legacy = replay(defaults, seed, [])
+  assert.equal(legacy.commitment, '4aa8d8023ae8f71ce23d935640ac29a51d25e433a2f71a67922d7ded06dc2ab3')
+  assert.equal(g.commitment, 'bbe96638f22b400108d816799108af39a18b69e84e718ac17ea929c9c5293f84')
+  assert.deepEqual(g.hands, legacy.hands)
   assert.equal(g.dealer, 0)
   assert.deepEqual(g.hands[3], ['AS', 'KD', 'AD', 'JR', 'QD', 'QS', '6C', '7S', 'AH'])
   assert.equal(start({ players: 6 }).dealer, 2)
@@ -238,37 +241,114 @@ test('illegal leads and revokes rejected in act, winning seat leads the next tri
   assert.deepEqual(g.won, [0, 0])
 })
 
-// Finish one controlled deal through the real last-card transition. Seat 0
-// declared spades and wins the final trick with AS.
-function finish(contract: number, taken: number, options: Partial<Options> = {}, patch: Partial<Game> = {}) {
-  const total = options.old ? 8 : 9
-  const g: Game = { ...start(options), phase: 'play', turn: 3, maker: 0, bid: contract, trump: 'S',
-    hands: [[], [], [], ['7S']], trick: trick('AS', 'KS', 'QS'), won: [taken - 1, total - taken], ...patch }
-  return play(g, '7S')
+// Give the top trumps to the caller (seat 0) or the first defender (seat 1).
+// Other cards are dealt from the same complete deck. Playing the first legal
+// card now produces a sweep, so an extra trick cannot hide in the result.
+function finish(
+  contract: number, made: boolean, options: Partial<Options> = {},
+  patch: Partial<Pick<Game, 'scores' | 'round' | 'malzoom'>> = {},
+) {
+  let g = start(options)
+  const { old, players } = g.options
+  const top = old
+    ? ['AS', 'KS', 'QS', 'JS', '10S', '9S', '8S', '7S']
+    : ['AS', 'KS', 'QS', 'JS', '10S', '9S', '8S', 'JR', 'JB']
+  const rest = deck(g.options).filter(card => !top.includes(card))
+  const hands = g.hands.map((_, seat) => seat === (made ? 0 : 1) ? top : rest.splice(0, top.length))
+  const dealer = patch.malzoom ? 0 : players - 1
+  g = { ...g, ...patch, hands, dealer, turn: (dealer + 1) % players }
+  while (g.phase === 'bid') g = bid(g, g.turn === 0 ? contract : 0)
+  assert.equal(g.malzoom, !!patch.malzoom)
+  g = act(g, 0, { type: 'trump', suit: 'S' })
+  const scores = [...g.scores]
+  const cutoff = made ? contract : (old ? 9 : 10) - contract
+  for (let i = 0; i < cutoff * players; i++) {
+    assert.equal(g.phase, 'play')
+    assert.equal(g.tricks.length, Math.floor(i / players))
+    assert.equal(g.trick.length, i % players)
+    assert.deepEqual(g.scores, scores)
+    assert.equal(g.history.length, 0)
+    g = act(g, g.turn, choices(g)[0])
+  }
+  assert.ok(g.phase === 'round' || g.phase === 'end')
+  assert.deepEqual(g.trick, [])
+  assert.equal(g.tricks.length, cutoff)
+  assert.equal(g.history.length, 1)
+  assert.deepEqual(g.won, made ? [cutoff, 0] : [0, cutoff])
+  assert.deepEqual(g.history[0].won, g.won)
+  assert.equal(g.log.filter(a => a.type === 'play').length, cutoff * players)
+  assert.ok(g.hands.every(hand => hand.length === top.length - cutoff))
+  assert.equal(callPoints(g, made), g.history[0].points)
+  return g
 }
 
-test('only the scoring team receives points, overtricks pay the contract, failures pay double', () => {
-  for (const n of [5, 6, 7, 8, 9]) {
-    const made = finish(n, 9)
-    assert.deepEqual(made.scores, [n === 9 ? 36 : n, 0])
-    assert.equal(made.history[0].made, true)
-    assert.equal(made.history[0].team, 0)
-    const failed = finish(n, n - 1)
-    assert.deepEqual(failed.scores, [0, 2 * n])
-    assert.equal(failed.history[0].made, false)
-    assert.equal(failed.history[0].team, 1)
-    assert.equal(failed.history[0].points, 2 * n)
-    assert.deepEqual(failed.history[0].won, [n - 1, 10 - n])
-    assert.equal(failed.phase, 'round')
-  }
+for (const mode of [
+  { players: 4, old: false }, { players: 6, old: false }, { players: 4, old: true },
+] as const) {
+  const title = mode.old ? 'Old Kout' : 'Bo ' + mode.players
+  test(title + ' scores every call exactly on the last card of the decisive trick', () => {
+    const total = mode.old ? 8 : 9
+    for (let n = 5; n <= total; n++) {
+      for (const made of [true, false]) {
+        const g = finish(n, made, mode)
+        const success = n === total ? (mode.old ? 31 : 36) : n
+        const failure = mode.old ? n : 2 * n
+        const expected = made ? success : failure
+        assert.equal(handTarget(g, 0), n)
+        assert.equal(handTarget(g, 1), total + 1 - n)
+        assert.equal(callPoints(g, true), success)
+        assert.equal(callPoints(g, false), failure)
+        assert.deepEqual(g.scores, made ? [expected, 0] : [0, expected])
+        assert.equal(g.history[0].made, made)
+        assert.equal(g.history[0].team, made ? 0 : 1)
+        assert.equal(g.history[0].points, expected)
+        assert.equal(g.phase, made && n === 9 ? 'end' : 'round')
+        for (let seat = 0; seat < mode.players; seat++) {
+          const v = view(g, seat)
+          assert.deepEqual(v.legal, g.phase === 'end' ? [] : [{ type: 'next' }])
+          if (v.hand.length) assert.throws(() => act(g, seat, { type: 'play', card: v.hand[0] }))
+        }
+        if (g.phase === 'round') {
+          const next = act(g, g.turn, { type: 'next' })
+          assert.deepEqual(next.scores, g.scores)
+          assert.equal(next.history.length, 1)
+          assert.deepEqual(next.won, [0, 0])
+          assert.deepEqual(next.hands.flat().sort(), deck(g.options).sort())
+        }
+      }
+    }
+  })
+}
+
+test('a live Bawan can still be broken on the ninth trick by the final card', () => {
+  let g = createGame({ ...defaults, players: 6 }, 'decisive-1081')
+  const side = g.turn % 2
+  g = bid(g, 9)
+  while (g.phase === 'bid') g = bid(g, 0)
+  g = act(g, g.turn, { type: 'trump', suit: 'S' })
+  for (let i = 0; i < 53; i++) g = act(g, g.turn, choices(g)[0])
+  assert.equal(g.won[side], 8)
+  assert.equal(g.phase, 'play')
+  assert.equal(g.trick.length, 5)
+  assert.equal(winner(g.trick, 'S') % 2, side) // The caller's partner has the ace of diamonds.
+  assert.deepEqual(g.scores, [0, 0])
+  g = play(g, 'JS') // Last defender trumps it.
+
+  assert.equal(g.phase, 'round')
+  assert.equal(g.tricks.length, 9)
+  assert.equal(g.won[1 - side], 1)
+  assert.equal(g.scores[1 - side], 18)
 })
 
 test('malzoom penalty only applies to a forced five, with optional full penalty', () => {
   const forced = { malzoom: true }
-  assert.deepEqual(finish(5, 4, {}, forced).scores, [0, 5])
-  assert.deepEqual(finish(5, 4, { malzoom: 10 }, forced).scores, [0, 10])
-  assert.deepEqual(finish(5, 5, {}, forced).scores, [5, 0])
-  assert.deepEqual(finish(6, 5, {}, forced).scores, [0, 12])
+  for (const players of [4, 6] as const) {
+    assert.deepEqual(finish(5, false, { players }, forced).scores, [0, 5])
+    assert.deepEqual(finish(5, false, { players, malzoom: 10 }, forced).scores, [0, 10])
+    assert.deepEqual(finish(5, true, { players }, forced).scores, [5, 0])
+    assert.deepEqual(finish(6, false, { players }, forced).scores, [0, 12])
+  }
+  assert.deepEqual(finish(5, false, { old: true, malzoom: 10 }, forced).scores, [0, 5])
 })
 
 test('old Kout is four seats, eight tricks, 5–8 auction, simple penalty and 31 for an eight contract', () => {
@@ -277,45 +357,55 @@ test('old Kout is four seats, eight tricks, 5–8 auction, simple penalty and 31
   assert.throws(() => bid(g, 9))
   assert.deepEqual(choices(g).map(a => a.type === 'bid' && a.bid), [0, 5, 6, 7, 8])
   for (let n = 5; n <= 8; n++) {
-    assert.deepEqual(finish(n, n - 1, old).scores, [0, n])
-    assert.deepEqual(finish(n, 8, old).scores, [n === 8 ? 31 : n, 0])
+    assert.deepEqual(finish(n, false, old).scores, [0, n])
+    assert.deepEqual(finish(n, true, old).scores, [n === 8 ? 31 : n, 0])
   }
-  assert.equal(finish(8, 8, old).phase, 'round')
-  assert.equal(finish(8, 8, { ...old, target: 31 }).reason, 'target')
+  assert.equal(finish(8, true, old).phase, 'round')
+  assert.equal(finish(8, true, { ...old, target: 31 }).reason, 'target')
 })
 
 test('instant bawan victory defaults to first deal only, can be enabled always or never', () => {
-  const bawan = finish(9, 9)
+  const bawan = finish(9, true)
   assert.equal(bawan.phase, 'end')
   assert.equal(bawan.winner, 0)
   assert.equal(bawan.reason, 'bawan')
   assert.deepEqual(choices(bawan), [])
   assert.throws(() => act(bawan, 0, { type: 'next' }))
-  assert.equal(finish(9, 9, {}, { round: 2 }).phase, 'round')
-  assert.equal(finish(9, 9, { bawan: 'never' }).phase, 'round')
-  assert.equal(finish(9, 9, { bawan: 'always' }, { round: 2 }).reason, 'bawan')
-  assert.equal(finish(8, 9).phase, 'round')
+  assert.equal(finish(9, true, {}, { round: 2 }).phase, 'round')
+  assert.equal(finish(9, true, { bawan: 'never' }).phase, 'round')
+  assert.equal(finish(9, true, { bawan: 'always' }, { round: 2 }).reason, 'bawan')
+  assert.equal(finish(8, true).phase, 'round')
 })
 
 test('51–0 kout includes overshoot, either team, configurable and requires a clean sheet', () => {
-  assert.equal(finish(5, 5, {}, { scores: [45, 0] }).phase, 'round')
-  assert.equal(finish(5, 5, {}, { scores: [46, 0] }).reason, 'kout')
-  const result = finish(5, 4, {}, { scores: [0, 45] })
+  assert.equal(finish(5, true, {}, { scores: [45, 0] }).phase, 'round')
+  assert.equal(finish(5, true, {}, { scores: [46, 0] }).reason, 'kout')
+  const result = finish(5, false, {}, { scores: [0, 45] })
   assert.equal(result.reason, 'kout')
   assert.equal(result.winner, 1)
-  assert.equal(finish(5, 4, {}, { scores: [5, 45] }).phase, 'round')
-  assert.equal(finish(5, 4, { kout: false }, { scores: [0, 45] }).phase, 'round')
+  assert.equal(finish(5, false, {}, { scores: [5, 45] }).phase, 'round')
+  assert.equal(finish(5, false, { kout: false }, { scores: [0, 45] }).phase, 'round')
 })
 
 test('all targets finish exactly or on overshoot and continue below the threshold', () => {
   for (const target of [31, 51, 71, 101] as const) {
-    assert.equal(finish(5, 5, { target }, { scores: [target - 6, 5] }).phase, 'round')
-    assert.equal(finish(5, 5, { target }, { scores: [target - 5, 5] }).reason, 'target')
-    assert.equal(finish(5, 4, { target }, { scores: [5, target - 1] }).winner, 1)
+    assert.equal(finish(5, true, { target }, { scores: [target - 6, 5] }).phase, 'round')
+    assert.equal(finish(5, true, { target }, { scores: [target - 5, 5] }).reason, 'target')
+    assert.equal(finish(5, false, { target }, { scores: [5, target - 1] }).winner, 1)
   }
 })
 
-test('full matches conserve cards, play every trick and verify against the original commitment', () => {
+function assertDecisive(g: Game) {
+  const side = g.maker % 2
+  const total = g.options.old ? 8 : 9
+  const defense = total - g.bid + 1
+  assert.ok(g.won[side] <= g.bid && g.won[1 - side] <= defense)
+  assert.equal(g.won[side] === g.bid || g.won[1 - side] === defense, g.phase !== 'play')
+  assert.equal(g.won[0] + g.won[1], g.tricks.length)
+  assert.ok(g.tricks.every(trick => trick.length === g.options.players))
+}
+
+test('full matches conserve cards, stop on the decisive trick and verify against the original commitment', () => {
   for (const options of [{}, { players: 6 }, { old: true }] as Partial<Options>[]) {
     let g = start(options)
     const hash = g.commitment
@@ -330,12 +420,12 @@ test('full matches conserve cards, play every trick and verify against the origi
         ...g.hands.flat(), ...g.tricks.flat().map(p => p.card), ...g.trick.map(p => p.card),
       ].sort(), cards)
       if (g.phase === 'round') {
-        assert.equal(g.tricks.length, options.old ? 8 : 9)
-        assert.equal(g.won[0] + g.won[1], g.tricks.length)
+        assertDecisive(g)
         assert.equal(g.history.length, g.round)
       }
       g = act(g, g.turn, v.legal[0])
     }
+    assertDecisive(g)
     const final = view(g, 1)
     assert.ok(final.reveal)
     assert.ok(verify(JSON.parse(JSON.stringify(final)), hash))
@@ -370,6 +460,7 @@ test('mixed room settings and legal plays always progress to a replayable result
       const previous = g
       g = act(g, g.turn, choose(moves))
       if (g.tricks.length > previous.tricks.length) {
+        assertDecisive(g)
         const latest = g.tricks.at(-1)!
         assert.equal(new Set(latest.map(p => p.seat)).size, options.players)
         for (const [index, p] of latest.entries()) {
@@ -386,7 +477,8 @@ test('mixed room settings and legal plays always progress to a replayable result
           const team = result.made ? result.maker % 2 : 1 - result.maker % 2
           assert.equal(g.scores[team], previous.scores[team] + result.points)
           assert.equal(g.scores[1 - team], previous.scores[1 - team])
-          assert.equal(g.tricks.length, old ? 8 : 9)
+          assert.equal(previous.trick.length, options.players - 1)
+          assert.equal(g.tricks.length, previous.tricks.length + 1)
         }
       }
     }

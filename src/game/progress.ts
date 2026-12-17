@@ -36,7 +36,7 @@ export interface Career {
   weekly: Entry[]
   friends: Entry[]
   remaining: number
-  active: boolean
+  active: string | null // only the caller's own unfinished challenge
 }
 
 /** Deltas for this deal, visible to the seat that earned them. */

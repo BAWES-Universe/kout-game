@@ -48,7 +48,13 @@ export interface Participation {
 }
 
 export function qualifies(p: Participation | undefined, game: Game): boolean {
-  return !!p?.bid && p.plays >= 7 && game.tricks.length === (game.options.old ? 8 : 9)
+  // A broken all-tricks call can settle on the first trick. In short
+  // deals every play must be manual, including that decisive card.
+  if (!p?.bid || (game.phase !== 'round' && game.phase !== 'end')) return false
+  const result = game.history.at(-1)
+  const played = game.tricks.length
+  return result?.round === game.round && result.team >= 0 && played > 0
+    && result.won[0] + result.won[1] === played && p.plays >= Math.min(7, played)
 }
 
 /** Called exactly once for an eligible participant on transition to round/end. */

@@ -1,8 +1,10 @@
 // Run with tsx scripts/gallery.mjs against a production build plus an isolated
 // local database. GALLERY_ROOT points to an archived Diwaniya checkout for
-// the baseline. The same local practice receipts run in both releases.
+// the baseline. Apply the same seed and player choices with each release's
+// own engine, as Diwaniya continues play even after the outcome is certain.
 import assert from 'node:assert/strict'
 import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { preview } from 'vite'
 import { chromium } from 'playwright'
@@ -14,6 +16,8 @@ assert.match(database, /^http:\/\/127\.0\.0\.1:\d+$/)
 const before = process.argv.includes('--before')
 const phase = before ? 'before' : 'after'
 const root = resolve(process.env.GALLERY_ROOT || '.')
+const archived = async (file) => import(pathToFileURL(join(root, 'src/game', file)).href)
+const engine = before ? [await archived('rules.ts'), await archived('bots.ts')] : []
 const out = resolve(process.env.EVIDENCE || 'artifacts/gallery', phase)
 const only = process.env.ONLY?.split(',')
 const enabled = (section) => !only || only.includes(section)
@@ -52,16 +56,19 @@ async function gallery(browser, url, lane, player) {
     })
     assert.deepEqual(errors, [])
     assert.equal(await page.locator('html').getAttribute('lang'), ar ? 'ar' : 'en')
+    if (!before && !ar) assert.doesNotMatch(await page.locator('body').innerText(), /\btricks?\b/i)
     const { data } = await cdp.send('Page.captureScreenshot', { format: 'webp', quality: 90 })
     await writeFile(join(dir, id + '.webp'), Buffer.from(data, 'base64'))
     console.log(phase, lane, id)
   }
   async function load(name) {
-    await page.evaluate((log) => localStorage.setItem('kout.solo.v1', log), practice(name))
+    const { save, card } = practice(name, ...engine)
+    await page.evaluate((log) => localStorage.setItem('kout.solo.v1', log), save)
     await page.reload()
     if (!before) await tap('#lobby [data-do=resume]')
     await wait('#hand [data-card]')
     if (await find('[data-do=skip-coach]').isVisible()) await tap('[data-do=skip-coach]')
+    return card
   }
   try {
     await page.goto(url)
@@ -163,10 +170,26 @@ async function gallery(browser, url, lane, player) {
         }
       }
     }
+    if (enabled('five')) {
+      for (const name of ['five', 'double']) {
+        const card = await load(name)
+        await wait('.card.playable')
+        await shot(name + '-live')
+        await find('.card.playable[data-card="' + card + '"]').press('Enter')
+        if (before) {
+          await wait('#trick .taken')
+          await find('#trick .taken').waitFor({ state: 'detached' })
+          await wait('#actions.play')
+        } else {
+          await wait('#actions.round')
+        }
+        await shot(name, 240)
+      }
+    }
     if (enabled('results')) {
       for (const name of ['made', 'missed', 'win', 'loss', 'kout', 'bawan']) {
-        await load(name)
-        await find('.card.playable').press('Enter')
+        const card = await load(name)
+        await find('.card.playable[data-card="' + card + '"]').press('Enter')
         await wait(['made', 'missed'].includes(name) ? '#actions.round' : '#actions.end')
         await shot(name, 600)
         if (name === 'win') {
@@ -192,6 +215,11 @@ async function gallery(browser, url, lane, player) {
       await tap('#topbar [data-do=invite]')
       await tap('#dialog [data-do=create]')
       await wait('#link')
+      if (!before) {
+        await wait('#dialog .invite-qr')
+        await wait('#dialog [data-do=start-table]')
+        assert.equal(await page.locator('#hand [data-card]').count(), 0)
+      }
       await shot('share')
       if (!before) {
         const invite = await find('#link').inputValue()

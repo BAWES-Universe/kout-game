@@ -1,5 +1,5 @@
 import { chooseAction } from './game/bots'
-import { isJoker, lead, playOf, suit, winner, type Action, type View } from './game/rules'
+import { handTarget, isJoker, lead, playOf, suit, winner, type Action, type View } from './game/rules'
 import { icon, pip, t } from './design'
 
 // Hints only see what the seated player sees. The suggestion is advisory,
@@ -14,21 +14,20 @@ function tip(v: View, next?: Action) {
     if (v.phase === 'bid') return t('Look for the mint ◆ on your team.', 'ربعك علامتهم ◆ بالفيروزي')
     if (v.phase === 'trump') return t('Highest call picks the strongest suit.', 'أعلى طلب يختار الحكم')
     if (v.phase === 'play' && !v.tricks.length) {
-      const target = v.maker % 2 === v.seat % 2 ? v.bid : (v.options.old ? 9 : 10) - v.bid
-      if (target === 1) return t('One trick wins the deal for us!', 'لمّة وحدة وتكون التوزيعة لنا!')
-      return t(`Win ${target} tricks together to score.`, `تاخذون ${target} لمّات وتصير النقاط لكم`)
+      const target = handTarget(v, v.seat % 2)
+      if (target === 1) return t('Take one and the deal is ours!', 'لمّة وحدة وتكون التوزيعة لنا!')
+      return t(`Take ${target} together to score.`, `تاخذون ${target} لمّات وتصير النقاط لكم`)
     }
     return ''
   }
   if (next.type === 'bid') {
-    if (v.malzoom)
-      return t('Everyone passed. You’re up for at least five tricks.', 'كلهم طافوا، إنت ملزوم بباب أو أكثر')
+    if (v.malzoom) return t('Everyone passed. Call five or more.', 'كلهم طافوا، إنت ملزوم بباب أو أكثر')
     if (v.legal.length === 1) return t('That’s the highest call. Tap Pass.', 'ماكو أعلى من هالطلب. قول طاف')
     if (v.maker >= 0 && v.maker % 2 === v.seat % 2 && !next.bid)
       return t('Your partner called. Pass and help them win.', 'رفيجك طلب، قول طاف وساعده')
     return next.bid
-      ? t(`How many tricks can your team win? Try ${next.bid}.`, `جم لمّة تقدرون تاخذون؟ جرّب ${next.bid}`)
-      : t('How many tricks can you take together? Try Pass.', 'إنت وربعك جم لمّة تاخذون؟ طوّفها هالمرّة')
+      ? t(`How many can your team take? Try ${next.bid}.`, `جم لمّة تقدرون تاخذون؟ جرّب ${next.bid}`)
+      : t('How many can you take together? Try Pass.', 'إنت وربعك جم لمّة تاخذون؟ طوّفها هالمرّة')
   }
   if (next.type === 'trump') {
     return t(
@@ -50,7 +49,7 @@ function tip(v: View, next?: Action) {
   if (next.card === 'JR') return t('The red joker beats every other card.', 'الجيكر ياكل كل الورق')
   if (next.card === 'JB')
     return t('Only the red joker or trump ace can beat this.', 'بس الجيكر وإكّة الحكم ياكلون الميكر')
-  if (!led) return t('You took the last trick. You lead this one.', 'اللمّة لك، إنت تفتح الحين')
+  if (!led) return t('You took it. You lead now.', 'اللمّة لك، إنت تفتح الحين')
   if (!v.tricks.length && suit(next.card) === led)
     return t(
       `Play ${pip(led)} too. Highest wins unless it’s trumped.`,

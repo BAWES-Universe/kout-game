@@ -575,6 +575,8 @@ img {
   scale: -1;
 }
 .choices {
+  width: fit-content;
+  margin-inline: auto;
   gap: calc(var(--size) * 0.12);
   border-radius: calc(var(--size) * 0.28);
   background: linear-gradient(175deg, #172d28f2, #0c1d1bf7);
@@ -1450,7 +1452,7 @@ img {
   }
 }
 
-/* Brass score rail, with a pearl for each trick and a gold ring at the call. */
+/* A pearl for each hand and a gold ring at each team’s goal. */
 #topbar {
   background:
     linear-gradient(90deg, #071b1bb0, #10342fda 50%, #071b1bb0),
@@ -1544,6 +1546,42 @@ img {
   font-size: 0.82em;
   gap: 0.37em;
   color: #fff1cd;
+}
+.scores .hand-goal {
+  gap: 0.4em;
+  line-height: 1;
+  font-weight: 820;
+}
+.hand-goal bdi:first-child {
+  display: flex;
+  gap: 0.12em;
+}
+.hand-goal bdi span {
+  color: #d5c49d;
+}
+.stake {
+  font-size: 0.95em;
+  font-weight: 840;
+  line-height: 1;
+  color: var(--team);
+  padding: 0.18em 0.35em;
+  border: 1px solid color-mix(in srgb, var(--team) 58%, transparent);
+  background: #06191bba;
+  border-radius: 0.64em;
+}
+.prompt .stake {
+  background: var(--team);
+  color: #071f1e;
+}
+.clinched :is(#hand, .rack) {
+  pointer-events: none;
+  animation: put-away 0.42s 0.93s ease-in forwards;
+}
+@keyframes put-away {
+  to {
+    opacity: 0;
+    scale: 0.8;
+  }
 }
 .pearls {
   gap: 2px;
@@ -2011,6 +2049,12 @@ img {
   }
   #topbar .scores .contract {
     min-width: 3em;
+  }
+  .scores .hand-goal {
+    gap: 0.23em;
+  }
+  .scores .stake {
+    padding-inline: 0.22em;
   }
   #topbar .scores .total {
     gap: 0.21em;

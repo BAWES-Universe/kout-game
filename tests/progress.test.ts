@@ -4,7 +4,7 @@ import {
   accountAt, challenge, credit, kuwaitDay, qualifies, reserve, standings, weekOf,
 } from '../server/src/ledger'
 import { achievements, dailyDeals } from '../src/game/progress'
-import { createGame, type Game, type Result } from '../src/game/rules'
+import { act, createGame, view, type Game, type Result } from '../src/game/rules'
 
 const profile = { name: 'دانة', avatar: 1 }
 const day = kuwaitDay(Date.parse('2026-12-19T20:59:59.999Z')) // Saturday night
@@ -70,6 +70,44 @@ test('no credit for an abandoned, passed-out, bot-played or late-joined deal', (
   assert.equal(late.stats.played, 0)
   assert.equal(late.stats.wins, 0)
   assert.equal(late.stats.deals, 1)
+})
+
+test('a broken sweep on trick one earns credit only after a manual call and play', () => {
+  for (const old of [false, true]) {
+    // Both real shuffles put the first trick in the opponents' hands.
+    let g = createGame({ ...challenge, old }, old ? 'short-0' : 'short-3')
+    const present = { bid: true, plays: 1, counted: 0 }
+    for (let i = 0; i < 9; i++) {
+      assert.equal(qualifies(present, g), false)
+      const choices = view(g, g.turn).legal
+      g = act(g, g.turn, g.bid ? choices[0] : choices.at(-1)!)
+    }
+    assert.equal(g.phase, 'round')
+    assert.equal(g.tricks.length, 1)
+    assert.equal(g.history[0].made, false)
+    assert.equal(g.history[0].points, old ? 8 : 18)
+    assert.equal(qualifies(present, g), true)
+    assert.equal(qualifies({ ...present, bid: false }, g), false)
+    assert.equal(qualifies({ ...present, plays: 0 }, g), false)
+    assert.equal(qualifies(present, { ...g, phase: 'play' }), false)
+    assert.equal(qualifies(present, { ...g, history: [] }), false)
+    const a = accountAt(profile, day)
+    const won = credit(a, g, g.history[0].team, 1, [], null)
+    assert.equal(won.xp, 15)
+    assert.equal(a.stats.deals, 1)
+    assert.equal(a.stats.played, 0)
+    assert.equal(a.stats.points, 0)
+  }
+})
+
+test('a short deal counts every manual card up to the usual minimum of seven', () => {
+  for (let n = 2; n <= 9; n++) {
+    const g = game({ won: [n - 1, 1], made: false, team: 1 }, null)
+    g.tricks = g.tricks.slice(0, n)
+    const present = { bid: true, plays: Math.min(n, 7), counted: 0 }
+    assert.equal(qualifies(present, g), true)
+    assert.equal(qualifies({ ...present, plays: present.plays - 1 }, g), false)
+  }
 })
 
 test('private XP stops at twenty credited deals, challenge points stay separate', () => {

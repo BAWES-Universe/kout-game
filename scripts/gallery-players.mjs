@@ -33,6 +33,10 @@ async function play(group, ranked = false, attempts = 0) {
   for (const { db, profile } of group) {
     await db.reducers.enter({ ...profile, options, code: host === db ? '' : snapshot(host).code })
   }
+  if (!ranked) {
+    const { code, revision } = snapshot(host)
+    await host.reducers.move({ code, revision, action: JSON.stringify({ type: 'start' }) })
+  }
   const commitment = snapshot(host).view.commitment
   const deadline = Date.now() + 300000
   while (Date.now() < deadline) {
@@ -50,11 +54,13 @@ async function play(group, ranked = false, attempts = 0) {
     if (ranked && view.phase === 'round' && view.round === 3) return
     const seat = view.phase === 'round' ? 0 : view.turn
     const player = group[seat]
-    if (!player || snapshot(player.db).revision !== revision) {
+    // The seating screen and the opening bid both have revision zero. Wait
+    // for this seat to receive its actual actions before choosing a bid.
+    const state = player && snapshot(player.db)
+    if (state?.revision !== revision || !state.view?.legal.length) {
       await delay(player ? 5 : 60)
       continue
     }
-    const state = snapshot(player.db)
     const action = chooseAction(state.view, ranked ? 'hard' : 'normal')
     await player.db.reducers.move({ code: state.code, revision, action: JSON.stringify(action) })
   }

@@ -59,7 +59,7 @@ async function challenge(browser, page) {
   }
   await tap(page, '#lobby [data-do=ranked]')
   await identify(page, 'نورة')
-  // Start immediately while the challenge panel is fetching a new profile.
+  // Tap as soon as the server confirms whether this is a new challenge.
   await tap(page, '#dialog [data-do=start-ranked]')
   const first = await opening(page)
   const link = page.url()
@@ -78,6 +78,9 @@ async function challenge(browser, page) {
   await tap(page, '#lobby [data-do=leaders]')
   await loaded(page)
   await tap(page, '#dialog .cr-challenge [data-do=ranked]')
+  const resume = page.locator('#dialog [data-do=start-ranked]:enabled')
+  await resume.waitFor()
+  assert.equal(await resume.getAttribute('data-match'), new URL(link).searchParams.get('room'))
   await tap(page, '#dialog [data-do=start-ranked]')
   assert.deepEqual(await opening(page), first)
   assert.equal(page.url(), link)
@@ -108,8 +111,24 @@ async function play(page) {
   await tap(page, (await page.locator(pass).count()) ? pass : '[data-bid]:enabled')
   await page.locator('[data-trump], #actions.play').first().waitFor()
   if (await page.locator('[data-trump]').count()) await tap(page, '[data-trump]')
-  for (let n = 0; n < 9; n++) await playCard(page)
-  const award = page.locator('#actions .career-reward')
+  const result = page.locator('#actions.round .result, #actions.end .result')
+  let played = 0
+  while (played < 9) {
+    await page.locator('.card.playable').or(result).first().waitFor()
+    if (await result.isVisible()) break
+    await playCard(page)
+    played++
+  }
+  await result.waitFor()
+  assert.ok(played > 0)
+  // The scorebook must contain exactly the tricks played, even when a
+  // failed all-nine call releases the rest of the hand after one trick.
+  await tap(page, '#actions .result [data-do=scores]')
+  await tap(page, '#dialog [data-section=tricks] summary')
+  assert.equal(await page.locator('#dialog .trick-book li').count(), played)
+  assert.equal(await page.locator('#dialog .trick-book img').count(), played * 4)
+  await close(page)
+  const award = result.locator('.career-reward')
   await award.waitFor()
   const gains = await award.locator('bdi').allTextContents()
   const xp = Number(gains[0])
@@ -147,17 +166,25 @@ try {
   const page = await player(browser)
   const date = day()
   await challenge(browser, page)
+  const room = new URL(page.url()).searchParams.get('room')
   const xp = await play(page)
   await record(page, xp, date)
-  await tap(page, '#topbar [data-do=home]')
+  const finished = await page.locator('#actions.end .result').isVisible()
+  await tap(page, finished ? '#actions.end [data-do=home]' : '#topbar [data-do=home]')
   await tap(page, '#lobby [data-do=language]')
   await page.reload()
   await page.locator('html[lang=en][dir=ltr] #lobby').waitFor()
   await tap(page, '#lobby [data-do=career]')
   await loaded(page)
   await record(page, xp, date)
+  // A first-deal sweep ends the match. Other outcomes leave this room
+  // resumable without charging the next deal on a page refresh.
+  await tap(page, '#lobby [data-do=ranked]')
+  const action = page.locator('#dialog [data-do=start-ranked]:enabled')
+  await action.waitFor()
+  assert.equal(await action.getAttribute('data-match'), finished ? '' : room)
   console.log(
-    '✓ Full touch deal paid XP once. The same profile, badges and three boards survived a language switch and reload.',
+    '✓ A settled touch deal paid XP once. The same profile, badges and three boards survived a language switch and reload.',
   )
   assert.deepEqual(errors, [])
 } finally {

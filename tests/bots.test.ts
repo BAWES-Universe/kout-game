@@ -102,7 +102,7 @@ for (const settings of [
   { players: 6, old: false, jokerLead: 'all' },
   { players: 4, old: true, jokerLead: 'bid' },
 ] as const) {
-  test(`every level plays a legal full deal in Bo ${settings.players} ${settings.old ? 'old' : settings.jokerLead}`, () => {
+  test(`every level plays legally to the decisive trick in Bo ${settings.players} ${settings.old ? 'old' : settings.jokerLead}`, () => {
     for (const difficulty of levels) {
       let game = createGame({ ...defaults, ...settings, difficulty }, 'legal-' + difficulty)
       while (!game.history.length) {
@@ -111,7 +111,13 @@ for (const settings of [
         assert.ok(v.legal.some(candidate => JSON.stringify(candidate) === JSON.stringify(action)))
         game = act(game, game.turn, action)
       }
-      assert.equal(game.tricks.length, settings.old ? 8 : 9)
+      const total = settings.old ? 8 : 9
+      const result = game.history[0]
+      const threshold = result.made ? result.bid : total - result.bid + 1
+      assert.equal(game.won[result.team], threshold)
+      assert.equal(game.tricks.length, game.won[0] + game.won[1])
+      assert.deepEqual(game.trick, [])
+      assert.ok(game.hands.every(hand => hand.length === total - game.tricks.length))
     }
   })
 }

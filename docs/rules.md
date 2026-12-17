@@ -6,14 +6,30 @@ The [rules engine](../src/game/rules.ts) runs in both the SpacetimeDB module and
 
 - Seats count up counterclockwise. Seat 0 and the other even seats form one team. Each deal begins to the dealer’s right.
 - A player speaks once in the auction. Even after a maximum bid the remaining players say **طاف**. If a forced dealer raises above **باب** the normal penalty applies. With forced bidding off, an all-pass deal scores zero and consumes one deal. The next dealer takes over.
-- Play continues until all cards are out. A joker may answer any lead. A player who holds only jokers as trumps must answer a trump lead with a joker. If the player on lead has no permitted opening card, the joker is dead. A second joker immediately after a dead lead is dead too.
+- A joker may answer any lead. A player who holds only jokers as trumps must answer a trump lead with a joker. If the player on lead has no permitted opening card, the joker is dead. A second joker immediately after a dead lead is dead too.
 - The standard opening rule permits either joker for the bidding team on nine and only red on eight. Anyone may open either joker after all four trump honors have fallen. Each alternative replaces this rule. **Bid** keeps just the bid permissions. **All** waits for every ordinary trump. **Ace** waits for the trump ace and also allows the caller to open a joker when they lack that ace.
 - Old Kout uses four seats and the 32 cards from seven to ace. An eight contract made pays 31. Every failed contract pays its face value.
 - If several winning conditions coincide the result names instant **باون** first, then a **كوت** shutout, then the points target. One player may start the next deal on behalf of the table.
 
+## When to stop and who scores
+
+A **لمّة** is one hand of play. Everyone puts down one card and the winner takes the hand for their team. Resolve that whole hand before checking the call. Stop the deal the moment the callers have enough hands or their opponents have taken enough to break the call. Leave the unused cards out of the score. Start another deal unless the match is over.
+
+| Call | Hands needed to make it | Hands needed to break it | Callers earn if made | Defenders earn if broken |
+| --- | ---: | ---: | ---: | ---: |
+| باب · five | 5 | 5 | 5 | 10 |
+| Six | 6 | 4 | 6 | 12 |
+| Seven | 7 | 3 | 7 | 14 |
+| Eight | 8 | 2 | 8 | 16 |
+| باون · nine | 9 | 1 | 36 | 18 |
+
+Only the winning side adds points. The losing side keeps its existing score. A forced five (**ملزوم**) pays the defenders 5 by default or 10 if selected in house rules. Old Kout has eight hands available, so the defenders need nine minus the call. The live score and the final tally use the same calculation.
+
+This follows the early finish recorded for [Tonj](https://tonj.online/en/kout) in [research §1.5](research.md) and the scoring table in §1.6 (S1, S2, S5 and S6). Danah applies the early finish in all rooms. Watch [a five made](evidence/danah/watch/five.mp4) and [a five broken](evidence/danah/watch/double.mp4) with four cards still unplayed per seat.
+
 ## Check a match independently
 
-During play the [browser](../src/audit.ts) saves a receipt with the first commitment and a fingerprint of each hand you see. It uses tab storage if allowed and memory otherwise. The automatic check compares those fingerprints with replayed deals. It can reconstruct your opening cards even if you join mid-deal. A tab that first sees the game after it ended has no prior commitment to check.
+During play the [browser](../src/audit.ts) saves a receipt with the first commitment and a fingerprint of each hand you see. It uses tab storage if allowed and memory otherwise. The automatic check compares those fingerprints with replayed deals. It can reconstruct your opening cards even if you reconnect mid-deal. A tab that first sees the game after it ended has no prior commitment to check.
 
 For a separate check keep the 64-character commitment you first received. The end-of-match download contains the seed and the sequence of accepted actions. It excludes player names, identities, reactions and the invitation code. Save that file as `match.json`, set the environment variable `FIRST_HASH` to your original commitment and run from the checkout after `npm ci`.
 
@@ -28,13 +44,15 @@ console.log("Commitment and replay verified")
 '
 ```
 
-The verifier recreates every hand, validates each action and checks the final view including all deal results. To inspect earlier hands, start with `createGame(final.options, final.reveal.seed)` and step through `final.reveal.log` with `g = act(g, g.turn, action)`. Compare `view(g, seat)` at a given step with the view you observed then.
+The verifier recreates every hand, validates each action and checks the final view including all deal results. To inspect earlier hands, use `replay(final.options, final.reveal.seed, final.reveal.log.slice(0, step), final.commitment)` from the shared engine. Compare `view(g, seat)` at a given step with the view you observed then.
 
 A successful check shows that the recorded match is consistent with the original commitment. An operator still controls the initial seed and the record of accepted inputs. The check cannot rule out selective seed generation or independently authenticate who took an action. Local practice keeps its seed on the device and provides no secrecy against someone inspecting that device.
 
-## Reproduce the v1 shuffle
+## Commitment versions and shuffle
 
-1. Encode all hash inputs as UTF-8 JSON without whitespace. The online server derives a per-match seed with HMAC-SHA256 under its secret key using a separate domain from invite codes. The commitment is the lowercase hex SHA-256 of `["kout-v1","commit",options,seed]`. The property order in `options` is fixed by `parseOptions`.
+New receipts use a v2 commitment. This binds the early finish rule to the receipt. Additional plays after the deciding hand invalidate a new receipt. The verifier also recognises Diwaniya v1 commitments and can replay the remaining cards of a historical deal, including a match resumed across the upgrade. The shuffle and cut use the original v1 stream in both versions.
+
+1. Encode all hash inputs as UTF-8 JSON without whitespace. The online server derives a per-match seed with HMAC-SHA256 under its secret key using a separate domain from invite codes. The commitment is the lowercase hex SHA-256 of `["kout-v2","commit",options,seed]` (use `kout-v1` for a Diwaniya receipt). The property order in `options` is fixed by `parseOptions`.
 2. Build the deck in suit order S H D C with ranks ascending in each suit. Omit all cards below six and both red sixes in Bo 4. Bo 6 uses all 52 ordinary cards. Append JR then JB unless playing Old Kout.
 3. A stream for a domain reads consecutive SHA-256 blocks of `["kout-v1",domain,seed,counter]`, starting with counter 0. Consume each digest as eight big-endian unsigned 32-bit words. For bound `n`, discard words at least `2^32 - (2^32 mod n)`, then return the next accepted word modulo `n`.
 4. Use descending Fisher–Yates with bounds from deck size down to two. For the dealer draw, shuffle the ordinary cards using domain `dealer`. Compare one rank per seat from the top and choose the highest. On a tie for highest, reshuffle that array with the continuing stream and redraw.

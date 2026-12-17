@@ -16,9 +16,10 @@ import {
   type Icon,
 } from './design'
 import { guide } from './guide'
+import { inviteQR } from './qr'
 import { audio } from './audio'
 import { verified } from './audit'
-import { defaults, winner, type Options, type Result } from './game/rules'
+import { callPoints, defaults, handTarget, winner, type Options, type Result } from './game/rules'
 import { cardURL } from './cards'
 import type { Profile, Snapshot } from './session'
 
@@ -38,7 +39,7 @@ const emblems: Record<string, Icon> = {
 }
 
 // Keep a player's place when a live room updates. In particular a bot playing
-// a card must not close the trick history or snap the scroll back to the top.
+// a card must not close the hand history or snap the scroll back to the top.
 export function display(id: string, title: string, content: string, cancel = true) {
   const refresh = dialog.open && dialog.dataset.id === id
   const top = refresh ? dialog.querySelector('.content')?.scrollTop : 0
@@ -95,7 +96,7 @@ export function menu(s: Snapshot | undefined, profile: Profile) {
     <div class="shortcuts">
       ${s ? shortcut('scores', 'History', t('Score', 'النتيجة')) + shortcut('home', 'House', t('Home', 'الرئيسية')) : ''}
       ${shortcut('new', 'Spade', t('New game', 'لعبة يديدة'))}
-      ${s?.ranked ? shortcut('join', 'Users', t('Join a table', 'دش طاولة')) : shortcut('invite', 'UserRoundPlus', t('Invite friends', 'اعزم ربعك'))}
+      ${s?.ranked ? shortcut('join', 'Users', t('Join a table', 'دش طاولة')) : shortcut('invite', 'UserRoundPlus', s?.code && !s.lobby ? t('New table', 'طاولة يديدة') : t('Invite friends', 'اعزم ربعك'))}
       ${shortcut('career', 'Trophy', t('My profile', 'ملفي'))}
       ${shortcut('leaders', 'ChartNoAxesColumn', t('Rankings', 'الترتيب'))}
       ${shortcut('learn', 'WandSparkles', t('Teach me', 'علّمني الكوت'))}
@@ -145,8 +146,27 @@ const bid = (r: Pick<Result, 'bid' | 'malzoom' | 'trump'>) => {
 export function scores(s: Snapshot) {
   const v = s.view
   const us = v.seat % 2
+  const settled = v.phase === 'round' || v.phase === 'end'
+  const last = settled ? v.history.at(-1) : null
+  const points = (side: number) => {
+    const ours = side === us
+    const calling = side === v.maker % 2
+    if (last) {
+      const earned = last.team === side ? last.points : 0
+      return `${t('This deal', 'هالتوزيعة')} <bdi dir="ltr">${earned ? '+' + earned : 0}</bdi>`
+    }
+    const label = calling
+      ? ours
+        ? t('If we make it', 'إذا يبناه')
+        : t('If they make it', 'إذا يابوه')
+      : ours
+        ? t('If we stop them', 'إذا كسرناه')
+        : t('If they stop us', 'إذا كسروه')
+    return `${label} <bdi dir="ltr">+${callPoints(v, calling)}</bdi>`
+  }
   const stats = (ours: boolean) => {
     const side = ours ? us : 1 - us
+    const target = handTarget(v, side)
     const players = s.players
       .map((p, i) => (i % 2 === side ? `<span title="${seatName(s, i)}">${portrait(p.avatar)}</span>` : ''))
       .join('')
@@ -159,7 +179,8 @@ export function scores(s: Snapshot) {
       <h3>${team(ours)}</h3><b class="count">${v.scores[side]}</b>
       <div class="distance"><i style="width:${Math.min(v.scores[side] / v.options.target, 1) * 100}%"></i></div>
       <div class="team-names">${names}</div>
-      <div class="tricks-won">${t('Tricks', 'اللمّات')} <b>${v.won[side]}</b></div>
+      <div class="hands-won">${t('Hands', 'اللمّات')} <b dir="ltr">${v.won[side]}${target ? ' / ' + target : ''}</b></div>
+      ${target ? `<div class="deal-points">${points(side)}</div>` : ''}
     </section>`
   }
   const history = [...v.history]
@@ -169,7 +190,7 @@ export function scores(s: Snapshot) {
     <tr>
       <th scope="row">${r.round}</th>
       <td><bdi>${r.maker < 0 ? t('All passed', 'الكل طاف') : seatName(s, r.maker)}</bdi></td>
-      <td>${bid(r)}</td>
+      <td>${bid(r)}${r.bid ? `<span class="call-outcome">${r.made ? t('Made', r.maker % 2 === us ? 'يبناه' : 'يابوه') : t('Stopped', 'انكسر')}</span>` : ''}</td>
       <td class="${r.team === us ? 'us' : 'them'}">${r.team < 0 ? '—' : `${team(r.team === us)} <bdi dir="ltr">+${r.points}</bdi>`}</td>
       <td><bdi dir="${ar ? 'rtl' : 'ltr'}"><span>${r.scores[us]}</span> · <span>${r.scores[1 - us]}</span></bdi></td>
     </tr>`,
@@ -207,7 +228,7 @@ export function scores(s: Snapshot) {
       <div class="totals">${stats(true)}${stats(false)}</div>
       <div class="current-deal"><strong>${t('Deal', 'توزيعة')} ${v.round}</strong><span>${held}</span></div>
     </div>
-    ${deal ? `<details data-section="tricks"><summary>${icon('Spade')}${t('Tricks this deal', 'منو خذا اللمّات؟')}</summary><ol class="trick-book">${deal}</ol></details>` : ''}
+    ${deal ? `<details data-section="tricks"><summary>${icon('Spade')}${t('Hands this deal', 'منو خذا اللمّات؟')}</summary><ol class="trick-book">${deal}</ol></details>` : ''}
     <details data-section="history" open><summary>${icon('History')}${t('Past deals', 'التوزيعات اللي طافت')}</summary>
       ${history ? `<table><thead><tr><th>#</th><th>${t('Player', 'اللاعب')}</th><th>${t('Call', 'الطلب')}</th><th>${t('Points', 'النقاط')}</th><th>${t('Score', 'النتيجة')}</th></tr></thead><tbody>${history}</tbody></table>` : `<p>${t('Your first score goes here after this deal.', 'نحط أول حسبة هني عقب هالتوزيعة.')}</p>`}
     </details>
@@ -352,51 +373,103 @@ const dhow = `<svg class="dhow" aria-hidden="true" viewBox="0 0 320 95" fill="no
   <path d="M112 22v7m-3-3.5h6M206 5v6m-3-3h6M252 45v8m-4-4h8M86 66v4m-2-2h4"/>
 </svg>`
 
+function waitingSeats(s: Snapshot) {
+  const { players, host, swap } = s
+  const { seat, options } = s.view
+  const count = players.filter((p) => !p.bot).length
+  const accepting = swap && swap.to === seat
+  const requesting = swap && swap.from === seat
+  const side = (index: number) => {
+    const ours = seat % 2 === index
+    return `<section class="${ours ? 'us' : 'them'}"><h3>${ours ? t('Your team', 'فريقك') : t('Other team', 'الفريق الثاني')}</h3>
+    ${players
+      .map((p, i) => {
+        if (i % 2 !== index) return ''
+        const mine = i === seat
+        const name = seatName(s, i)
+        const role =
+          i === host
+            ? t('Host', mine ? 'صاحب الطاولة' : 'المضيف')
+            : p.bot
+              ? t('Bot', 'آلي')
+              : !p.connected
+                ? t('Away', 'مو متّصل')
+                : ''
+        const action = mine ? '' : p.bot ? t('Take seat', 'اقعد هني') : t('Swap', 'بدّل')
+        return `<button class="waiting-seat${mine ? ' mine' : ''}" ${accepting && i === swap.from ? '' : `data-sit="${i}"`} ${mine || swap ? 'disabled' : ''} title="${name}">
+       <span class="seat-face">${portrait(p.avatar)}<b>${i + 1}</b></span>
+       <span class="seat-id"><bdi>${name}</bdi>
+        <small>${i === host ? icon('Crown') : ''}${role}${role && action ? ' · ' : ''}${action}</small>
+       </span></button>`
+      })
+      .join('')}</section>`
+  }
+  const choice = accepting
+    ? `<bdi>${seatName(s, swap.from)}</bdi> ${t('wants to swap seats.', 'يبي يبدّل معاك.')}`
+    : requesting
+      ? `${t('Waiting for', 'ناطرين ردّ')} <bdi>${seatName(s, swap.to)}</bdi>`
+      : swap
+        ? t('Seat swap in progress…', 'قاعدين يبدّلون أماكنهم…')
+        : t(
+            'Tap a bot to take its seat or a friend to swap.',
+            'اضغط على آلي عشان تقعد مكانه، أو على رفيجك عشان تبدّلون.',
+          )
+  return `<div class="waiting-meta"><strong>${mode(options)} · ${t('First to', 'لي')} ${options.target}</strong>
+    <span class="headcount"><bdi dir="ltr">${count} / ${players.length}</bdi> ${t('seats taken', 'على الطاولة')}</span></div>
+    <div class="waiting-teams">${side(0)}${side(1)}</div>
+    <div class="seat-choice">${choice}
+      ${
+        accepting || requesting || (swap && seat === host)
+          ? `<div>${accepting ? `<button class="outline" data-sit="${swap.from}">${icon('Check')}${t('Accept', 'موافق')}</button>` : ''}
+      <button class="outline" data-do="decline">${accepting ? t('Decline', 'لا مشكور') : t('Cancel request', 'إلغي الطلب')}</button></div>`
+          : ''
+      }
+    </div>
+    <div class="waiting-actions">
+      <button class="quiet-button" data-do="leave-table">${icon('House')}${t('Leave', 'اطلع')}</button>
+      ${host === seat ? `<button class="gold" data-do="start-table" ${swap ? 'disabled' : ''}>${icon('Play')}${t('Start game', 'يلا نلعب')}</button>` : `<span>${t('Waiting for the host to start', 'ناطرين صاحب الطاولة يبلّش')}</span>`}
+    </div>`
+}
+
 let sharedSeats = ''
 export function share(s: Snapshot) {
   const code = s.code!
-  const count = s.players.filter((p) => !p.bot).length
-  const heads = `<bdi dir="ltr">${count} / ${s.players.length}</bdi> ${t('seats taken', 'على الطاولة')}`
-  const seats = s.players
-    .map((p, i) =>
-      p.bot
-        ? `<span class="vacant">${icon('Plus')}</span>`
-        : `<span title="${seatName(s, i)}">${portrait(p.avatar)}</span>`,
-    )
-    .join('')
-  // Keep the copy confirmation and any selected link intact during play.
+  const url = urlFor(code)
+  const seats = waitingSeats(s)
+  // Update only the live seating area. A rejoin can change a portrait even
+  // when the headcount stays the same. Copy confirmations and selection stay put.
   if (
     dialog.open &&
     dialog.dataset.id === 'share' &&
-    dialog.querySelector<HTMLInputElement>('#link')?.value === urlFor(code)
+    dialog.querySelector<HTMLInputElement>('#link')?.value === url
   ) {
-    // A returning player can change their portrait or name in the same seat.
     if (sharedSeats !== seats) {
-      dialog.querySelector('.players')!.innerHTML = seats
+      const area = dialog.querySelector('#waiting-seats')!
+      const active = document.activeElement as HTMLElement | null
+      area.innerHTML = seats
       sharedSeats = seats
+      if (active?.dataset.sit)
+        area
+          .querySelector<HTMLButtonElement>(`[data-sit="${active.dataset.sit}"]:enabled`)
+          ?.focus({ preventScroll: true })
     }
-    const countLabel = dialog.querySelector('.headcount')!
-    if (countLabel.innerHTML !== heads) countLabel.innerHTML = heads
     return
   }
   sharedSeats = seats
   display(
     'share',
     t('Private table', 'طاولتكم'),
-    `
-    <div class="invite-pass">
-      ${dhow}
-      <p>${t('Send the link. We’ll fill in until your friends join.', 'دز الرابط لربعك. نلعب مكانهم لي ما يدشّون.')}</p>
-      <div class="players">${seats}</div>
-      <div class="headcount" aria-live="polite">${heads}</div>
+    `<div class="invite-ticket">
+      ${inviteQR(url)}
+      <div class="invite-code">${dhow}<span>${t('Scan or enter this code', 'صوّر الرمز أو حط هالكود')}</span><h3 dir="ltr" class="room-code">${esc(code)}</h3></div>
     </div>
-    <div class="invite-code"><span>${t('Table code', 'رمز الطاولة')}</span><h3 dir="ltr" class="room-code">${esc(code)}</h3></div>
-    <input dir="ltr" aria-label="${t('Table link', 'رابط الطاولة')}" readonly value="${esc(urlFor(code))}" id="link">
-    <div class="cta">
-      ${typeof navigator.share === 'function' ? `<button class="gold" data-do="share">${icon('Share2')}${t('Share invite', 'دز الدعوة')}</button>` : ''}
-      <button class="${typeof navigator.share === 'function' ? 'outline' : 'gold'}" data-do="copy">${icon('Copy')}${t('Copy link', 'انسخ الرابط')}</button>
-      <form method="dialog"><button class="quiet-button">${t('Back to the game', 'ردّ للّعبة')}</button></form>
-    </div>`,
+    <div class="invite-tools">
+      <input dir="ltr" aria-label="${t('Table link', 'رابط الطاولة')}" readonly value="${esc(url)}" id="link">
+      <button class="outline" data-do="copy" autofocus>${icon('Copy')}${t('Copy link', 'انسخ الرابط')}</button>
+      ${typeof navigator.share === 'function' ? `<button class="outline" data-do="share">${icon('Share2')}${t('Share', 'دزّه')}</button>` : ''}
+    </div>
+    <div id="waiting-seats" aria-live="polite">${seats}</div>`,
+    false,
   )
 }
 export function join(profile: Profile, code = '') {

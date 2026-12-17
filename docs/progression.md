@@ -31,14 +31,14 @@ Titles are game milestones inspired by shipboard roles. Each 100 XP earns a leve
 | أول طلعة · First sail | Finish an online deal |
 | بداية خير · On the board | Win an online match |
 | قدّها · True to your word | Make ten bids as the caller |
-| باون يا بطل · All nine | Call nine and take every trick as a team |
+| باون يا بطل · All nine | Call nine and take every hand as a team |
 | كوت عليهم · Shutout | Win a match by the Kout shutout rule |
-| ثلاث ورا بعض · Hat trick | Win three matches in a row |
+| ثلاث ورا بعض · Three in a row | Win three matches in a row |
 | لمّة ربع · Good company | Finish an eligible deal with another player |
 | راعي الديوانية · Old hand | Play 100 eligible deals |
 
 ## What counts
 
-Bid or pass yourself and personally play at least seven cards for a completed deal to count. For a match to count, qualify in its final deal and in at least half of its deals. As soon as the server deals a challenge hand, it reserves a daily attempt. Reopening the game resumes that challenge. A win on one of the first five challenge deals started that day earns ten points. You can keep playing after all five.
+Bid or pass yourself and personally play at least seven cards, or all required cards if the deal ends sooner. A passed-out deal earns nothing. For a match to count, qualify in its final deal and in at least half of its deals. As soon as the server deals a challenge hand, it reserves a daily attempt. Reopening the game resumes that challenge. A win on one of the first five challenge deals started that day earns ten points. You can keep playing after all five.
 
 Your anonymous identity lives in the current browser. Clearing site storage loses access to your record. Offline screens leave missing results blank and offer a retry. The [server guide](../server/README.md#levels-records-and-the-competition) covers privacy, score caps, week boundaries, the friends list and abuse limits. See [the ledger](../server/src/ledger.ts), [tests](../tests/progress.test.ts), [medallions](../src/medals.ts) and [Kuwait Bay artwork](../public/art/harbour.svg) for the implementation.

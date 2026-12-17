@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { DbConnection, tables } from '../src/online/bindings'
-import { defaults, verify, type Action, type Options } from '../src/game/rules'
+import { defaults, verify, type Action, type Options, type View } from '../src/game/rules'
 import { kuwaitDay, weekOf } from './src/ledger'
 import { chooseAction } from '../src/game/bots'
 import type { Career } from '../src/game/progress'
@@ -58,7 +58,8 @@ function sql(db: DbConnection, query: string) {
 async function verifyPrivacy(peers: DbConnection[], stranger: DbConnection) {
   const snapshots = peers.map(state)
   const allCards = snapshots.flatMap(s => s.view.hand)
-  assert.equal(new Set(allCards).size, 36)
+  assert.ok(snapshots.every(s => s.view.hand.length === 9))
+  assert.equal(new Set(allCards).size, peers.length * 9)
   for (const p of [...peers, stranger]) {
     for (const table of ['room', 'presence', 'clock', 'member', 'competitor']) {
       const result = await sql(p, 'SELECT * FROM ' + table)
@@ -84,18 +85,32 @@ async function verifyPrivacy(peers: DbConnection[], stranger: DbConnection) {
       if (!own.view.hand.includes(card)) assert.ok(!payload.includes(JSON.stringify(card)))
     }
   }
-  console.log('✓ Four disjoint hands. SQL and WS isolate each caller. Unseated identity sees no rows.')
+  console.log('✓ Disjoint hands. SQL and WS isolate each caller. Unseated identity sees no rows.')
+}
+
+function assertSettled(v: View) {
+  assert.ok(v.phase === 'round' || v.phase === 'end')
+  const result = v.history.at(-1)!
+  assert.equal(result.round, v.round)
+  assert.deepEqual(result.won, v.won)
+  const total = v.options.old ? 8 : 9
+  assert.ok(v.tricks.length >= 1 && v.tricks.length <= total)
+  assert.equal(v.tricks.length, v.won[0] + v.won[1])
+  assert.equal(v.won[result.team], result.made ? v.bid : total + 1 - v.bid)
 }
 
 async function match(peers: DbConnection[], stranger: DbConnection) {
   const first = peers[0]
   await enter(first, '', { ...defaults, timer: 0, target: 31 })
-  const { code, view } = state(first)
+  const { code } = state(first)
   assert.equal(state(first).players.filter(p => p.bot).length, 3)
   for (const p of peers.slice(1)) await enter(p, code)
   await waitFor(() => peers.every(p => state(p).players.every(x => !x.bot)), 'bot takeover')
   assert.deepEqual(peers.map(p => state(p).view.seat), [0, 1, 2, 3])
-  await assert.rejects(enter(stranger, code), /Table full/)
+  await setup(first, { type: 'start' })
+  await waitFor(() => peers.every(p => !state(p).lobby), 'first deal')
+  const { view } = state(first)
+  await assert.rejects(enter(stranger, code), /Table full|Table started/)
   await assert.rejects(stranger.reducers.move({ code, revision: 0, action: '{}' }), /Not seated/)
   await verifyPrivacy(peers, stranger)
   const actor = peers[view.turn]
@@ -111,6 +126,10 @@ async function match(peers: DbConnection[], stranger: DbConnection) {
   for (let revision = 0; revision < 140; revision++) {
     await waitFor(() => peers.every(p => state(p).revision === revision), 'synchronized match')
     const current = state(first).view
+    if (current.phase === 'round' || current.phase === 'end') {
+      assertSettled(current)
+      assert.ok(peers.every(p => state(p).reward?.xp), 'every active player earned the deal')
+    }
     if (current.phase === 'end') {
       for (const p of peers) assert.ok(verify(state(p).view, view.commitment))
       console.log('✓ Server match, revisions, bids, ownership, reactions and seed replay verified for each seat.')
@@ -168,15 +187,20 @@ async function progression(peers: DbConnection[], stranger: DbConnection) {
 }
 
 async function ranked(db: DbConnection, other: DbConnection) {
-  const start = () => db.reducers.enter({ name: 'فهد', avatar: 1, options: 'ranked', code: '' })
+  const start = (code = '') => db.reducers.enter({ name: 'فهد', avatar: 1, options: 'ranked', code })
   const day = kuwaitDay(Date.now())
   const before = await career(db)
+  const expired = '222222222222'
+  await assert.rejects(start(expired), /Challenge closed/)
+  assert.equal((await career(db)).remaining, before.remaining)
   await start()
   const { code, view, ranked } = state(db)
   assert.equal(ranked, true)
   assert.deepEqual(view.options, { ...defaults, target: 31, timer: 0, difficulty: 'hard' })
   assert.equal(view.seat, 0)
   await assert.rejects(enter(other, code), /Table not found/)
+  await assert.rejects(start(code === expired ? '333333333333' : expired), /Challenge closed/)
+  await start(code)
   // A fresh request and an explicit code must both find the same match.
   await start()
   assert.equal(state(db).code, code)
@@ -185,9 +209,9 @@ async function ranked(db: DbConnection, other: DbConnection) {
   assert.equal(state(db).players.filter(p => p.bot).length, 3)
   const reserved = await career(db)
   if (kuwaitDay(Date.now()) === day) assert.equal(reserved.remaining, before.remaining - 1)
-  assert.equal(reserved.active, true)
+  assert.equal(reserved.active, code)
   assert.equal(reserved.player.points, 0)
-  // A genuine full deal runs on the scheduler with three expert bots.
+  // Play until the call is made or broken, on the real scheduler.
   for (let step = 0; step < 50; step++) {
     const latest = state(db)
     if (latest.view.history.length) break
@@ -196,13 +220,14 @@ async function ranked(db: DbConnection, other: DbConnection) {
   }
   const result = state(db)
   assert.equal(result.view.history.length, 1)
+  assertSettled(result.view)
   const after = await career(db, 'فهد')
   const earned = result.view.history[0].team === 0 ? 10 : 0
   assert.equal(after.player.deals, before.player.deals + 1)
   assert.equal(after.player.points, earned)
   assert.equal(result.reward?.points, earned)
   if (kuwaitDay(Date.now()) === day) assert.equal(after.remaining, reserved.remaining)
-  assert.equal(after.active, result.view.phase !== 'end')
+  assert.equal(after.active, result.view.phase === 'end' ? null : code)
   if (earned) {
     assert.deepEqual(after.all, [{ name: 'فهد', avatar: 2, points: 10, level: after.player.level, rank: 1, me: true }])
     if (weekOf(kuwaitDay(Date.now())) === weekOf(day)) assert.deepEqual(after.weekly, after.all)
@@ -217,19 +242,111 @@ async function ranked(db: DbConnection, other: DbConnection) {
   console.log('✓ Closed Expert challenge, fixed rules, attempt reservation, reroll protection and server settlement verified.')
 }
 
+type LobbyAction = { type: 'sit', seat: number } | { type: 'decline' | 'start' }
+
+function setup(db: DbConnection, action: LobbyAction) {
+  const { code, revision } = state(db)
+  return db.reducers.move({ code, revision, action: JSON.stringify(action) })
+}
+
+async function waitingPrivacy(peers: DbConnection[]) {
+  for (const db of peers) {
+    const current = state(db)
+    assert.equal(current.lobby, true)
+    assert.deepEqual(current.view.hand, [])
+    assert.deepEqual(current.view.legal, [])
+    assert.equal(current.view.reveal, null)
+    const query = await sql(db, 'SELECT * FROM my_table')
+    assert.ok(query.ok)
+    const [result] = await query.json()
+    assert.equal(result.rows.length, 1)
+    const payload = result.rows[0][2]
+    assert.doesNotMatch(payload, /"(?:seed|log|hands|owners)"/)
+    assert.deepEqual(JSON.parse(payload).view.hand, [])
+    assert.deepEqual(JSON.parse(payload).view.legal, [])
+  }
+}
+
+async function waitingRooms(peers: DbConnection[], stranger: DbConnection) {
+  const [host, guest, third] = peers
+  for (const players of [4, 6] as const) {
+    await enter(host, '', { ...defaults, players, timer: 0 })
+    const { code } = state(host)
+    assert.equal(state(host).host, 0)
+    assert.equal(state(host).view.seat, 0)
+    await waitingPrivacy([host])
+    await enter(guest, code)
+    await enter(third, code)
+    await waitFor(() => peers.every(peer => state(peer).players.filter(p => !p.bot).length === 3), 'waiting seats')
+    await waitingPrivacy(peers)
+    await assert.rejects(setup(guest, { type: 'start' }))
+    await assert.rejects(move(host, { type: 'bid', bid: 5 }))
+    await assert.rejects(setup(guest, { type: 'sit', seat: players }))
+    const original = state(guest).view.seat
+    const free = state(host).players.findIndex(p => p.bot)
+    assert.ok(free > 0)
+    // Moving to a bot chair requires no consent. Host rights follow identity.
+    await setup(host, { type: 'sit', seat: free })
+    await waitFor(() => peers.every(p => state(p).host === free), 'host moved to a free seat')
+    assert.equal(state(host).view.seat, free)
+    await setup(host, { type: 'sit', seat: original })
+    await waitFor(() => peers.every(p => state(p).swap?.to === original), 'swap offered')
+    assert.equal(state(guest).swap?.from, free)
+    assert.equal(state(guest).view.seat, original)
+    assert.equal(state(host).view.seat, free)
+    await assert.rejects(setup(host, { type: 'start' }))
+    await assert.rejects(setup(third, { type: 'decline' }))
+    await setup(guest, { type: 'decline' })
+    await waitFor(() => peers.every(p => !state(p).swap), 'swap declined')
+    assert.equal(state(guest).view.seat, original)
+    assert.equal(state(host).view.seat, free)
+    // The requested player must choose the requester's chair to accept.
+    await setup(guest, { type: 'sit', seat: free })
+    await waitFor(() => state(host).swap?.from === original, 'reciprocal request')
+    await setup(host, { type: 'sit', seat: original })
+    await waitFor(() => peers.every(p => state(p).host === original && !state(p).swap), 'swap accepted')
+    assert.equal(state(host).view.seat, original)
+    assert.equal(state(guest).view.seat, free)
+    await waitingPrivacy(peers)
+    await assert.rejects(setup(guest, { type: 'start' }))
+    await setup(host, { type: 'start' })
+    await waitFor(() => peers.every(p => !state(p).lobby && state(p).view.hand.length === 9), 'host dealt')
+    assert.equal(state(host).view.seat, original)
+    assert.equal(state(guest).view.seat, free)
+    await assert.rejects(setup(host, { type: 'sit', seat: 0 }))
+    await assert.rejects(setup(host, { type: 'start' }))
+    await assert.rejects(enter(stranger, code), /Table full|Table started/)
+    // Let any opening bot calls finish before comparing SQL and socket rows.
+    await waitFor(() => {
+      const current = state(host)
+      return !current.players[current.view.turn].bot &&
+        peers.every(p => state(p).revision === current.revision)
+    }, 'first untimed human turn')
+    await verifyPrivacy(peers, stranger)
+  }
+  console.log('✓ Bo 4 and Bo 6 keep cards sealed through seat changes, consent and host-only start.')
+}
+
 async function clocks(peers: DbConnection[]) {
   const [host] = peers
-  await enter(host, '', { ...defaults, players: 6, difficulty: 'hard', timer: 3 })
-  const { code, view } = state(host)
+  const options: Options = { ...defaults, players: 6, difficulty: 'hard', timer: 3 }
+  await enter(host, '', options)
+  await setup(host, { type: 'start' })
+  const { view } = state(host)
   assert.equal(view.hand.length, 9)
   assert.equal(state(host).players.filter(p => p.bot).length, 5)
   // A real human timeout and a real bot action, regardless of initial dealer.
   await waitFor(() => state(host).revision >= 1, 'automatic first turn')
   if (view.turn === 0) await waitFor(() => state(host).revision >= 2, 'bot turn')
   console.log('✓ Bo 6 scheduled hard bot made a legal bid.')
-  // Fill remaining chairs so the next actor is certainly a human.
+  await assert.rejects(enter(peers[1], state(host).code), /Table full|Table started/)
+  // Start a separate full table. A game in progress cannot add new players.
+  await enter(host, '', options)
+  const { code } = state(host)
   for (const p of peers.slice(1)) await enter(p, code)
   await waitFor(() => peers.every(p => state(p).players.every(x => !x.bot)), 'six human seats')
+  await setup(host, { type: 'start' })
+  await waitFor(() => peers.every(p => !state(p).lobby), 'six-player deal')
   const before = state(host)
   assert.ok(before.deadline > 0)
   await waitFor(() => state(host).revision > before.revision, 'human timeout')
@@ -264,8 +381,11 @@ try {
   await ranked(peers[4], peers[5])
   await assert.rejects(enter(peers[4], '', { ...defaults, players: 6, old: true }), /Invalid settings/)
   await enter(peers[4], '', { ...defaults, old: true })
+  await waitingPrivacy([peers[4]])
+  await setup(peers[4], { type: 'start' })
   assert.equal(state(peers[4]).view.hand.length, 8)
   console.log('✓ Old Kout allows four seats and rejects six.')
+  await waitingRooms(peers.slice(0, 3), peers[5])
   await clocks(peers)
 } finally {
   for (const p of connections) p.disconnect()
