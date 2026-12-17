@@ -29,7 +29,7 @@ const reactions = ['bravo', 'laugh', 'fire', 'coffee', 'watch', 'ouch', 'played'
 type Call = (typeof reactions)[number] | number | Suit | 'malzoom' | 'welcome' | 'kout'
 type Scene = 'title' | 'table'
 type Loop = 'evening' | 'room' | 'danah'
-type Sample = 'calls' | 'cards' | 'menus' | 'qaffal' | 'qaffal-voices'
+type Sample = 'hamam' | 'calls' | 'cards' | 'menus' | 'qaffal' | 'qaffal-voices'
 type Bank = Loop | Sample
 type Cues = Record<string, [start: number, duration: number]>
 
@@ -149,7 +149,7 @@ const rates = [1, 0.943, 1, 1.075, 1.058, 1.035, 0.946, 0.972]
 const voiceTypes = ['m', 'm', 'f', 'm', 'f', 'm', 'f', 'm']
 
 function speech(bank: Bank) {
-  return bank === 'calls' || bank === 'qaffal-voices'
+  return bank === 'hamam' || bank === 'calls' || bank === 'qaffal-voices'
 }
 
 function mix() {
@@ -342,6 +342,7 @@ class TableAudio {
     void this.buffer(home ? 'menus' : 'cards')
     if (!home) {
       if (this.voice) {
+        if (ar) void this.buffer('hamam')
         void this.buffer('calls')
         void this.buffer('qaffal-voices')
       }
@@ -570,6 +571,20 @@ class TableAudio {
     this.nextReaction = now + 1.1
     const region = calls[(voiceTypes[avatar] ?? 'm') + reactions[id]]
     void this.sample('calls', region, pan * 0.76, rates[avatar] ?? 1, 0.93, 0.069, 'reaction')
+  }
+
+  hamam() {
+    if (this.inResult) this.stop()
+    // A rising double pluck, then the paper folds in from both sides.
+    // The normal deal cue only starts once the new hand is released.
+    void this.sample('menus', menus.portrait, -0.27, 0.9, 0.47, 0, 'accent')
+    void this.sample('menus', menus.portrait, 0.27, 1.35, 0.34, 0.14, 'accent')
+    if (ar && this.voice) void this.sample('hamam', [0, 2.2], 0, 1, 1, 0.12)
+    for (let i = 0; i < 3; i++) {
+      void this.sample('cards', cards['deal' + i], (i - 1) * 0.45, 1, 0.43, i * 0.07)
+      void this.sample('cards', cards['slide' + i], (1 - i) * 0.5, 0.92, 0.55, 1.57 + i * 0.11)
+    }
+    void this.sample('cards', cards.snap1, 0, 0.91, 0.56, 2.06)
   }
 
   deal(cards = 9, durationSeconds = 1.1, elapsed = 0) {

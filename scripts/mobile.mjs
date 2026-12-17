@@ -5,6 +5,7 @@ import { chromium, webkit } from 'playwright'
 import { tsImport } from 'tsx/esm/api'
 import { preview } from 'vite'
 
+const { createGame, defaults } = await tsImport('../src/game/rules.ts', import.meta.url)
 const { practice } = await tsImport('./positions.mjs', import.meta.url)
 
 async function handset(browser, url) {
@@ -48,6 +49,24 @@ async function handset(browser, url) {
   await cdp?.send('Emulation.setSafeAreaInsetsOverride', {
     insets: { top: 47, bottom: 34, left: 0, right: 0 },
   })
+  // Resume during three back-to-back void deals in reduced motion.
+  const { options, seed, commitment } = createGame({ ...defaults, players: 6 }, '1d'.padStart(64, '0'))
+  await page.evaluate(
+    data => localStorage.setItem('kout.solo.v1', data),
+    JSON.stringify({ options, seed, commitment, log: [], announcing: true }),
+  )
+  await page.reload()
+  await tap('#lobby [data-do=resume]')
+  await find('#actions.hamam').waitFor()
+  assert.match(await find('.hamam-title').textContent(), /حمام!×3/)
+  assert.equal(await find('#hand .card, [data-bid]').count(), 0)
+  assert.equal(await find('.pigeon').evaluate(el => getComputedStyle(el).animationName), 'none')
+  await find('#hand .card').nth(8).waitFor()
+  await tap('#topbar [data-do=menu]')
+  await tap('#dialog [data-do=rules]')
+  const hamam = find('#dialog details').last()
+  await hamam.locator('summary').tap()
+  assert.match(await hamam.innerText(), /ماكو نقاط/)
   await resume('trump', true)
   if (cdp) {
     assert((await find('#topbar .scores').boundingBox()).y >= 47)
@@ -116,7 +135,7 @@ async function handset(browser, url) {
   assert.deepEqual(errors, [])
   console.log(
     browser.browserType().name(),
-    '✓ Arabic onboarding, Hokom, return, interrupted drag, Bawan and share',
+    '✓ Arabic onboarding, Hamam, Hokom, return, interrupted drag, Bawan and share',
   )
 }
 

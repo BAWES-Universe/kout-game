@@ -165,5 +165,20 @@ export function guide(options: Options, ar: boolean): string {
             'باون بأي توزيعة، إذا يبتوه تفوزون على طول.',
           ),
   ])
-  return intro + bidding + play + jokers + scoring
+  const hamam = section(t('What’s Hamam?', 'شنو يعني حمام؟'), [
+    old
+      ? t(
+          'Only number cards, with no jack, queen, king or ace? That’s Hamam!',
+          'ورقك كلّه أرقام، ما عندك لا ولد ولا بنت ولا شايب ولا إكّة؟ هذا حمام!',
+        )
+      : t(
+          'Only number cards, with no jack, queen, king, ace or joker? That’s Hamam!',
+          'ورقك كلّه أرقام؟ لا ولد ولا بنت ولا شايب ولا إكّة، ولا جيكر ولا ميكر؟ هذا حمام!',
+        ),
+    t(
+      'If anyone gets Hamam, the same dealer deals again for everyone before the first call. No points. If it happens again, we deal again.',
+      'إذا طلع حمام عند أي واحد، نفس الموزّع يوزّع للكل من يديد قبل لا نطلب. ماكو نقاط، وإذا تكرّرت نعيدها.',
+    ),
+  ])
+  return intro + bidding + play + jokers + scoring + hamam
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { DbConnection, tables } from '../src/online/bindings'
-import { defaults, verify, type Action, type Options, type View } from '../src/game/rules'
+import { createGame, defaults, isHamam, verify, type Action, type Options, type View } from '../src/game/rules'
 import { kuwaitDay, weekOf } from './src/ledger'
 import { chooseAction } from '../src/game/bots'
 import type { Career } from '../src/game/progress'
@@ -125,7 +125,7 @@ async function match(peers: DbConnection[], stranger: DbConnection) {
   await waitFor(() => peers.every(p => state(p).players.every(x => !x.bot)), 'bot takeover')
   assert.deepEqual(peers.map(p => state(p).view.seat), [0, 1, 2, 3])
   await setup(first, { type: 'start' })
-  await waitFor(() => peers.every(p => !state(p).lobby), 'first deal')
+  await waitFor(() => peers.every(p => !state(p).lobby && !state(p).hamam), 'first deal')
   const { view } = state(first)
   await assert.rejects(enter(stranger, code), /Table full|Table started/)
   await assert.rejects(stranger.reducers.move({ code, revision: 0, action: '{}' }), /Not seated/)
@@ -141,7 +141,7 @@ async function match(peers: DbConnection[], stranger: DbConnection) {
   assert.equal(state(other).reaction?.id, 4)
   assert.equal(state(actor).deadline, 0)
   for (let revision = 0; revision < 140; revision++) {
-    await waitFor(() => peers.every(p => state(p).revision === revision), 'synchronized match')
+    await waitFor(() => peers.every(p => state(p).revision === revision && !state(p).hamam), 'synchronized match')
     const current = state(first).view
     if (current.phase === 'round' || current.phase === 'end') {
       assertSettled(current)
@@ -227,6 +227,7 @@ async function ranked(db: DbConnection, other: DbConnection) {
   const secondTab = await connect(db.token)
   assert.equal((await career(secondTab)).active, null)
   await start()
+  await waitFor(() => !state(db).hamam, 'ranked opening')
   const { code, view, ranked } = state(db)
   assert.equal(ranked, true)
   assert.deepEqual(view.options, { ...defaults, target: 31, timer: 0, difficulty: 'hard' })
@@ -386,11 +387,66 @@ async function waitingRooms(peers: DbConnection[], stranger: DbConnection) {
   console.log('✓ Bo 4 and Bo 6 keep cards sealed through seat changes, consent and host-only start.')
 }
 
+async function hamam(peers: DbConnection[]) {
+  // Only the disposable loopback publisher can look inside sealed lobbies.
+  // Find a real Bo 6 redraw without adding a seed override to the module.
+  const [host] = peers
+  const options: Options = { ...defaults, players: 6, timer: 30 }
+  for (let attempt = 0; attempt < 400; attempt++) {
+    await enter(host, '', options)
+    const { code, hamam, view } = state(host)
+    assert.equal(hamam, undefined)
+    assert.deepEqual(view.hand, [])
+    const [[payload]] = inspect(`SELECT payload FROM room WHERE code = '${code}'`)
+    const expected = createGame(options, JSON.parse(payload).game.seed)
+    if (!expected.hamam?.count) continue
+    for (const p of peers.slice(1)) await enter(p, code)
+    await waitFor(() => state(host).players.every(p => !p.bot), 'six seats before Hamam')
+    const progress = peers.map(p => state(p).progress)
+    await setup(host, { type: 'start' })
+    await waitFor(() => peers.every(p => !state(p).lobby), 'Hamam')
+    for (const [seat, db] of peers.entries()) {
+      const s = state(db)
+      assert.deepEqual(s.hamam, { count: expected.hamam.count, yours: expected.hamam.seats.includes(seat) })
+      assert.equal(s.deadline, 0)
+      assert.equal(s.revision, 0)
+      assert.deepEqual(s.view.hand, [])
+      assert.deepEqual(s.view.legal, [])
+      assert.deepEqual(s.view.counts, Array(6).fill(0))
+      assert.doesNotMatch(JSON.stringify(s), /"(?:hands|seats|seed|log|owners)"/)
+    }
+    const opener = peers[expected.turn]
+    await assert.rejects(move(opener, { type: 'bid', bid: 5 }), /Turn expired/)
+    await recover(opener, code)
+    await waitFor(() => peers.every(p => !state(p).hamam), 'synchronized redeal')
+    for (const [seat, db] of peers.entries()) {
+      const s = state(db)
+      assert.equal(s.revision, 0)
+      assert.equal(s.view.round, 1)
+      assert.equal(s.view.turn, expected.turn)
+      assert.equal(s.view.commitment, expected.commitment)
+      assert.deepEqual(s.view.hand, expected.hands[seat])
+      assert.ok(!isHamam(s.view.hand))
+      assert.deepEqual(s.view.scores, [0, 0])
+      assert.deepEqual(s.view.history, [])
+      assert.deepEqual(s.progress, progress[seat])
+      assert.equal(s.reward, undefined)
+      assert.ok(s.deadline > Date.now() + 29_000)
+    }
+    await move(opener, { type: 'bid', bid: 5 })
+    assert.equal(state(opener).revision, 1)
+    console.log('✓ Six clients saw only the Hamam call before bidding. Fresh hands match replay. Full clock, no credit.')
+    return
+  }
+  assert.fail('No Hamam in 400 Bo 6 deals')
+}
+
 async function clocks(peers: DbConnection[]) {
   const [host] = peers
   const options: Options = { ...defaults, players: 6, difficulty: 'hard', timer: 3 }
   await enter(host, '', options)
   await setup(host, { type: 'start' })
+  await waitFor(() => !state(host).hamam, 'opening bid')
   const { view } = state(host)
   assert.equal(view.hand.length, 9)
   assert.equal(state(host).players.filter(p => p.bot).length, 5)
@@ -405,7 +461,7 @@ async function clocks(peers: DbConnection[]) {
   for (const p of peers.slice(1)) await enter(p, code)
   await waitFor(() => peers.every(p => state(p).players.every(x => !x.bot)), 'six human seats')
   await setup(host, { type: 'start' })
-  await waitFor(() => peers.every(p => !state(p).lobby), 'six-player deal')
+  await waitFor(() => peers.every(p => !state(p).lobby && !state(p).hamam), 'six-player deal')
   const before = state(host)
   assert.ok(before.deadline > 0)
   await waitFor(() => state(host).revision > before.revision, 'human timeout')
@@ -505,7 +561,7 @@ async function upgrade() {
   await setup(host, { type: 'start' })
   async function advanceUntil(players: DbConnection[], revision: number, done: (v: View) => boolean) {
     for (; revision < 400; revision++) {
-      await waitFor(() => players.every(p => state(p).revision === revision), 'synchronized upgrade play')
+      await waitFor(() => players.every(p => state(p).revision === revision && !state(p).hamam), 'synchronized upgrade play')
       const v = state(players[0]).view
       if (done(v)) return
       const actor = players[v.turn]
@@ -572,9 +628,11 @@ try {
   await enter(peers[4], '', { ...defaults, old: true })
   await waitingPrivacy([peers[4]])
   await setup(peers[4], { type: 'start' })
+  await waitFor(() => !state(peers[4]).hamam, 'Old Kout opening')
   assert.equal(state(peers[4]).view.hand.length, 8)
   console.log('✓ Old Kout allows four seats and rejects six.')
   await waitingRooms(peers.slice(0, 3), peers[5])
+  await hamam(peers)
   await clocks(peers)
   await recheck()
 } finally {

@@ -5,7 +5,7 @@ import {
   act, createGame, deck, defaults, view, type Card, type Game, type Options, type Play,
 } from '../src/game/rules'
 import { hasSave, solo } from '../src/solo'
-import type { Snapshot } from '../src/session'
+import { HAMAM_MS, type Snapshot } from '../src/session'
 
 const levels = ['easy', 'normal', 'hard'] as const
 
@@ -190,6 +190,7 @@ test('solo timers, reactions, resume and cleanup share one durable deal', async 
   const session = solo(options, profile, state => states.push(state), 'new', true)
   await Promise.resolve()
   assert.equal(hasSave(), true)
+  if (current().hamam) t.mock.timers.tick(HAMAM_MS)
   assert.equal(current().view.hand.length, 9)
   session.react(3)
   assert.equal(current().reaction?.seat, 0)

@@ -1,16 +1,19 @@
 import { botPlayers, chooseAction } from './game/bots'
-import {
-  act, createGame, replay, view, type Action, type Game, type Options,
-} from './game/rules'
-import type { Profile, Session, Snapshot } from './session'
+import { act, createGame, replay, view, type Action, type Game, type Options } from './game/rules'
+import { dealView, HAMAM_MS, type Profile, type Session, type Snapshot } from './session'
 
 const saveKey = 'kout.solo.v1'
 const lessonKey = 'kout.lesson.v1'
 
-function saveGame({ phase, seed, log, options, commitment }: Game, key: string, tips: boolean) {
+function saveGame(
+  { phase, seed, log, options, commitment }: Game,
+  key: string,
+  tips: boolean,
+  announcing: boolean,
+) {
   try {
     if (phase === 'end') localStorage.removeItem(key)
-    else localStorage.setItem(key, JSON.stringify({ seed, options, log, tips, commitment }))
+    else localStorage.setItem(key, JSON.stringify({ seed, options, log, tips, commitment, announcing }))
     // Continue always prioritizes an existing match. Once the player returns
     // to it, don't bring back an abandoned lesson when the match ends.
     if (key === saveKey) localStorage.removeItem(lessonKey)
@@ -31,7 +34,12 @@ function loadGame(key: string) {
       if (key !== saveKey || data.commitment !== undefined || !game.hands[0].length) return
       return { game, key, tips: false }
     }
-    return { game, key, tips: data.tips === true && game.round === 1 && game.phase !== 'round' }
+    return {
+      game,
+      key,
+      announcing: data.announcing === true,
+      tips: data.tips === true && game.round === 1 && game.phase !== 'round',
+    }
   } catch {
     // Discard malformed or incompatible saves. Never trust stored hands.
   }
@@ -47,7 +55,7 @@ export function hasSave() {
 
 function newSeed() {
   const bytes = crypto.getRandomValues(new Uint8Array(32))
-  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 /** A local practice table. Online rooms never pass through this session. */
@@ -64,6 +72,7 @@ export function solo(
   let coaching = saved?.tips ?? tips
   const players = botPlayers(game.options, profile.avatar)
   players[0] = { ...profile, connected: true, bot: false }
+  let announcing = !!game.hamam?.count && (!saved || !!saved.announcing) && game.bids.every((b) => b === null)
   let deadline = 0
   let reaction: Snapshot['reaction'] = null
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -71,7 +80,7 @@ export function solo(
   let closed = false
 
   function emit() {
-    if (!closed) onState({ view: view(game, 0), players, deadline, code: null, reaction })
+    if (!closed) onState({ ...dealView(game, 0, announcing), players, deadline, code: null, reaction })
   }
 
   function respond(seat: number, id: number, delay: number) {
@@ -85,7 +94,12 @@ export function solo(
   function schedule(pause: number) {
     clearTimeout(timer)
     deadline = 0
-    if (game.phase !== 'round' && game.phase !== 'end') {
+    if (announcing) {
+      timer = setTimeout(() => {
+        announcing = false
+        schedule(pause)
+      }, HAMAM_MS)
+    } else if (game.phase !== 'round' && game.phase !== 'end') {
       const human = game.turn === 0
       const think = human ? game.options.timer * 1_000 : 850 + Math.round(Math.random() * 400)
       if (think) {
@@ -96,7 +110,7 @@ export function solo(
       }
     }
     if (game.phase === 'round' || game.phase === 'end') coaching = false
-    saveGame(game, key, coaching)
+    saveGame(game, key, coaching, announcing)
     emit()
   }
 
@@ -105,10 +119,15 @@ export function solo(
     game = act(game, game.turn, action)
     const collected = game.tricks.length > previous.tricks.length
     if (action.type === 'next') {
+      announcing = !!game.hamam?.count
       clearTimeout(reply)
       reaction = null
-    } else if (collected && game.phase === 'play' && game.turn === 0
-      && (!reaction || Date.now() - reaction.at > 6000)) {
+    } else if (
+      collected &&
+      game.phase === 'play' &&
+      game.turn === 0 &&
+      (!reaction || Date.now() - reaction.at > 6000)
+    ) {
       // A teammate applauds the first trick you take and the clincher.
       const goal = game.maker % 2 === 0 ? game.bid : (game.options.old ? 9 : 10) - game.bid
       if (game.won[0] === goal) respond(2, 2, 460)
@@ -118,19 +137,21 @@ export function solo(
   }
 
   queueMicrotask(() => {
-    if (!closed) schedule(game.bids.every(b => b === null) ? 1800 : 0)
+    if (!closed) schedule(game.bids.every((b) => b === null) ? 1800 : 0)
   })
 
   return {
     lesson: key === lessonKey,
-    get tips() { return coaching },
+    get tips() {
+      return coaching
+    },
     dismissTips() {
       if (closed || !coaching) return
       coaching = false
-      saveGame(game, key, false)
+      saveGame(game, key, false, announcing)
     },
     act(action) {
-      if (closed || (game.turn !== 0 && game.phase !== 'round')) return
+      if (closed || announcing || (game.turn !== 0 && game.phase !== 'round')) return
       advance(action)
     },
     react(id) {

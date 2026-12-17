@@ -1,5 +1,5 @@
 import type { Reward } from './game/progress'
-import type { View, Action } from './game/rules'
+import { view, type Game, type View, type Action } from './game/rules'
 
 export interface Profile {
   name: string
@@ -11,6 +11,7 @@ export interface Player extends Profile {
 }
 export interface Snapshot {
   view: View
+  hamam?: { count: number; yours: boolean }
   players: Player[] // by seat
   deadline: number // Unix ms, 0 for no timer
   code: string | null // null for solo
@@ -31,4 +32,16 @@ export interface Session {
   act(action: Action): void | Promise<void>
   react(id: number): void | Promise<void>
   close(): void
+}
+
+export const HAMAM_MS = 2450
+
+/** A short shared interlude. No cards or bids leave the dealer until it ends. */
+export function dealView(game: Game, seat: number, announcing: boolean): Pick<Snapshot, 'view' | 'hamam'> {
+  const v = view(game, seat)
+  if (!announcing || !game.hamam?.count) return { view: v }
+  return {
+    view: { ...v, hand: [], counts: v.counts.map(() => 0), legal: [] },
+    hamam: { count: game.hamam.count, yours: game.hamam.seats.includes(seat) },
+  }
 }

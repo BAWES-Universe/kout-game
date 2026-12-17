@@ -39,10 +39,15 @@ export function observe(s: Snapshot): void {
   if (v.phase === 'end') return
   const key = keyFor(s)
   const saved: Receipt = receipt(key) ?? { commitment: v.commitment, hands: {}, mismatch: false }
-  const hand = fingerprint(v)
-  if (saved.mismatch || saved.hands[v.round] === hand) return
-  if (saved.commitment !== v.commitment || saved.hands[v.round]) saved.mismatch = true
-  else saved.hands[v.round] = hand
+  // Pin the commitment during Hamam, but never fingerprint a sealed hand.
+  if (saved.mismatch) return
+  if (saved.commitment !== v.commitment) saved.mismatch = true
+  else if (!s.hamam) {
+    const hand = fingerprint(v)
+    if (saved.hands[v.round] === hand) return
+    if (saved.hands[v.round]) saved.mismatch = true
+    else saved.hands[v.round] = hand
+  }
   memory.set(key, saved)
   try {
     sessionStorage.setItem(key, JSON.stringify(saved))

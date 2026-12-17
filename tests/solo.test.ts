@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { observe, verified } from '../src/audit'
 import { createGame, defaults, replay, type Action, type Options } from '../src/game/rules'
-import type { Snapshot } from '../src/session'
+import { HAMAM_MS, type Snapshot } from '../src/session'
 import { hasSave, solo } from '../src/solo'
 
 const key = 'kout.solo.v1'
@@ -101,3 +101,56 @@ test('Continue rejects already finished games and invalid saves, and preserves c
   items.set(key, JSON.stringify({ seed, options, log: [...legacy, ...cards('KD')] }))
   assert.equal(hasSave(), true)
 })
+
+for (const [players, hex] of [
+  [4, '1f54'],
+  [6, 'cd'],
+] as const) {
+  test(`Bo ${players} solo Hamam blocks bids, resumes once and gives the human a full clock`, async (t) => {
+    const items = storage(t)
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 })
+    const g = createGame({ ...defaults, players, timer: 3 }, hex.padStart(64, '0'))
+    assert.equal(g.turn, 0)
+    items.set(
+      key,
+      JSON.stringify({
+        options: g.options,
+        seed: g.seed,
+        log: [],
+        commitment: g.commitment,
+        announcing: true,
+      }),
+    )
+    const seen: Snapshot[] = []
+    const resume = () => solo(defaults, profile, (s) => seen.push(s), 'resume')
+    const current = () => seen.at(-1)!
+    const first = resume()
+    await Promise.resolve()
+    assert.deepEqual(current().hamam, { count: players === 4 ? 1 : 2, yours: players === 4 })
+    assert.equal(current().deadline, 0)
+    assert.deepEqual(current().view.legal, [])
+    assert.deepEqual(current().view.hand, [])
+    first.act({ type: 'bid', bid: 5 })
+    t.mock.timers.tick(HAMAM_MS - 1)
+    assert.equal(seen.length, 1)
+    first.close()
+
+    const second = resume()
+    await Promise.resolve()
+    assert.deepEqual(current(), seen[0])
+    t.mock.timers.tick(HAMAM_MS)
+    assert.equal(seen.length, 3)
+    assert.equal(current().hamam, undefined)
+    assert.equal(current().deadline, Date.now() + 1800 + 3000)
+    assert.deepEqual(current().view.hand, g.hands[0])
+    assert.equal(current().view.round, 1)
+    second.close()
+
+    const third = resume()
+    await Promise.resolve()
+    assert.equal(current().hamam, undefined)
+    third.act({ type: 'bid', bid: 5 })
+    assert.equal(current().view.bids[0], 5)
+    third.close()
+  })
+}

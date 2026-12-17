@@ -8,7 +8,7 @@ export type Action =
   | { type: 'bid'; bid: number } // zero = ṭāf
   | { type: 'trump'; suit: Suit }
   | { type: 'play'; card: Card }
-  | { type: 'next' }
+  | { type: 'next'; upgrade?: 3 } // server-recorded boundary in pre-Hamam matches
 
 export interface Options {
   players: 4 | 6
@@ -66,6 +66,8 @@ interface Table {
 }
 export interface Game extends Table {
   hands: Card[][]
+  // Absent only on historical deals. Never project the list of seats.
+  hamam?: { count: number; seats: number[] }
   seed: string
   log: Action[]
 }
@@ -88,6 +90,11 @@ export function suit(card: Card): Suit | null {
 }
 export function rank(card: Card): number {
   return isJoker(card) ? (card === 'JR' ? 16 : 15) : ranks.indexOf(card.slice(0, -1)) + 2
+}
+
+/** Hamam is checked once per full hand, before anyone can bid. */
+export function isHamam(hand: readonly Card[]): boolean {
+  return hand.length > 0 && hand.every(card => rank(card) < 11)
 }
 
 /** Parse untrusted room settings, dropping unrelated fields and fixing key order. */
@@ -160,35 +167,59 @@ function firstDealer(options: Options, seed: string) {
   }
 }
 
-function deal(options: Options, seed: string, dealer: number, round: number) {
-  const cards = deck(options)
+function deal(options: Options, seed: string, dealer: number, round: number, modern: boolean) {
   const n = options.players
   const left = (dealer + n - 1) % n
-  shuffle(cards, randomBelow(seed, 'shuffle/' + round))
-  const cut = 1 + randomBelow(seed, 'cut/' + round + '/' + left)(cards.length - 1)
-  const hands: Card[][] = Array.from({ length: n }, () => [])
   const turn = (dealer + 1) % n
-  for (let i = 0; i < cards.length; i++) {
-    hands[(turn + i) % n].push(cards[(i + cut) % cards.length])
+  const seats = new Set<number>()
+  let hands: Card[][]
+  let count = 0
+  // Attempt zero keeps the original streams. Each void gets an independent
+  // shuffle AND cut, without spending a round, moving the dealer or scoring.
+  for (;;) {
+    const retry = count ? `/hamam/${count}` : ''
+    const cards = deck(options)
+    shuffle(cards, randomBelow(seed, `shuffle/${round}${retry}`))
+    const cut = 1 + randomBelow(seed, `cut/${round}/${left}${retry}`)(cards.length - 1)
+    hands = Array.from({ length: n }, () => [])
+    for (let i = 0; i < cards.length; i++) {
+      hands[(turn + i) % n].push(cards[(i + cut) % cards.length])
+    }
+    if (!modern) break
+    let voided = false
+    for (const [seat, hand] of hands.entries()) {
+      if (isHamam(hand)) {
+        seats.add(seat)
+        voided = true
+      }
+    }
+    if (!voided) break
+    count++
   }
   return {
+    ...(modern && { hamam: { count, seats: [...seats] } }),
     round, dealer, turn, hands, phase: 'bid' as const, maker: -1, bid: 0,
     bids: Array<null>(n).fill(null), malzoom: false, trump: null,
     trick: [], tricks: [], won: [0, 0] as Pair,
   }
 }
 
-function commitmentFor(options: Options, seed: string, version: 'kout-v1' | 'kout-v2') {
+type Version = 'kout-v1' | 'kout-v2' | 'kout-v3'
+
+function commitmentFor(options: Options, seed: string, version: Version) {
   return bytesToHex(sha256(JSON.stringify([version, 'commit', options, seed])))
 }
 
 export function createGame(input: Options, seed: string): Game {
-  const options = parseOptions(input)
+  return start(parseOptions(input), seed, 'kout-v3')
+}
+
+function start(options: Options, seed: string, version: Version): Game {
   if (typeof seed !== 'string' || !seed) throw new Error('Missing seed')
   return {
     options, seed, log: [],
-    commitment: commitmentFor(options, seed, 'kout-v2'),
-    ...deal(options, seed, firstDealer(options, seed), 1),
+    commitment: commitmentFor(options, seed, version),
+    ...deal(options, seed, firstDealer(options, seed), 1, version === 'kout-v3'),
     scores: [0, 0], history: [], winner: null, reason: null,
   }
 }
@@ -348,15 +379,22 @@ export function act(game: Game, seat: number, request: Action): Game {
   return applyAction(game, seat, request, false)
 }
 
-function applyAction(game: Game, seat: number, request: Action, historicalPlay: boolean): Game {
+function applyAction(game: Game, seat: number, request: Action, historicalPlay: boolean, replaying = false): Game {
   checkSeat(game, seat)
   const action = choices(game, seat).find(a => matches(a, request))
   if (!action) throw new Error('Illegal action')
   const g = { ...game, log: [...game.log, action] }
   const next = (seat + 1) % g.options.players
   switch (action.type) {
-    case 'next':
-      return { ...g, ...deal(g.options, g.seed, (g.dealer + 1) % g.options.players, g.round + 1) }
+    case 'next': {
+      // A live table always upgrades on its next deal. Only an archived
+      // log can replay an unmarked pre-v3 deal. Ignore client-supplied flags.
+      if (!g.hamam && (!replaying || (request.type === 'next' && request.upgrade === 3))) {
+        action.upgrade = 3
+      }
+      const modern = !!g.hamam || action.upgrade === 3
+      return { ...g, ...deal(g.options, g.seed, (g.dealer + 1) % g.options.players, g.round + 1, modern) }
+    }
     case 'bid': {
       g.bids = [...g.bids]
       g.bids[seat] = action.bid
@@ -404,16 +442,17 @@ export function replay(
   // Preserve one action of lookahead when inspecting an old receipt. A
   // sliced log cannot distinguish a legacy continuation from a live finish.
   if (!Number.isSafeInteger(steps) || steps < 0 || steps > log.length) throw new Error('Invalid replay step')
-  let game = createGame(options, seed)
-  // Diwaniya saves predate the commitment field. Exported receipts include it.
-  const legacy = commitment === undefined || commitment !== game.commitment
-  if (legacy) {
-    game.commitment = commitmentFor(game.options, seed, 'kout-v1')
-    if (commitment !== undefined && game.commitment !== commitment) throw new Error('Invalid commitment')
-  }
+  // Diwaniya saves predate the commitment field. Receipts bind the
+  // original dealing policy, including any Hamam redraws under v3.
+  const versions: Version[] = ['kout-v3', 'kout-v2', 'kout-v1']
+  const parsed = parseOptions(options)
+  const version = commitment === undefined ? 'kout-v1'
+    : versions.find(v => commitmentFor(parsed, seed, v) === commitment)
+  if (!version) throw new Error('Invalid commitment')
+  let game = start(parsed, seed, version)
   for (let i = 0; i < steps; i++) {
     if (onDeal && game.bids.every(b => b === null)) onDeal(game)
-    game = applyAction(game, game.turn, log[i], legacy && log[i + 1]?.type === 'play')
+    game = applyAction(game, game.turn, log[i], version === 'kout-v1' && log[i + 1]?.type === 'play', true)
   }
   return game
 }
