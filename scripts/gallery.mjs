@@ -203,6 +203,17 @@ async function gallery(browser, url, lane, player) {
         }
       }
     }
+    if (!before && (enabled('results') || enabled('broken'))) {
+      const card = await load('broken')
+      const action = find('.card.playable[data-card="' + card + '"]')
+      await action.waitFor()
+      assert.deepEqual(await page.locator('.scores .stake').allTextContents(), ['+36', '+18'])
+      await shot('nine-live')
+      await action.press('Enter')
+      await wait('#actions.round .result.lost')
+      assert.equal(await find('.result .them.earned strong').textContent(), '+18')
+      await shot('nine-broken', 600)
+    }
     for (const name of Object.keys(moments)) {
       const extra = ['big', 'break', 'comeback'].includes(name)
       if (legacy && extra) continue

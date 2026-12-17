@@ -133,7 +133,7 @@ function saveProfile() {
     .slice(0, 20)
   const avatar = dialog.querySelector<HTMLElement>('[data-avatar][aria-pressed=true]')
   if (avatar) profile.avatar = Number(avatar.dataset.avatar)
-  automatic = !value || (automatic && (value === profile.name || value === guest()))
+  automatic = !value || (automatic && !field.dataset.edited && (value === profile.name || value === guest()))
   profile.name = automatic ? guest() : value
   storage.set('default-name', automatic ? 'yes' : 'no')
   ready = true
@@ -305,16 +305,19 @@ async function handle(action: string, match?: string) {
       welcome(profile, intent, ready)
       break
     case 'link-language': {
-      const name = dialog.querySelector<HTMLInputElement>('#name')!.value
+      const field = dialog.querySelector<HTMLInputElement>('#name')!
+      const name = field.value
       const avatar = dialog.querySelector<HTMLElement>('[data-avatar][aria-pressed=true]')!.dataset.avatar
-      const useNewName = automatic && name === guest(Number(avatar))
+      const useNewName = automatic && !field.dataset.edited && name === guest(Number(avatar))
       switchLanguage()
       welcome(
         { ...profile, avatar: Number(avatar), name: automatic ? guest(Number(avatar)) : profile.name },
         'link',
         ready,
       )
-      dialog.querySelector<HTMLInputElement>('#name')!.value = useNewName ? guest(Number(avatar)) : name
+      const next = dialog.querySelector<HTMLInputElement>('#name')!
+      next.value = useNewName ? guest(Number(avatar)) : name
+      if (field.dataset.edited) next.dataset.edited = 'true'
       break
     }
     case 'welcome': {
@@ -580,7 +583,8 @@ document.addEventListener('click', async (event) => {
     const selected = dialog.querySelector<HTMLElement>('[data-avatar][aria-pressed=true]')
     if (field && automatic) {
       const next = guest(Number(d.avatar))
-      if (selected && field.value === guest(Number(selected.dataset.avatar))) field.value = next
+      if (!field.dataset.edited && selected && field.value === guest(Number(selected.dataset.avatar)))
+        field.value = next
       field.placeholder = next
     }
     document.querySelectorAll('.profiles button').forEach((el) => {
@@ -600,6 +604,11 @@ document.addEventListener('click', async (event) => {
 dragToPlay($('hand'), (card) => void act({ type: 'play', card }))
 setInterval(updateClock, 250)
 
+// An intentional name can be identical to a suggestion. Keep it verbatim
+// across avatar changes, language switches and saving the profile.
+dialog.addEventListener('input', (e) => {
+  if (e.target instanceof HTMLInputElement && e.target.id === 'name') e.target.dataset.edited = 'true'
+})
 dialog.addEventListener('keydown', (e) => {
   if (
     dialog.dataset.id === 'welcome' &&

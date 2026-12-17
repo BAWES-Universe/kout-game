@@ -237,6 +237,9 @@ const share = [...finals,...six,['level','Rank up','الترقية'],['player','
 const clips = [['home','First game','أول لعبة'],...finals,...bab]
 const groups = [
  ['The big moments','لحظات الفوز والخسارة',[...finals,...bab,...six,['pass','Taf all round','الكل طاف']]],
+ ['Bawan · The stakes','حسبة الباون',[
+  ['nine-live','Nine to make it · +36','التسع لنا · ٣٦'],['nine-broken','One to break it · +18','لمّة لهم · ١٨'],
+ ]],
  ['The deciding hand','اللمّة الحاسمة',finals.map(([key,en,ar])=>[key+'-hand',en,ar])],
  ['At the table','على الطاولة',[
   ['bid','Bo 4 · Calls','بو أربعة · الطلب'],['trump','Hokom','الحكم'],['follow','Follow suit','نفس النوع'],
@@ -275,7 +278,7 @@ const sound = [['master','Qaffal · Sound mix','القفّال · الصوت و�
 const audioPath='qaffal-master.mp3'
 function imagePaths(key,lane) {
  const file=lane+'/'+key
- const premiere=key==='level'||(/-(hand|share|card)$/.test(key)&&key!=='player-card')
+ const premiere=key.startsWith('nine-')||key==='level'||(/-(hand|share|card)$/.test(key)&&key!=='player-card')
  const archived=['big','break','comeback','pass'].includes(key)
  const oldFile=file+(key==='player-card'?'.png':'.webp')
  return {after:'after/'+file+'.webp',before:premiere?null:(archived?'before/':'../danah/after/')+oldFile}

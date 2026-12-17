@@ -23,9 +23,13 @@ Open [gallery.html](gallery.html) from a checkout to compare the two releases, s
 
 The opening films follow a new player. Each finish starts at a legal saved position. The client plays out the actual deciding hand, including any remaining bot decisions. Scores, animations, reactions, music and voice are recorded together. [The 48-second listening reel](qaffal-master.mp3) is a separate scripted performance of the Web Audio mixer. It includes the quieter outcome heard from the opposing side. See [audio notes](../../audio.md) for the instruments and cast.
 
+## حسبة الباون · Bawan
+
+[Call nine](after/ar-phone/nine-live.webp). [Take all nine for 36](after/ar-phone/bawan.webp) and, on the opening deal, win the match. [Give up just one](after/ar-phone/nine-broken.webp) and the other team receives 18 immediately. The callers keep their previous total. This follows the [project scoring table](../../research.md#16-scoring) for both Bo 4 and Bo 6 with jokers. The instant win can be changed in a private room.
+
 ## Screens and exports
 
-Each layout has 88 captures. The [side-by-side viewer](gallery.html) matches 59 of them to prior screens. Most comparisons use the original [Danah evidence](../danah/after). The extra [before](before) scenes come from Danah merge `f70028e`. New screens such as the share sheet have no previous equivalent.
+Each layout has 90 captures. The [side-by-side viewer](gallery.html) matches 59 of them to prior screens. Most comparisons use the original [Danah evidence](../danah/after). The extra [before](before) scenes come from Danah merge `f70028e`. New screens such as the share sheet have no previous equivalent.
 
 - [Arabic phone](after/ar-phone/) · [English phone](after/en-phone/) · [Arabic desktop](after/ar-desktop/) · [English desktop](after/en-desktop/)
 - Compare [Bab in Danah](../danah/after/ar-phone/five-live.webp) to [Bab in Qaffal](after/ar-phone/five-live.webp). Watch the [deciding card](after/ar-phone/kout-hand.webp) and the [51–0 result](after/ar-phone/kout.webp).

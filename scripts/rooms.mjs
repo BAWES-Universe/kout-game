@@ -46,6 +46,16 @@ async function join(host, guest) {
   assert.equal(await host.locator('#hand [data-card]').count(), 0)
 
   await guest.goto(invite)
+  // Reproduce the collision for every randomly suggested guest name.
+  const typed = await guest.locator('#name').getAttribute('placeholder')
+  assert.ok(typed)
+  await guest.locator('#name').fill(typed)
+  await guest.locator('[data-do=link-language]').tap()
+  assert.equal(await guest.locator('#name').inputValue(), typed)
+  await guest.locator('[data-avatar="0"]').tap()
+  await guest.locator('[data-avatar="6"]').tap()
+  await guest.locator('[data-do=link-language]').tap()
+  assert.equal(await guest.locator('#name').inputValue(), typed)
   await guest.locator('#name').fill('فاطمة')
   await guest.locator('[data-avatar="6"]').tap()
   for (const lang of ['en', 'ar']) {

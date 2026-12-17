@@ -78,6 +78,7 @@ async function handset(browser, url) {
   await cdp?.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left: 0, right: 0 } })
   await page.setViewportSize({ width: 320, height: 568 })
   const id = await resume('bawan')
+  assert.deepEqual(await find('.scores .stake').allTextContents(), ['+36', '+18'])
   const card = find(`#hand .card.playable[data-card="${id}"]`)
   const rect = await card.boundingBox()
   const x = rect.x + rect.width / 2
@@ -97,6 +98,7 @@ async function handset(browser, url) {
   assert.deepEqual(await cards(), [id], 'Interrupted drag must not play the deciding card')
   await card.tap()
   await find('#actions.end .result[data-moment=bawan]').waitFor()
+  assert.equal(await find('.result .us.earned strong').textContent(), '+36')
   const share = find('.result [data-do=share-moment]')
   const button = await share.boundingBox()
   assert(button.x >= 0 && button.x + button.width <= 320 && button.y >= 0 && button.y + button.height <= 568)
