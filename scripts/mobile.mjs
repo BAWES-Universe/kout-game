@@ -5,6 +5,7 @@ import { chromium, webkit } from 'playwright'
 import { tsImport } from 'tsx/esm/api'
 import { preview } from 'vite'
 
+const { createGame, defaults } = await tsImport('../src/game/rules.ts', import.meta.url)
 const { practice } = await tsImport('./positions.mjs', import.meta.url)
 
 async function handset(browser, url) {
@@ -27,7 +28,7 @@ async function handset(browser, url) {
   async function resume(name, tips = false) {
     const { save, card } = practice(name)
     await page.evaluate(
-      (data) => localStorage.setItem('kout.solo.v1', data),
+      (data) => localStorage.setItem('kout.solo.v3', data),
       JSON.stringify({ ...JSON.parse(save), tips }),
     )
     await page.reload()
@@ -48,6 +49,46 @@ async function handset(browser, url) {
   await cdp?.send('Emulation.setSafeAreaInsetsOverride', {
     insets: { top: 47, bottom: 34, left: 0, right: 0 },
   })
+  // Resume during three back-to-back void deals in reduced motion.
+  const { options, seed, commitment } = createGame({ ...defaults, players: 6 }, '1d'.padStart(64, '0'))
+  await page.evaluate(
+    data => localStorage.setItem('kout.solo.v3', data),
+    JSON.stringify({ options, seed, commitment, log: [], announcing: true }),
+  )
+  await page.reload()
+  // WebKit can finish processing the tap after the entire sweep on a
+  // busy runner. Observe the actual DOM insertion before sending that tap.
+  await page.evaluate(() => {
+    window.hamamAppearance = new Promise(resolve => {
+      const observer = new MutationObserver(() => {
+        const title = document.querySelector('#actions.hamam .hamam-title')
+        if (!title) return
+        observer.disconnect()
+        resolve({
+          title: title.textContent,
+          controls: document.querySelectorAll('#hand .card, [data-bid]').length,
+          animation: getComputedStyle(document.querySelector('.pigeon')).animationName,
+        })
+      })
+      observer.observe(document.querySelector('#actions'), { childList: true })
+      setTimeout(() => {
+        observer.disconnect()
+        resolve(null)
+      }, 15000)
+    })
+  })
+  await tap('#lobby [data-do=resume]')
+  assert.deepEqual(await page.evaluate(() => window.hamamAppearance), {
+    title: 'حمام!×3',
+    controls: 0,
+    animation: 'none',
+  })
+  await find('#hand .card').nth(8).waitFor()
+  await tap('#topbar [data-do=menu]')
+  await tap('#dialog [data-do=rules]')
+  const hamam = find('#dialog details').last()
+  await hamam.locator('summary').tap()
+  assert.match(await hamam.innerText(), /ماكو نقاط/)
   await resume('trump', true)
   if (cdp) {
     assert((await find('#topbar .scores').boundingBox()).y >= 47)
@@ -116,7 +157,7 @@ async function handset(browser, url) {
   assert.deepEqual(errors, [])
   console.log(
     browser.browserType().name(),
-    '✓ Arabic onboarding, Hokom, return, interrupted drag, Bawan and share',
+    '✓ Arabic onboarding, Hamam, Hokom, return, interrupted drag, Bawan and share',
   )
 }
 

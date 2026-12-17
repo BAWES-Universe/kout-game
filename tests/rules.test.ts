@@ -50,14 +50,18 @@ test('inspecting an old receipt keeps the next play in context at the deciding h
   assert.throws(() => replay(defaults, seed, log, legacy.commitment, undefined, log.length + 1))
 })
 
-test('v2 commits to decisive play while keeping the v1 dealer, shuffle, cut and cards', () => {
+test('v3 voids the all-number seat in the v1/v2 golden deal without moving the dealer', () => {
   const g = start()
   const legacy = replay(defaults, seed, [])
   assert.equal(legacy.commitment, '4aa8d8023ae8f71ce23d935640ac29a51d25e433a2f71a67922d7ded06dc2ab3')
-  assert.equal(g.commitment, 'bbe96638f22b400108d816799108af39a18b69e84e718ac17ea929c9c5293f84')
-  assert.deepEqual(g.hands, legacy.hands)
+  const v2 = replay(defaults, seed, [], 'bbe96638f22b400108d816799108af39a18b69e84e718ac17ea929c9c5293f84')
+  assert.deepEqual(v2.hands, legacy.hands)
+  assert.equal(g.commitment, '714250c113434a0b3188f7b41f937273d46a5cb5d025718f5cd5f6b67e1e5265')
+  assert.deepEqual(v2.hands[2], ['6S', '10C', '7H', '9C', '8H', '8S', '10S', '7C', '10H'])
+  assert.deepEqual(g.hamam, { count: 1, seats: [2] })
+  assert.deepEqual(g.hands[3], ['10C', '9C', 'AC', '7D', '9S', '6S', 'JD', 'JR', 'QH'])
   assert.equal(g.dealer, 0)
-  assert.deepEqual(g.hands[3], ['AS', 'KD', 'AD', 'JR', 'QD', 'QS', '6C', '7S', 'AH'])
+  assert.deepEqual(v2.hands[3], ['AS', 'KD', 'AD', 'JR', 'QD', 'QS', '6C', '7S', 'AH'])
   assert.equal(start({ players: 6 }).dealer, 2)
   assert.deepEqual(start(), g)
   assert.notDeepEqual(createGame(defaults, 'different').hands, g.hands)

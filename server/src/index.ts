@@ -8,7 +8,7 @@ import { act, createGame, parseOptions, view, type Action, type Game } from '../
 import { botPlayers, chooseAction } from '../../src/game/bots'
 import { accountAt, challenge, credit, kuwaitDay, qualifies, reserve, standings, weekOf, type Account, type Participation } from './ledger'
 import { dailyDeals, type Career, type Entry, type Reward } from '../../src/game/progress'
-import type { Profile, Snapshot } from '../../src/session'
+import { dealView, HAMAM_MS, type Profile, type Snapshot } from '../../src/session'
 
 // Hands, the unrevealed seed, ownership and the wake-up queue never replicate.
 // A single row per room lets a reducer change the whole deal atomically.
@@ -63,6 +63,7 @@ type Room = Pick<Snapshot, 'players' | 'reaction' | 'deadline'> & {
   reservedWeek?: number | null
   activity?: Participation[]
   rewards?: Record<number, Reward>
+  hamamUntil?: number
   alarm: string | null
   turnLimit: number // preserved across a disconnect while others are seated
 }
@@ -93,17 +94,21 @@ export const myTable = db.view({ public: true }, t.array(state), ctx => {
   // A point lookup on the sender's key. Never run standings from a subscription.
   const member = ctx.db.member.owner.find(owner)
   const a: Account | undefined = member ? JSON.parse(member.payload) : undefined
-  const snapshot: Snapshot = {
-    view: r.lobby ? {
-      ...view(r.game, seat), hand: [], legal: [], counts: r.players.map(() => 0),
+  const deal = dealView(r.game, seat, !!r.hamamUntil)
+  if (r.lobby) {
+    deal.view = {
+      ...deal.view, hand: [], legal: [], counts: r.players.map(() => 0),
       turn: -1, dealer: -1, commitment: '',
-    } : view(r.game, seat),
+    }
+  }
+  const snapshot: Snapshot = {
+    ...deal,
     lobby: !!r.lobby,
     host: r.host,
     swap: r.swap,
     players: r.players,
     reaction: r.reaction,
-    deadline: r.players[r.game.turn].bot || !r.game.options.timer ? 0 : r.deadline,
+    deadline: r.hamamUntil || r.players[r.game.turn].bot || !r.game.options.timer ? 0 : r.deadline,
     code: r.code,
     ranked: !!r.ranked,
     reward: r.rewards?.[seat],
@@ -191,6 +196,10 @@ function persist(ctx: Ctx, r: Room) {
   ctx.db.room.code.update({ code: r.code, payload: JSON.stringify(r) })
 }
 
+function announceHamam(ctx: Ctx, r: Room) {
+  if (r.game.hamam?.count) r.hamamUntil = now(ctx) + HAMAM_MS
+}
+
 // A single pending alarm per table. A join elsewhere or a reaction must
 // never buy the player on turn more time. Idle tables use no ticking job.
 function schedule(ctx: Ctx, r: Room, sameTurn = false) {
@@ -198,7 +207,15 @@ function schedule(ctx: Ctx, r: Room, sameTurn = false) {
   const { game: g } = r
   const player = r.players[g.turn]
   r.deadline = 0
-  if (playing(r) && occupied(r)) {
+  // Seat changes and reconnects must never restart the interlude.
+  if (r.hamamUntil && occupied(r)) {
+    if (r.hamamUntil > now(ctx)) r.deadline = r.hamamUntil
+    else {
+      delete r.hamamUntil
+      sameTurn = false
+    }
+  }
+  if (playing(r) && occupied(r) && !r.hamamUntil) {
     let start = now(ctx)
     if (g.phase === 'bid' && g.bids.every(bid => bid === null)) start += 1400
     if (g.phase === 'play' && g.tricks.length && !g.trick.length) start += 1100
@@ -258,6 +275,7 @@ function create(ctx: Ctx, options: string, host: Profile, a: Account): Room {
     reaction: null, deadline: 0, turnLimit: 0, alarm: null,
   }
   if (ranked) {
+    announceHamam(ctx, r)
     a.active = code
     r.reservedWeek = reserve(a)
     save(ctx, ctx.sender.toHexString(), a)
@@ -414,6 +432,7 @@ function advance(ctx: Ctx, r: Room, seat: number, action: Action, manual = false
   r.game = game
   const activity = r.activity ??= r.players.map(() => ({ bid: false, plays: 0, counted: 0 }))
   if (action.type === 'next') {
+    announceHamam(ctx, r)
     r.reaction = null
     delete r.rewards
     for (const p of activity) {
@@ -447,7 +466,10 @@ function advance(ctx: Ctx, r: Room, seat: number, action: Action, manual = false
 // held by identities. Switching two people requires both to agree.
 function arrange(ctx: Ctx, r: Room, seat: number, action: { type: string; seat?: number }) {
   if (action.type === 'start' && seat === r.host && !r.swap) {
+    // A lobby created before this upgrade has not exposed a commitment yet.
+    if (!r.game.hamam) r.game = createGame(r.game.options, r.game.seed)
     r.lobby = false
+    announceHamam(ctx, r)
     delete r.swap
   } else if (action.type === 'leave') {
     ctx.db.presence.owner.delete(r.owners[seat]!)
@@ -487,7 +509,7 @@ export const move = db.reducer({
   code: t.string(), revision: t.u32(), action: t.string(),
 }, (ctx, args) => {
   const { r, seat } = ownSeat(ctx, args.code)
-  if (args.revision !== revisionOf(r) || (r.deadline && now(ctx) >= r.deadline)) {
+  if (r.hamamUntil || args.revision !== revisionOf(r) || (r.deadline && now(ctx) >= r.deadline)) {
     throw new SenderError('Turn expired')
   }
   if (args.action.length > 80) throw new SenderError('Illegal action')
@@ -527,6 +549,10 @@ export const wake = db.reducer({ onSchedule: clock }, { job: clock.rowType }, (c
     return
   }
   r.alarm = null
+  if (r.hamamUntil) {
+    delete r.hamamUntil
+    return schedule(ctx, r)
+  }
   const seat = r.game.turn
   const action = chooseAction(view(r.game, seat), r.game.options.difficulty)
   advance(ctx, r, seat, action)

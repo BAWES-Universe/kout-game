@@ -1,0 +1,162 @@
+#cloth.phase-hamam #seal {
+  display: none;
+}
+#cloth #actions.hamam {
+  inset: 0;
+  width: 100%;
+  translate: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(ellipse closest-side, #062522fa, #072e29de 64%, #051d1b00);
+  --unit: min(1cqh, 1.55cqw, 12px);
+  font-size: var(--unit);
+  animation: hamam-out 260ms 2190ms both;
+}
+.pigeon {
+  height: 32em;
+  width: auto;
+  filter: drop-shadow(0 4px 6px #05171c88);
+  overflow: visible;
+  animation: soar 2.4s ease-in-out both;
+}
+.flight {
+  animation: lift 950ms ease-in-out infinite alternate;
+}
+.near-wing,
+.far-wing {
+  transform-origin: 199px 126px;
+  animation: wings 810ms ease-in-out infinite alternate;
+}
+.far-wing {
+  animation-delay: -180ms;
+}
+.glints {
+  animation: gleam 680ms ease-in-out infinite alternate;
+}
+.hamam-title {
+  display: flex;
+  align-items: center;
+  gap: 0.15em;
+  color: #ffda89;
+  background: linear-gradient(#ffeea8 2%, #fffbe3 40%, #efb455 84%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0.04em #6e351a) drop-shadow(0 0.08em 0.08em #001a18);
+  font: 700 11em/1.2 var(--serif);
+  padding: 0 0.1em;
+  animation: call-in 470ms 80ms cubic-bezier(0.14, 0.9, 0.35, 1.25) both;
+}
+.hamam-title:lang(ar) {
+  font:
+    700 13em/1.44 'Aref Ruqaa',
+    serif;
+  margin: -0.22em 0 0.08em;
+}
+.hamam-title bdi {
+  -webkit-text-fill-color: #061f1d;
+  font:
+    800 0.35em/1.4 'DM Sans Variable',
+    sans-serif;
+  border-radius: 99px;
+  padding: 0 0.45em;
+  background: var(--gold-fill);
+  margin-top: 0.7em;
+}
+.hamam-line {
+  font-size: clamp(15px, min(3.15cqh, 4.8cqw), 29px);
+  line-height: 1.65;
+  max-width: 79%;
+  text-wrap: balance;
+  font-weight: 650;
+  color: #fff6de;
+  text-shadow: 0 2px 5px #011711;
+  animation: call-in 360ms 220ms ease-out both;
+}
+.hamam-fan {
+  height: 20em;
+  width: 12em;
+  position: relative;
+  margin-top: 4em;
+}
+.hamam-fan img {
+  position: absolute;
+  width: 100%;
+  top: 0;
+  left: 0;
+  border-radius: 7%;
+  box-shadow:
+    0 1px 1px #f3d7a8,
+    0 4px 10px #160f09a1;
+  transform: rotate(var(--angle));
+  transform-origin: 50% 245%;
+  animation:
+    open-fan 410ms var(--lag) cubic-bezier(0.2, 0.84, 0.28, 1) backwards,
+    gather 455ms calc(1420ms + var(--lag)) cubic-bezier(0.4, 0, 0.33, 1) forwards,
+    pack 315ms 2123ms ease-in forwards;
+}
+@keyframes wings {
+  from {
+    transform: rotate(6deg) scaleY(1.05);
+  }
+  to {
+    transform: rotate(-9deg) scaleY(0.76);
+  }
+}
+@keyframes gleam {
+  from {
+    opacity: 0.42;
+  }
+}
+@keyframes lift {
+  to {
+    transform: translateY(-6px);
+  }
+}
+@keyframes soar {
+  0% {
+    opacity: 0;
+    transform: translate(-15%, 30%) scale(0.58);
+  }
+  22%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(34%, -40%) scale(0.75);
+  }
+}
+@keyframes call-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.3em) scale(0.86);
+  }
+}
+@keyframes open-fan {
+  from {
+    opacity: 0;
+    transform: translateY(40%) rotate(0);
+  }
+}
+@keyframes gather {
+  to {
+    transform: rotate(0);
+  }
+}
+@keyframes pack {
+  to {
+    translate: 0 -87%;
+    scale: 0.54;
+    opacity: 0;
+  }
+}
+@keyframes hamam-out {
+  to {
+    opacity: 0;
+  }
+}

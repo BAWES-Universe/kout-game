@@ -16,6 +16,7 @@ import {
 } from './design'
 import { hint, lesson } from './lesson'
 import { optionsBid, scorePanel, suitLabel, tableRank } from './hud'
+import { hamam } from './hamam'
 import { celebration, showTally, soundResult } from './result'
 import { cardURL } from './cards'
 import { audio } from './audio'
@@ -43,7 +44,7 @@ export function enableEffects() {
 const relative = (v: View, seat: number) => (seat - v.seat + v.options.players) % v.options.players
 const isMe = (v: View) => v.turn === v.seat && !collecting
 export function locked() {
-  return !!collecting
+  return !!collecting || !!previous?.hamam
 }
 
 let coaching = false
@@ -337,7 +338,8 @@ function tools(s: Snapshot) {
 
 function react(s: Snapshot) {
   const r = s.reaction
-  if (!r || r.at === previous?.reaction?.at || Date.now() - r.at > 3500) return
+  // A reaction received during the sweep hasn't had a seat to render on yet.
+  if (!r || (!previous?.hamam && r.at === previous?.reaction?.at) || Date.now() - r.at > 3500) return
   const el = document.querySelector<HTMLElement>(`.p${relative(s.view, r.seat)} .talk`)!
   el.innerHTML = `<div>${phrase(r.id)}</div>`
   audio.play('reaction')
@@ -401,7 +403,22 @@ function acknowledge(s: Snapshot, seat: number, cheer = false) {
 export function paint(s: Snapshot, refresh = false) {
   const v = s.view
   const old = previous?.view
-  const deal = !old || old.round !== v.round || v.commitment !== old.commitment || s.code !== previous?.code
+  if (s.hamam) {
+    clearTimeout(pending)
+    collecting = undefined
+    center.replaceChildren()
+    hand.replaceChildren()
+    $('seats').replaceChildren()
+    setContent($('tools'), '')
+    $('cloth').className = 'phase-hamam'
+    steps.className = 'hamam'
+    updateHeader(s)
+    setContent(steps, hamam(s.hamam, v.options.old))
+    if (!previous?.hamam) audio.hamam()
+    previous = s
+    return
+  }
+  const deal = !!previous?.hamam || !old || old.round !== v.round || v.commitment !== old.commitment || s.code !== previous?.code
   if (deal || (collecting && v.trick.length)) {
     clearTimeout(pending)
     collecting = undefined

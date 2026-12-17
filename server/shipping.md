@@ -142,6 +142,17 @@ get a localized failure or cooldown. Both versions can recover owned seats.
 An old page left open across releases should be refreshed to load the new
 client and its assets.
 
+Hamam introduces a v3 receipt reader and changes how a pending room alarm
+works. After the server upgrade, **fix forward** with a Hamam-aware module.
+Never publish an older bundle over these rooms, even with an empty schema
+plan. It could treat a sweep alarm as a timeout or skip a committed redraw.
+The deployment workflow refuses stale revisions. Keep the v3 dealer and
+alarm handling in any later revert. A stale browser can still play. It sees
+only its own accepted hand during a redraw, so its stored fingerprint stays
+valid across a refresh. Refresh after Pages ships to verify new receipts,
+including those with an in-progress match upgrade. For independent verification
+use a checkout containing the [v3 reader](../docs/rules.md).
+
 On failure read the Actions step summary. It uses fixed messages and omits
 remote response bodies and credentials. If a request timed out or the final
 confirmation failed, verify the live database version before another

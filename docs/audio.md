@@ -1,6 +1,6 @@
 # Sound of the diwaniya
 
-The music and effects are original syntheses, with a layer of [ElevenLabs](https://elevenlabs.io) card foley. Abu Saqr and Maryam are synthetic Kuwaiti voices. Qaffal gives them seven new lines each and a new score for the deciding card and the result. All audio plays locally from eight MP3 files under [public/sound](../public/sound). Gameplay sends no audio or player text to a speech service.
+The music and effects are original syntheses, with a layer of [ElevenLabs](https://elevenlabs.io) card foley. Abu Saqr and Maryam are synthetic Kuwaiti voices. Qaffal gives them seven new lines each and a new score for the deciding card and the result. All audio plays locally from nine MP3 files under [public/sound](../public/sound). Gameplay sends no audio or player text to a speech service.
 
 ## Listening guide
 
@@ -13,6 +13,7 @@ Tap a portrait or open a menu on the title screen to start the music. The first 
 | [cards.mp3](../public/sound/cards.mp3) | 7.47 s | Three variants each of the deal, slide and snap. Riffle, chip, interface, error, turn, emote and taking a hand. |
 | [qaffal.mp3](../public/sound/qaffal.mp3) | 49.07 s | Nineteen instrumental cues from the deciding card to the final result and promotion. |
 | [qaffal-voices.mp3](../public/sound/qaffal-voices.mp3) | 17.99 s | Fourteen Kuwaiti calls. The two speakers respond to the biggest plays and results. |
+| [hamam.mp3](../public/sound/hamam.mp3) | 2.21 s | «حمام! وزّع من يديد!» in Arabic. A double pluck and the inward paper sweep play in both languages. |
 | [calls.mp3](../public/sound/calls.mp3) | 40.56 s | 42 individually cued performances. Two Kuwaiti voices cover the welcome, bids, Malzoom, suits, Kout and all eight reactions. |
 | [evening.mp3](../public/sound/evening.mp3) | 56.64 s | Original instrumental loop, **ليلة في الديوانية**. A doubled plucked string modeled on an oud, bell-like responses and frame drum in 6/8. The D Hijaz opening returns after a Bayati phrase. |
 | [room.mp3](../public/sound/room.mp3) | 28.33 s | A stereo room tone with a porcelain finjan, coffee pour and overlapping fragments of the two voices, cut into unintelligible syllables. |
@@ -72,6 +73,7 @@ The voice files were split at quiet gaps, high-pass filtered, leveled and given 
 | Maryam – Kuwaiti Soft & Storytelling, Eleven v4 | `3AH0h1SXwwhE8vUUWuQW` | `IGq5ICNP84nhsmC5Jk11` | Danah hearts and clubs |
 | Abu Saqr – Kuwait, Eleven v4 | `KylrHp6ZWnFm3rme6tlU` | `uj8cR1rHJCsi8Rwf7Bj9` | Qaffal calls |
 | Maryam – Kuwaiti Soft & Storytelling, Eleven v4 | `3AH0h1SXwwhE8vUUWuQW` | `3cXs7KEIkQAdP8UBskM8` | Qaffal calls |
+| Abu Saqr – Kuwait, Eleven v4 | `KylrHp6ZWnFm3rme6tlU` | `jVRUUadHMZLvD8b9jpWR` | Hamam call |
 | ElevenLabs Sound Effects v2 | — | `HwPcZ21wAwkZNgmtf2mL` | Card foley |
 
 **Release licensing.** The account's plan at generation time has not been verified. ElevenLabs free-plan output is for noncommercial use and requires attribution. Keep the elevenlabs.io credit visible. Before commercial distribution, verify the rights for those generations under the applicable [ElevenLabs terms](https://elevenlabs.io/terms-of-use), or replace the affected recordings with cleared takes. Free gameplay alone does not establish noncommercial status.

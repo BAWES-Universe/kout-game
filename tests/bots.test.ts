@@ -5,7 +5,7 @@ import {
   act, createGame, deck, defaults, view, type Card, type Game, type Options, type Play,
 } from '../src/game/rules'
 import { hasSave, solo } from '../src/solo'
-import type { Snapshot } from '../src/session'
+import { HAMAM_MS, type Snapshot } from '../src/session'
 
 const levels = ['easy', 'normal', 'hard'] as const
 
@@ -166,7 +166,7 @@ test('a lesson cannot replace a saved match and a resumed player can dismiss tip
   assert.deepEqual(current.view, before)
   assert.equal(quiet.tips, false)
   quiet.close()
-  localStorage.removeItem('kout.solo.v1')
+  localStorage.removeItem('kout.solo.v3')
   assert.equal(hasSave(), false)
   const firstLesson = solo(defaults, profile, receive, 'lesson', true)
   await Promise.resolve()
@@ -190,6 +190,7 @@ test('solo timers, reactions, resume and cleanup share one durable deal', async 
   const session = solo(options, profile, state => states.push(state), 'new', true)
   await Promise.resolve()
   assert.equal(hasSave(), true)
+  if (current().hamam) t.mock.timers.tick(HAMAM_MS)
   assert.equal(current().view.hand.length, 9)
   session.react(3)
   assert.equal(current().reaction?.seat, 0)
@@ -214,6 +215,6 @@ test('solo timers, reactions, resume and cleanup share one durable deal', async 
   const after = states.length
   t.mock.timers.tick(10_000)
   assert.equal(states.length, after)
-  localStorage.setItem('kout.solo.v1', '{"badSave":true}')
+  localStorage.setItem('kout.solo.v3', '{"badSave":true}')
   assert.equal(hasSave(), false)
 })

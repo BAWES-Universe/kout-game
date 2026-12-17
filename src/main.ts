@@ -181,8 +181,10 @@ async function online(code: string | null, ranked = false, restoring = false) {
           oldSession?.close()
           if (!restoring) {
             beginTable(false)
-            audio.play('join')
-            audio.say('welcome', profile.avatar)
+            if (!s.hamam) {
+              audio.play('join')
+              audio.say('welcome', profile.avatar)
+            }
           }
         }
         receive(s)
