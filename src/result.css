@@ -266,12 +266,14 @@
   font-size: 1.09em;
   font-weight: 810;
   border-radius: 0.88em;
-  outline: 1px solid #7b472759;
-  outline-offset: -5px;
   box-shadow:
     inset 0 2px 0 #fff8bc,
     0 3px 0 #9b591e,
     0 6px 18px #020c12b3;
+}
+.result .gold:not(:focus-visible) {
+  outline: 1px solid #7b472759;
+  outline-offset: -5px;
 }
 .result .gold svg {
   width: 1.15em;

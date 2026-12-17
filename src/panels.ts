@@ -352,6 +352,7 @@ const dhow = `<svg class="dhow" aria-hidden="true" viewBox="0 0 320 95" fill="no
   <path d="M112 22v7m-3-3.5h6M206 5v6m-3-3h6M252 45v8m-4-4h8M86 66v4m-2-2h4"/>
 </svg>`
 
+let sharedSeats = ''
 export function share(s: Snapshot) {
   const code = s.code!
   const count = s.players.filter((p) => !p.bot).length
@@ -369,13 +370,16 @@ export function share(s: Snapshot) {
     dialog.dataset.id === 'share' &&
     dialog.querySelector<HTMLInputElement>('#link')?.value === urlFor(code)
   ) {
-    const countLabel = dialog.querySelector('.headcount')!
-    if (countLabel.innerHTML !== heads) {
+    // A returning player can change their portrait or name in the same seat.
+    if (sharedSeats !== seats) {
       dialog.querySelector('.players')!.innerHTML = seats
-      countLabel.innerHTML = heads
+      sharedSeats = seats
     }
+    const countLabel = dialog.querySelector('.headcount')!
+    if (countLabel.innerHTML !== heads) countLabel.innerHTML = heads
     return
   }
+  sharedSeats = seats
   display(
     'share',
     t('Private table', 'طاولتكم'),

@@ -58,6 +58,16 @@ export function medal(award: Achievement) {
   return emblem(...awards[award])
 }
 
+// There is one reward slot on the table. Repainting a reaction must leave its
+// SVG IDs unchanged, while other copies in the profile still get their own.
+let displayed: { key: number | Achievement; svg: string } | undefined
+export function rewardIcon(key: number | Achievement) {
+  if (displayed?.key !== key) {
+    displayed = { key, svg: typeof key === 'number' ? badge(key) : medal(key) }
+  }
+  return displayed.svg
+}
+
 let seq = 0
 function emblem(motif: keyof typeof motifs, enamel: string) {
   // IDs must be document-unique when several icons share the same surface.

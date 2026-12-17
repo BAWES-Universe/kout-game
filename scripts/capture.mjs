@@ -148,6 +148,9 @@ async function finishGame(browser, name, mobile, ar) {
   const page = await browser.newPage({ viewport, hasTouch: mobile, isMobile: mobile })
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+  })
   page.setDefaultTimeout(15000)
   try {
     await page.addInitScript(installAudioTap)

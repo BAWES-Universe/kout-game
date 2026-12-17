@@ -146,10 +146,12 @@ class TableAudio {
   private graph?: ReturnType<typeof mix>
   private assets = new Map<Bank, Promise<AudioBuffer | null>>()
   private loops = new Set<Loop>()
+  private retryAfter = new Map<Loop, number>()
   private playing = new Map<AudioBufferSourceNode, Bank>()
   private nextVoice = 0
   private nextReaction = 0
   private revision = 0
+  private voiceRevision = 0
   private lastTake = 0
   private firstDeal?: { start: number; cards: number; duration: number }
 
@@ -175,6 +177,11 @@ class TableAudio {
         const { start, cards, duration } = this.firstDeal
         this.deal(cards, duration, (performance.now() - start) / 1000)
         this.firstDeal = undefined
+      }
+    } else {
+      // Retry failed loops on a later gesture or resume, never while idle.
+      for (const bank of this.retryAfter.keys()) {
+        if (this.level(bank) && (bank === 'room' || this.music)) void this.loop(bank)
       }
     }
     const ctx = this.graph.ctx
@@ -235,11 +242,13 @@ class TableAudio {
   }
 
   private async loop(bank: Loop) {
-    if (this.loops.has(bank)) return
+    if (this.loops.has(bank) || performance.now() < (this.retryAfter.get(bank) ?? 0)) return
+    this.retryAfter.delete(bank)
     this.loops.add(bank)
     const buffer = await this.buffer(bank)
     if (!buffer) {
       this.loops.delete(bank)
+      this.retryAfter.set(bank, performance.now() + 1000)
       return
     }
     const graph = this.graph!
@@ -256,9 +265,11 @@ class TableAudio {
 
   private stop(voicesOnly = false) {
     if (!voicesOnly) this.revision++
+    this.voiceRevision++
     this.nextVoice = 0
     this.nextReaction = 0
     if (this.graph) {
+      if (!voicesOnly) fade(this.graph.flourish, 1, .075)
       fade(this.graph.duck, 1, .075)
       fade(this.graph.endings, 1, .075)
     }
@@ -307,6 +318,7 @@ class TableAudio {
     const g = this.graph
     if (!g || !this.enabled || document.hidden || !region) return
     const revision = this.revision
+    const voiceRevision = this.voiceRevision
     const requested = g.ctx.currentTime + delay
     const buffer = await this.buffer(bank)
     if (!buffer || this.revision !== revision || document.hidden || !this.enabled) return
@@ -321,7 +333,7 @@ class TableAudio {
       g.flourish.gain.setTargetAtTime(1, start + duration * .68, .58)
     }
     if (isVoice) {
-      if (!this.voice) return
+      if (!this.voice || voiceRevision !== this.voiceRevision) return
       // Preserve quick turn-taking while limiting overlap and queued chatter.
       start = Math.max(start, Math.min(this.nextVoice, start + .34))
       this.nextVoice = start + duration / rate - .105

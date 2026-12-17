@@ -12,7 +12,7 @@ import {
   type Entry,
   type Stats,
 } from './game/progress'
-import { badge, medal, rankTitle, tiers } from './medals'
+import { badge, medal, rankTitle, rewardIcon, tiers } from './medals'
 export { badge, rankTitle }
 
 type Board = 'overall' | 'weekly' | 'friends'
@@ -43,6 +43,7 @@ const awardNames = () =>
 let last: Career | null = null
 let inflight: Promise<Career | null> | undefined
 let requestFor = ''
+let settlement = ''
 export function cachedCareer() {
   return last
 }
@@ -51,14 +52,21 @@ export function updateCareer(profile: Profile): Promise<Career | null> {
   const key = JSON.stringify(identity)
   if (inflight && key === requestFor) return inflight
   requestFor = key
-  const load = import('./online/career').then(({ fetchCareer }) => fetchCareer(identity)).catch(() => null)
-  inflight = load
-  void load.then((result) => {
-    if (inflight === load) {
+  const startedAt = settlement
+  const load: Promise<Career | null> = import('./online/career')
+    .then(({ fetchCareer }) => fetchCareer(identity))
+    .catch(() => null)
+    .then((result) => {
+      if (inflight !== load) {
+        // A profile already open at settlement also needs the new record.
+        if (startedAt !== settlement && requestFor === key) return inflight ?? last ?? updateCareer(identity)
+        return null
+      }
       last = result
       inflight = undefined
-    }
-  })
+      return result
+    })
+  inflight = load
   return load
 }
 
@@ -66,9 +74,14 @@ export function updateCareer(profile: Profile): Promise<Career | null> {
 export function awardLine(snapshot: Snapshot) {
   const r = snapshot.reward
   if (!r) return ''
-  // The last fetched card predates this settlement. Never offer an outdated
-  // share image while we wait for the fresh personal record.
-  last = null
+  // Invalidate once per deal. Reactions on the same result must not cancel a
+  // fresh profile request or bring back the previous share card.
+  const deal = snapshot.view.commitment + '/' + snapshot.view.round
+  if (deal !== settlement) {
+    settlement = deal
+    last = null
+    inflight = undefined
+  }
   if (!r.xp && !r.points && !r.achievements.length) return ''
   const unlocked = r.achievements.at(-1)
   const levelUp = r.level > r.previousLevel
@@ -87,7 +100,7 @@ export function awardLine(snapshot: Snapshot) {
     r.points ? `<span><bdi dir="ltr">+${r.points}</bdi> ${t('pts', 'نقاط')}</span>` : '',
   ]
   return `<button data-do="career" class="career-reward">
-    ${unlocked && !levelUp ? medal(unlocked) : badge(r.level)}
+    ${rewardIcon(unlocked && !levelUp ? unlocked : r.level)}
     ${title ? `<b>${title}</b>` : ''}${details.join('')}${icon('ChevronRight')}
   </button>`
 }

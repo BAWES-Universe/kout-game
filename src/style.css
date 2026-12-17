@@ -1648,6 +1648,11 @@ img {
   outline-offset: 2px;
   box-shadow: 0 0 19px #ffc55777;
 }
+#actions .choice.suggested:focus-visible {
+  outline-color: var(--mint);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #071b1b;
+}
 #actions .choice.suggested::before {
   content: '';
   position: absolute;
