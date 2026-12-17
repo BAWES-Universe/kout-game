@@ -122,8 +122,9 @@ unlock, rank ties and rollover. Capped games still count in the personal record.
 
 ### Competition
 
-A competition request passes the literal `ranked` in `enter.options` with
-an empty code. The server opens or resumes one owner-only Bo 4 match to 31,
+A competition request passes `ranked` in `enter.options`. Send an empty code
+only for a fresh start when there is no active challenge. The server opens
+one owner-only Bo 4 match to 31,
 with the standard house rules, no timer and three Expert bots. Remote clients
 cannot occupy bot seats, even with a valid link. Switching rooms or reloading
 can resume that match until the normal empty-table timeout. The reservation
@@ -132,7 +133,8 @@ and attempt. Letting the table expire consumes the attempt.
 
 The owner's private career response includes their active challenge code.
 The Continue button sends that exact code with the ranked request. The server
-rejects stale confirmations before changing tables or using another attempt.
+rejects stale confirmations, including a blank code if another tab started
+a challenge, before changing tables or using another attempt.
 The player can then check the current challenge and choose whether to play.
 
 Winning one of the first five competition deals started per Kuwait day earns
@@ -183,6 +185,14 @@ without attendance tracking do not count retroactively. Keep the database
 and its key on upgrade. Deploy the module before the client. Do not publish
 a disposable test database or its credentials.
 
+### Upgrade and recovery
+
+Coordinate the database and Pages updates in one maintenance window. Let active tables finish where possible. Preserve a backup of the previous database state and its deal key under the operator’s access controls. Publish the reviewed server build, then immediately publish the matching client. Ask players to reload old tabs before playing. Keep the same origin and browser storage so identities can reconnect.
+
+Diwaniya browsers cannot start a Danah lobby or check the new receipt format. They may also report a failed check if an older game settles early after upgrade. Check the original commitment and downloaded receipt with the [Danah verifier](../docs/rules.md). Test a private room and a complete challenge on the matched release before reopening play.
+
+If an update fails, suspend entry and fix forward with a module that retains Danah’s hand visibility, seat locks and challenge protections. Never run the Diwaniya server over Danah rooms. It predates sealed waiting rooms and exclusive challenges. A full reversion would need **both** pre-upgrade database state and matching builds, with owner approval for any loss of subsequent progress.
+
 ## Publish to Maincloud
 
 The BAWES publisher needs permission to create or update the selected database.
@@ -230,7 +240,10 @@ requires a running local server or a host that provides that route.
   Taking a bot seat is immediate. Two people must request each other’s seats
   to swap. Either participant or the host may cancel with `decline`. An explicit
   `leave` releases the seat and passes hosting rights if needed. A pending swap
-  blocks `start`. Only the host can start.
+  blocks `start`. Only the host can start. Use the latest `my_table.revision`
+  for each action. A seating change invalidates a delayed acceptance, even
+  when an identical offer comes from a new player in the same chair.
+  Starting the game switches to the play log revision, initially zero.
 - The invitation is a 60-bit bearer capability. Share a link or its locally
   generated QR code only with the intended group. Once the host starts,
   every seat stays locked for the entire match, including between deals.

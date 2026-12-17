@@ -87,7 +87,7 @@ export async function withIdentity<T>(run: (token?: string) => Promise<T>): Prom
   const result = initial.then(async () => {
     const saved = authToken()
     if (saved) return run(saved)
-    const candidate = await requestOnce(undefined, async (_, token) => token)
+    const candidate = await requestOnce(undefined, async (_, token) => token, 12000)
     return run(await elect(candidate))
   })
   initial = result.then(
@@ -102,9 +102,10 @@ export async function withIdentity<T>(run: (token?: string) => Promise<T>): Prom
 function requestOnce<T>(
   token: string | undefined,
   request: (db: DbConnection, identity: string) => Promise<T>,
+  timeout = 6500,
 ) {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => fail(new Error('Connection timed out')), 6500)
+    const timer = setTimeout(() => fail(new Error('Connection timed out')), timeout)
     let done = false
     function close() {
       done = true

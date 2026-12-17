@@ -49,6 +49,7 @@ type Room = Pick<Snapshot, 'players' | 'reaction' | 'deadline'> & {
   // Absent on pre-Danah rooms. Existing private matches remain playable.
   ranked?: boolean
   lobby?: boolean
+  seatingRevision?: number
   host?: number
   swap?: { from: number; to: number }
   reservedWeek?: number | null
@@ -59,6 +60,9 @@ type Room = Pick<Snapshot, 'players' | 'reaction' | 'deadline'> & {
 }
 const now = (ctx: Ctx) => Number(ctx.timestamp.microsSinceUnixEpoch / 1000n)
 const occupied = (r: Room) => r.players.some(p => !p.bot && p.connected)
+// A lobby has no plays yet. Bind a seat action to the roster and offer the
+// player actually saw, even if a new occupant requests the same two seats.
+const revisionOf = (r: Room) => r.lobby ? r.seatingRevision ?? 0 : r.game.log.length
 const playing = (r: Room) => !r.lobby && r.game.phase !== 'end' && r.game.phase !== 'round'
 
 const state = t.row('State', {
@@ -93,7 +97,7 @@ export const myTable = db.view({ public: true }, t.array(state), ctx => {
     ranked: !!r.ranked,
     reward: r.rewards?.[seat],
   }
-  return [{ code: r.code, revision: r.game.log.length, payload: JSON.stringify(snapshot) }]
+  return [{ code: r.code, revision: revisionOf(r), payload: JSON.stringify(snapshot) }]
 })
 
 function profileOf(args: Profile): Profile {
@@ -168,6 +172,7 @@ function load(ctx: Ctx, code: string): Room {
 }
 
 function persist(ctx: Ctx, r: Room) {
+  if (r.lobby) r.seatingRevision = (revisionOf(r) + 1) >>> 0
   ctx.db.room.code.update({ code: r.code, payload: JSON.stringify(r) })
 }
 
@@ -253,12 +258,12 @@ export const enter = db.reducer({
   const owner = ctx.sender.toHexString()
   const profile = profileOf(args)
   const a = remember(ctx, owner, profile)
-  // Continue names the exact match the player saw. If another tab finished it
-  // or its clock expired, never reserve an attempt or take over a successor.
-  if (args.options === 'ranked' && args.code && args.code !== a.active) {
+  // Require the same challenge the player confirmed, including no active
+  // challenge for a fresh start. A stale tab must never take the other seat.
+  if (args.options === 'ranked' && args.code !== (a.active ?? '')) {
     throw new SenderError('Challenge closed')
   }
-  const code = args.code || (args.options === 'ranked' ? a.active : null)
+  const code = args.code
   const active = ctx.db.presence.owner.find(owner)
   if (active && active.code !== code) detach(ctx, owner, active.code)
   const r = code ? load(ctx, code) : create(ctx, args.options, profile, a)
@@ -404,7 +409,7 @@ export const move = db.reducer({
   code: t.string(), revision: t.u32(), action: t.string(),
 }, (ctx, args) => {
   const { r, seat } = ownSeat(ctx, args.code)
-  if (args.revision !== r.game.log.length || (r.deadline && now(ctx) >= r.deadline)) {
+  if (args.revision !== revisionOf(r) || (r.deadline && now(ctx) >= r.deadline)) {
     throw new SenderError('Turn expired')
   }
   if (args.action.length > 80) throw new SenderError('Illegal action')

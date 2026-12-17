@@ -163,7 +163,7 @@ async function online(code: string | null, ranked = false) {
       if (!state) paintHome()
       panel.display(
         'error',
-        t('That challenge ended', 'خلص هالتحدّي'),
+        t('Challenge changed', 'تغيّر التحدّي'),
         `<p>${t('This didn’t use another chance.', 'ما حسبنا عليك فرصة ثانية.')}</p>
         <button class="gold" data-do="ranked">${t('See challenges', 'شوف التحدّي')}</button>`,
       )

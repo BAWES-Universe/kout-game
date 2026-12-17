@@ -31,6 +31,25 @@ test('exact deck composition, uniqueness, rank and balanced hands', () => {
   }
 })
 
+test('inspecting an old receipt keeps the next play in context at the deciding hand', () => {
+  // Recorded from Diwaniya on the vector below. Nine broke on the fourth
+  // hand. The old game continued with 10D, which is illegal under v2.
+  const log: Action[] = [
+    ...[9, 0, 0, 0].map(bid => ({ type: 'bid' as const, bid })),
+    { type: 'trump', suit: 'C' },
+    ...'QC 7C 6C 8C QH 10H AH 9H 7S 9S JB 10S JH 8H QS KH 10D'.split(' ')
+      .map(card => ({ type: 'play' as const, card })),
+  ]
+  const legacy = replay(defaults, seed, [])
+  const before = replay(defaults, seed, log, legacy.commitment, undefined, log.length - 1)
+  assert.equal(before.phase, 'play')
+  assert.deepEqual(before.scores, [0, 0])
+  assert.deepEqual(before.won, [1, 3])
+  assert.deepEqual(replay(defaults, seed, log, legacy.commitment).trick[0].card, '10D')
+  assert.throws(() => replay(defaults, seed, log, start().commitment), /Illegal action/)
+  assert.throws(() => replay(defaults, seed, log, legacy.commitment, undefined, log.length + 1))
+})
+
 test('v2 commits to decisive play while keeping the v1 dealer, shuffle, cut and cards', () => {
   const g = start()
   const legacy = replay(defaults, seed, [])

@@ -24,9 +24,14 @@ function loadGame(key: string) {
     const data = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (!data || !Array.isArray(data.log)) return
     const game = replay(data.options, data.seed, data.log, data.commitment)
-    if (game.phase !== 'end') {
-      return { game, key, tips: data.tips === true && game.round === 1 && game.phase !== 'round' }
+    if (game.phase === 'end') {
+      // Diwaniya saved only unfinished matches, without a commitment. If
+      // replay now ends with cards left, Continue should show that result.
+      // The first scheduled snapshot consumes the save, never a lobby probe.
+      if (key !== saveKey || data.commitment !== undefined || !game.hands[0].length) return
+      return { game, key, tips: false }
     }
+    return { game, key, tips: data.tips === true && game.round === 1 && game.phase !== 'round' }
   } catch {
     // Discard malformed or incompatible saves. Never trust stored hands.
   }

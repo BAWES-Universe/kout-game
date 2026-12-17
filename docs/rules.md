@@ -44,7 +44,7 @@ console.log("Commitment and replay verified")
 '
 ```
 
-The verifier recreates every hand, validates each action and checks the final view including all deal results. To inspect earlier hands, use `replay(final.options, final.reveal.seed, final.reveal.log.slice(0, step), final.commitment)` from the shared engine. Compare `view(g, seat)` at a given step with the view you observed then.
+The verifier recreates every hand, validates each action and checks the final view including all deal results. To inspect earlier hands, verify the entire receipt first. Then use `g = replay(final.options, final.reveal.seed, final.reveal.log, final.commitment, undefined, step)`. The step counts accepted moves from zero. Compare `view(g, seat)` with what you saw then. Keep the full log for v1 so replay can see if another card followed a decisive hand. Slicing the log at that boundary only gives the right result on v2.
 
 A successful check shows that the recorded match is consistent with the original commitment. An operator still controls the initial seed and the record of accepted inputs. The check cannot rule out selective seed generation or independently authenticate who took an action. Local practice keeps its seed on the device and provides no secrecy against someone inspecting that device.
 

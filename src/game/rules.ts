@@ -399,7 +399,11 @@ function applyAction(game: Game, seat: number, request: Action, historicalPlay: 
 export function replay(
   options: Options, seed: string, log: Action[], commitment?: string,
   onDeal?: (game: Game) => void,
+  steps = log.length,
 ): Game {
+  // Preserve one action of lookahead when inspecting an old receipt. A
+  // sliced log cannot distinguish a legacy continuation from a live finish.
+  if (!Number.isSafeInteger(steps) || steps < 0 || steps > log.length) throw new Error('Invalid replay step')
   let game = createGame(options, seed)
   // Diwaniya saves predate the commitment field. Exported receipts include it.
   const legacy = commitment === undefined || commitment !== game.commitment
@@ -407,7 +411,7 @@ export function replay(
     game.commitment = commitmentFor(game.options, seed, 'kout-v1')
     if (commitment !== undefined && game.commitment !== commitment) throw new Error('Invalid commitment')
   }
-  for (let i = 0; i < log.length; i++) {
+  for (let i = 0; i < steps; i++) {
     if (onDeal && game.bids.every(b => b === null)) onDeal(game)
     game = applyAction(game, game.turn, log[i], legacy && log[i + 1]?.type === 'play')
   }

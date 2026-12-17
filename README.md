@@ -61,6 +61,6 @@ The [capture guide](docs/capture.md) includes FFmpeg setup and system Chromium s
 
 Work on `astra/<release>` and open a PR into `feat/integration`. Wait for green CI and owner review. Merge with a merge commit. Never force-push or push to `main` directly.
 
-Upgrade the existing database before publishing the new client. Preserve the database name, stored accounts and deal key. For a first deployment follow the [Maincloud instructions](server/README.md), enable **Settings → Pages → GitHub Actions**, allow the reviewed branch in the `github-pages` environment and run **Publish reviewed client** with the published database name. Only the client’s `dist/` is uploaded. Publishing never runs on a pull request.
+Coordinate the [server and client upgrade](server/README.md#upgrade-and-recovery) in one window. Publish the module first and refresh older tabs after updating Pages. Preserve the database name, stored accounts and deal key. For a first deployment follow the [Maincloud instructions](server/README.md), enable **Settings → Pages → GitHub Actions**, allow the reviewed branch in the `github-pages` environment and run **Publish reviewed client** with the published database name. Only the client’s `dist/` is uploaded. Publishing never runs on a pull request.
 
 [Research, rules sources and stack rationale](docs/research.md)

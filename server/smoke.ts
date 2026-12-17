@@ -128,6 +128,10 @@ async function match(peers: DbConnection[], stranger: DbConnection) {
     const current = state(first).view
     if (current.phase === 'round' || current.phase === 'end') {
       assertSettled(current)
+      // Closing a deal must never reopen seating, even between deals.
+      await assert.rejects(enter(stranger, code), /Table started/)
+      await assert.rejects(setup(first, { type: 'sit', seat: 1 }), /Illegal action/)
+      await assert.rejects(setup(first, { type: 'start' }), /Illegal action/)
       assert.ok(peers.every(p => state(p).reward?.xp), 'every active player earned the deal')
     }
     if (current.phase === 'end') {
@@ -193,6 +197,10 @@ async function ranked(db: DbConnection, other: DbConnection) {
   const expired = '222222222222'
   await assert.rejects(start(expired), /Challenge closed/)
   assert.equal((await career(db)).remaining, before.remaining)
+  // A second tab confirmed a fresh start just before the first tab played.
+  assert.ok(db.token)
+  const secondTab = await connect(db.token)
+  assert.equal((await career(secondTab)).active, null)
   await start()
   const { code, view, ranked } = state(db)
   assert.equal(ranked, true)
@@ -200,9 +208,13 @@ async function ranked(db: DbConnection, other: DbConnection) {
   assert.equal(view.seat, 0)
   await assert.rejects(enter(other, code), /Table not found/)
   await assert.rejects(start(code === expired ? '333333333333' : expired), /Challenge closed/)
+  await assert.rejects(secondTab.reducers.enter({
+    name: 'فهد', avatar: 1, options: 'ranked', code: '',
+  }), /Challenge closed/)
+  // Rejecting the stale request preserves the original connection's seat.
+  await db.reducers.react({ code, id: 3 })
+  secondTab.disconnect()
   await start(code)
-  // A fresh request and an explicit code must both find the same match.
-  await start()
   assert.equal(state(db).code, code)
   await enter(db, code)
   assert.equal(state(db).view.commitment, view.commitment)
@@ -242,7 +254,7 @@ async function ranked(db: DbConnection, other: DbConnection) {
   console.log('✓ Closed Expert challenge, fixed rules, attempt reservation, reroll protection and server settlement verified.')
 }
 
-type LobbyAction = { type: 'sit', seat: number } | { type: 'decline' | 'start' }
+type LobbyAction = { type: 'sit', seat: number } | { type: 'decline' | 'start' | 'leave' }
 
 function setup(db: DbConnection, action: LobbyAction) {
   const { code, revision } = state(db)
@@ -283,6 +295,24 @@ async function waitingRooms(peers: DbConnection[], stranger: DbConnection) {
     await assert.rejects(move(host, { type: 'bid', bid: 5 }))
     await assert.rejects(setup(guest, { type: 'sit', seat: players }))
     const original = state(guest).view.seat
+    // A replacement in the same chair must not inherit a delayed acceptance.
+    const from = state(third).view.seat
+    await setup(third, { type: 'sit', seat: original })
+    await waitFor(() => state(guest).swap?.from === from, 'initial request')
+    const stale = state(guest).revision
+    await setup(third, { type: 'leave' })
+    await enter(stranger, code)
+    assert.equal(state(stranger).view.seat, from)
+    await setup(stranger, { type: 'sit', seat: original })
+    await waitFor(() => state(guest).swap?.from === from && state(guest).revision !== stale, 'replacement offer')
+    await assert.rejects(guest.reducers.move({
+      code, revision: stale, action: JSON.stringify({ type: 'sit', seat: from }),
+    }), /Turn expired/)
+    assert.equal(state(guest).view.seat, original)
+    assert.equal(state(stranger).view.seat, from)
+    await setup(stranger, { type: 'leave' })
+    await enter(third, code)
+    await waitFor(() => peers.every(p => state(p).revision === state(third).revision), 'roster restored')
     const free = state(host).players.findIndex(p => p.bot)
     assert.ok(free > 0)
     // Moving to a bot chair requires no consent. Host rights follow identity.
