@@ -27,7 +27,7 @@ export function guide(options: Options, ar: boolean): string {
     <strong>${mode} · ${t('First to', 'نلعب لي')} ${target}</strong>
     <p>${team} ${t('Everyone plays one card. Whoever plays the strongest card takes the hand.', 'كل واحد ينزّل ورقة، واللي ياكلهم ياخذ لمّة.')}</p>
     ${cards(players === 4 ? ['8H', 'AH', '7S', 'JH'] : ['8H', 'AH', '7S', 'JH', '4H', 'QD'], 2)}
-    <p>${t('Spades are trumps here. The 7♠ beats even the ace of hearts!', 'هني السبيت حكم. شفت شلون سبعة السبيت قصّت على إكّة الحاس؟')}</p>
+    <p>${t('Spades are Hokom here. Even the 7♠ beats the ace of hearts!', 'هني السبيت حكم. شفت شلون سبعة السبيت قصّت على إكّة الحاس؟')}</p>
     <button class="gold" data-do="learn">${t('Play a deal with tips', 'جرّبها معاي خطوة بخطوة')}</button>
   </div>`
 
@@ -37,32 +37,38 @@ export function guide(options: Options, ar: boolean): string {
       `عندك ${size} ورقات. جم لمّة تقدر تاخذ إنت وربعك؟ هذا طلبك.`,
     ),
     old
-      ? t('Start at five and go up to eight.', 'أقل شي باب، يعني خمس. وأعلى شي كوت، يعني الثمان كلّهم.')
+      ? t(
+          'Bab means five. Kout means eight, every hand in the deal.',
+          'أقل شي باب، يعني خمس. وأعلى شي كوت، يعني الثمان كلّهم.',
+        )
       : t(
-          'Start at five. Think you can take every hand? Call all nine.',
+          'Bab means five. Think you can take every hand? Call Bawan for nine!',
           'الباب خمس لمّات. تقدرون تاخذون التسع؟ قول باون!',
         ),
     t(
-      'The player to the dealer’s right goes first. You each get one turn. Go higher or pass.',
+      'The player to the dealer’s right goes first. You each get one turn. Go higher or say Taf to pass.',
       'أول واحد يطلب اللي يمين الموزّع، وكل واحد له مرّة. يا تزيد يا تقول طاف.',
     ),
     forceDealer
       ? t(
-          'If everyone passes, the dealer has to call at least five.',
+          'If everyone says Taf, the dealer is Malzoom and must call Bab or higher.',
           'إذا الكل قال طاف، الموزّع ملزوم بباب أو أكثر.',
         )
       : t('If everyone passes, deal again. Nobody scores.', 'إذا الكل طاف نوزّع من يديد، وماكو نقاط.'),
-    t('The highest caller chooses trumps and plays the first card.', 'اللي طلب أكثر شي يحكّم وينزّل أول ورقة.'),
+    t(
+      'The highest caller picks Hokom, the suit that beats all others, and plays first.',
+      'اللي طلب أكثر شي يحكّم وينزّل أول ورقة.',
+    ),
   ])
 
   const ranks = old ? 'A K Q J 10 9 8 7' : players === 4 ? 'A K Q J 10 9 8 7 6' : 'A K Q J 10 … 2'
   const play = section(t('Who takes the hand?', 'منو ياخذ اللمّة؟'), [
     t(
-      'Someone led hearts? Play a heart if you have one. No hearts? Play anything, even a trump.',
+      'Someone led hearts? Play a heart if you have one. No hearts? Play any card, even Hokom.',
       'بلّشوا بحاس؟ نزّل حاس إذا عندك. ما عندك؟ نزّل اللي تبي، وتقدر تقصّ بالحكم.',
     ),
     t(
-      'The highest trump wins. No trumps? The highest card in the first suit wins. Take a hand and you go first next time.',
+      'The strongest Hokom wins. No Hokom? The highest card in the first suit wins. Take a hand and you go first next time.',
       'أقوى حكم ياكل. محد قصّ؟ أكبر ورقة من نفس نوع أول ورقة تاخذ اللمّة. وإذا خذيتها، إنت تبلّش اللي بعدها.',
     ),
     t('Spades ♠ · Hearts ♥ · Diamonds ♦ · Clubs ♣', 'سبيت ♠ · حاس ♥ · ديمن ♦ · كلفس ♣'),
@@ -77,7 +83,7 @@ export function guide(options: Options, ar: boolean): string {
   ])
 
   const byBid = t(
-    'Your team called eight? You can open with red. Called nine? Either joker can lead.',
+    'Your team called eight? You can open with red. Called Bawan? You can open with either joker.',
     'طلبتوا 8؟ تقدرون تبلّشون بالجيكر الأحمر. طلبتوا باون؟ تقدرون تبلّشون بأي واحد.',
   )
   const permission = {
@@ -85,16 +91,16 @@ export function guide(options: Options, ar: boolean): string {
       byBid +
       ' ' +
       t(
-        'Once the ace, king, queen and jack of trumps are out, anyone can lead either joker.',
+        'Once the ace, king, queen and jack of Hokom are out, anyone can lead either joker.',
         'وعقب ما ينزلون <bdi dir="ltr">A K Q J</bdi> الحكم كلّهم، أي واحد يقدر يبلّش بأي جوكر.',
       ),
     bid: byBid + ' ' + t('Otherwise, wait for someone else to lead.', 'غير جذي، خلّهم حق الرد.'),
     ace: t(
-      'Anyone can lead a joker once the trump ace is out. If you chose trumps and don’t have that ace, you can lead either joker right away.',
+      'Anyone can lead a joker once the Hokom ace is out. If you picked Hokom and don’t have that ace, you can lead either joker right away.',
       'تقدر تبلّش بأي جوكر عقب ما تنزل إكّة الحكم. وإنت إذا حكّمت وما عندك الإكّة، تقدر تبلّش بأي واحد من أولها.',
     ),
     all: t(
-      'Wait until every card in the trump suit is out before leading either joker.',
+      'Wait until every card in the Hokom suit is out before leading either joker.',
       'ما تبلّش بجوكر إلا عقب ما ينزل الحكم كلّه.',
     ),
   }
@@ -103,16 +109,16 @@ export function guide(options: Options, ar: boolean): string {
     : section(t('What about jokers?', 'والجيكر والميكر؟'), [
         cards(['JR', 'AS', 'JB'], 0),
         t(
-          'The red joker beats the trump ace. The ace beats the black joker, which beats all other trumps.',
+          'The red joker beats the Hokom ace. The ace beats the black joker, which beats the rest of Hokom.',
           'الجيكر الأحمر ياكل إكّة الحكم. والإكّة تاكل الميكر الأسود، والميكر ياكل باجي الحكم.',
         ),
         t(
-          'Both jokers count as trumps. You can play one on any card, even when you have the same suit.',
+          'Both jokers count as Hokom. You can play one on any card, even when you have the same suit.',
           'الاثنين ينحسبون حكم، وتقدر تردّ بأي واحد حتى لو عندك من نفس النوع.',
         ),
         permission[jokerLead],
         t(
-          'When a joker leads, follow with a trump if you can. Forced to lead a joker too early? It can’t win. A second joker right after it is out too. The next live card sets the suit.',
+          'When a joker leads, play Hokom if you can. Forced to lead a joker too early? It can’t win. A second joker right after it is out too. The next live card sets the suit.',
           'إذا بلّشوا بجوكر، نزّل حكم إذا عندك. انجبرت تفتح بجوكر قبل وقته؟ يطيح، وإذا وراه جوكر ثاني يطيح بعد. أول ورقة عقبهم نمشي على نوعها.',
         ),
       ])
@@ -136,14 +142,14 @@ export function guide(options: Options, ar: boolean): string {
           'طلبتوا ست؟ خذوا ست لمّات ولكم 6 نقاط. إذا سبقوكم بأربع، لهم الدبل، 12 نقطة.',
         ),
     `<table><thead><tr><th>${t('Your call', 'طلبكم')}</th><th>${t('You make it', 'إذا يبتوه')}</th><th>${t('They stop you', 'إذا انكسر')}</th></tr></thead><tbody>
-      ${forceDealer && !old ? scoreRow(5, t('Forced 5', '5 · ملزوم'), true) : ''}
-      ${scoreRow(5, t('5', '5 · باب'))}${scoreRow(6)}${scoreRow(7)}
-      ${scoreRow(8, old ? t('8 · All eight', '8 · كوت') : '8')}
-      ${old ? '' : scoreRow(9, t('9 · All nine', '9 · باون'))}
+      ${forceDealer && !old ? scoreRow(5, t('5 · Malzoom', '5 · ملزوم'), true) : ''}
+      ${scoreRow(5, t('5 · Bab', '5 · باب'))}${scoreRow(6)}${scoreRow(7)}
+      ${scoreRow(8, old ? t('8 · Kout', '8 · كوت') : '8')}
+      ${old ? '' : scoreRow(9, t('9 · Bawan', '9 · باون'))}
     </tbody></table>`,
     kout && target >= 51
       ? t(
-          'Reach 51 or more while they’re still on zero and you win by shutout.',
+          'Reach 51 or more while they’re on zero? That’s Kout. You win!',
           'وصلتوا 51 أو أكثر وهم على الصفر؟ كوت، فزتوا!',
         )
       : '',
@@ -151,12 +157,12 @@ export function guide(options: Options, ar: boolean): string {
       ? ''
       : bawan === 'first'
         ? t(
-            'Call all nine and take them on the first deal for an instant win.',
-            'طلبتوا باون من أول توزيعة ويبتوها؟ فزتوا على طول.',
+            'Make Bawan on the first deal and you win the whole game.',
+            'طلبتوا باون من أول توزيعة ويبتوه؟ فزتوا على طول.',
           )
         : t(
-            'Call all nine and take them on any deal for an instant win.',
-            'باون بأي توزيعة، إذا يبتوها تفوزون على طول.',
+            'Make Bawan on any deal and you win the whole game.',
+            'باون بأي توزيعة، إذا يبتوه تفوزون على طول.',
           ),
   ])
   return intro + bidding + play + jokers + scoring

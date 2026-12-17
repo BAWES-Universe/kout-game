@@ -25,6 +25,14 @@ export const Competitor = __t.object("Competitor", {
 });
 export type Competitor = __Infer<typeof Competitor>;
 
+export const InviteLimit = __t.object("InviteLimit", {
+  id: __t.u64(),
+  scheduledAt: __t.scheduleAt(),
+  owner: __t.string(),
+  misses: __t.array(__t.u64()),
+});
+export type InviteLimit = __Infer<typeof InviteLimit>;
+
 export const Member = __t.object("Member", {
   owner: __t.string(),
   payload: __t.string(),

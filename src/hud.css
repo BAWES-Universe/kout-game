@@ -1,0 +1,566 @@
+/* The top line is the race to the match goal. The line below it belongs to
+   the current deal and uses the entire width on a phone. */
+#topbar {
+  --pad: clamp(5px, 1.8vw, 28px);
+  padding-left: max(var(--pad), env(safe-area-inset-left));
+  padding-right: max(var(--pad), env(safe-area-inset-right));
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+#topbar > * {
+  grid-area: 1 / 1;
+}
+#topbar :is(.left, .right) {
+  z-index: 1;
+  justify-self: start;
+}
+#topbar .right {
+  justify-self: end;
+}
+#topbar .scores {
+  width: min(100%, 54vw, 560px);
+  justify-self: center;
+  display: grid;
+  height: calc(var(--h) - 7px);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 53% 47%;
+  gap: 0;
+  font-size: clamp(16px, calc(var(--h) * 0.173), 21px);
+  line-height: 1.15;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.scores :is(.match-score, .deal-score) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  justify-self: center;
+  width: 100%;
+}
+.scores .match-score {
+  max-width: 20em;
+  gap: 0.7em;
+}
+.scores .total {
+  gap: 0.56em;
+  justify-content: flex-end;
+  color: var(--team);
+  position: relative;
+}
+.scores .total::before {
+  content: '';
+  height: 2px;
+  width: 100%;
+  max-width: 3em;
+  background: linear-gradient(to right, currentColor var(--reach), #d7efce33 var(--reach));
+  box-shadow: 0 1px 2px #14100991;
+}
+.scores .total.them:dir(ltr)::before,
+.scores .total.us:dir(rtl)::before {
+  rotate: 180deg;
+}
+.scores .total > span {
+  gap: 0.48em;
+  font-size: 0.98em;
+}
+.scores .total b {
+  color: #fff6e0;
+  font-size: 1.87em;
+  line-height: 1;
+  text-shadow: 0 2px 4px #0009;
+  font-weight: 830;
+}
+.scores .finish-line {
+  justify-content: center;
+  gap: 0.25em;
+  color: #ffda90;
+  font-size: 0.89em;
+}
+.finish-line svg {
+  width: 1.12em;
+  height: 1.12em;
+}
+.scores :is(.total, .wing).them,
+.scores .them .hand-goal {
+  flex-direction: row-reverse;
+}
+.scores .deal-score {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.scores .wing {
+  position: relative;
+  height: calc(var(--h) * 0.346);
+  border: 1px solid color-mix(in srgb, var(--team) 55%, #081d1b);
+  border-radius: 2em 0 0 2em;
+  background: linear-gradient(175deg, color-mix(in srgb, var(--team) 14%, #102a2b), #081d1ee8 95%);
+  color: var(--team);
+  box-shadow:
+    inset 0 1px #ffffff14,
+    0 2px 2px #040e11;
+  justify-content: space-evenly;
+  padding-inline: 0.34em 0.92em;
+  margin-inline-end: -0.86em;
+}
+.scores .wing.them {
+  padding-inline: 0.92em 0.34em;
+  margin-inline: -0.86em 0;
+}
+.scores .wing.them:dir(ltr),
+.scores .wing.us:dir(rtl) {
+  border-radius: 0 2em 2em 0;
+}
+.scores .hand-goal {
+  gap: 0.4em;
+  color: #fff7e4;
+}
+.scores .hand-goal bdi {
+  display: flex;
+  align-items: baseline;
+  gap: 0.2em;
+  font-size: 1.06em;
+}
+.scores .hand-goal b {
+  font-weight: 860;
+}
+.scores .hand-goal i {
+  font-style: normal;
+  opacity: 0.64;
+  font-size: 0.9em;
+}
+.scores .stack {
+  color: var(--team, var(--gold));
+  width: 1.17em;
+  height: 1.17em;
+}
+.scores .stake {
+  padding: 0.12em 0.48em;
+  border-radius: 2em;
+  font-size: 0.98em;
+  color: #081e1e;
+  background: var(--team);
+  box-shadow: inset 0 1px #fff5;
+  line-height: 1;
+  font-weight: 900;
+}
+.scores .contract {
+  align-self: center;
+  justify-content: center;
+  position: relative;
+  min-width: 7.8em;
+  height: calc(var(--h) * 0.402);
+  z-index: 1;
+  background: linear-gradient(168deg, #fff8df 5%, #ffe4a4 53%, #e8b96b);
+  border: 1px solid #ffe9ae;
+  border-radius: 0.87em;
+  box-shadow:
+    0 2px #835220,
+    inset 0 0 0 1px #a57132,
+    inset 0 1px 0 2px #fffcda,
+    0 2px 8px #020709aa;
+  color: #1c211a;
+  font-size: 0.94em;
+  font-weight: 800;
+  gap: 0.37em;
+  padding-inline: 0.88em;
+}
+.scores .contract::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -0.27em;
+  background: var(--team);
+  width: 0.38em;
+  height: 55%;
+  border-radius: 1em;
+  box-shadow: 0 0 0 2px #071c1a;
+}
+.scores .contract.them::before {
+  inset-inline: auto -0.27em;
+}
+.scores .contract .caller {
+  max-width: 5em;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.scores .contract b {
+  font-size: 1.45em;
+  line-height: 1;
+}
+.scores .contract .suit {
+  width: 1.37em;
+  height: 1.37em;
+  color: #151c20;
+}
+.scores .contract :is(.D, .H) {
+  color: #bd1833;
+}
+.scores .open-deal {
+  grid-column: 1 / -1;
+  justify-content: center;
+  gap: 0.4em;
+  color: #ffde9d;
+  font-size: 0.96em;
+}
+.scores .open-deal::before,
+.scores .open-deal::after {
+  content: '';
+  height: 1px;
+  width: 25%;
+  background: linear-gradient(90deg, transparent, #fcd599b8);
+}
+.scores .open-deal:dir(ltr)::after,
+.scores .open-deal:dir(rtl)::before {
+  rotate: 180deg;
+}
+
+#actions .suit-label,
+.lesson .us {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22em;
+  line-height: 1.43;
+  white-space: nowrap;
+  overflow: visible;
+  font-weight: 780;
+}
+#actions .suit-label {
+  padding: 0.02em 0.43em;
+  background: #fff1d5;
+  color: #162222;
+  border-radius: 0.44em;
+  text-shadow: none;
+}
+.suit-label :is(.H, .D) {
+  color: #c31831;
+}
+.lesson .us {
+  color: var(--mint);
+  gap: 0.4em;
+}
+#actions .prompt.my-turn,
+#actions .prompt.took {
+  gap: 0.55em;
+  color: #fff7e0;
+  background: linear-gradient(#203f36, #0a211f);
+  box-shadow:
+    inset 0 1px #ffecb02e,
+    0 3px 12px #07151560;
+  animation: signal 0.28s cubic-bezier(0.15, 0.72, 0.44, 1.22);
+}
+#actions .prompt.my-turn::before {
+  content: '';
+  width: 0.46em;
+  height: 0.46em;
+  rotate: 45deg;
+  background: #ffdd88;
+  box-shadow: 0 0 0.65em #ffc158;
+}
+#actions .prompt.took {
+  border-color: var(--team);
+  background: linear-gradient(color-mix(in srgb, var(--team) 18%, #071c1e), #091b1c);
+}
+#actions .prompt.took svg {
+  color: var(--team);
+}
+.scores .just-took .hand-goal {
+  animation: signal 0.36s cubic-bezier(0.15, 0.72, 0.3, 1.34);
+}
+.scores .just-took {
+  border-color: var(--team);
+  box-shadow: 0 0 13px color-mix(in srgb, var(--team) 38%, transparent);
+}
+@keyframes signal {
+  from {
+    transform: translateY(4px) scale(0.92);
+    opacity: 0.25;
+  }
+}
+
+/* The ring is progress within this rank level. The number below the medal is
+   the server-confirmed level, including in the compact landscape layout. */
+.utility .table-rank {
+  padding-block: 3px;
+  padding-inline: 0.22em 0.88em;
+  text-align: start;
+  line-height: 1;
+  gap: 0.46em;
+}
+.rank-ring {
+  display: grid;
+  place-items: center;
+  position: relative;
+  height: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(var(--mint) var(--xp), #10413c var(--xp));
+}
+.rank-ring::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: #071e1c;
+}
+.rank-ring svg.career-medal {
+  z-index: 1;
+  width: 88%;
+  height: 88%;
+}
+.rank-ring b {
+  position: absolute;
+  bottom: -4px;
+  inset-inline-end: -1px;
+  padding: 2px 4px;
+  font-size: 0.75em;
+  color: #22200f;
+  background: var(--gold-fill);
+  border-radius: 50%;
+  z-index: 2;
+}
+.rank-label {
+  display: grid;
+  gap: 0.25em;
+  font-size: 0.9em;
+  line-height: 1.2;
+}
+.rank-label small {
+  font-size: 0.86em;
+  color: #f7da98;
+  display: flex;
+  gap: 0.32em;
+  align-items: center;
+}
+.rank-label small svg {
+  width: 1em;
+  height: 1em;
+}
+.rank-label .attempts {
+  display: flex;
+  gap: 0.27em;
+}
+.attempts i {
+  width: 0.5em;
+  height: 0.5em;
+  background: #071819;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #deb67088;
+}
+.attempts i.left-today {
+  background: radial-gradient(at 30% 20%, white, #f5e4be 42%, #8b8783);
+}
+@media (max-width: 960px) {
+  #topbar .mode {
+    font-size: 14px;
+  }
+  .scores .hokom {
+    display: none;
+  }
+  .scores .contract {
+    min-width: 5.65em;
+  }
+  .scores .contract:has(.call-name) .caller {
+    display: none;
+  }
+  #topbar .scores {
+    width: min(500px, 61vw);
+  }
+}
+@media (max-width: 760px) {
+  #topbar .scores {
+    width: min(100%, 485px);
+  }
+  #topbar :is(.left, .right) {
+    align-self: start;
+    height: calc(var(--h) * 0.54);
+    gap: 2px;
+  }
+  .scores .match-score {
+    max-width: min(calc(100vw - 185px), 18em);
+  }
+  #topbar .mode svg {
+    display: none;
+  }
+  .scores .total b {
+    font-size: 1.65em;
+  }
+  .scores .total::before {
+    display: none;
+  }
+  .scores .total > span {
+    font-size: 0.89em;
+  }
+}
+@media (max-width: 475px) {
+  #topbar .mode {
+    font-size: 12px;
+    line-height: 1.15;
+  }
+  .scores .total .gem {
+    display: none;
+  }
+  #topbar .left .icon {
+    width: 34px;
+    border: none;
+    background: none;
+  }
+  #topbar .scores {
+    font-size: min(4.38vw, 18px);
+  }
+  .scores .contract:has(.call-name) {
+    padding-inline: 0.62em;
+  }
+  .scores .match-score {
+    max-width: calc(100% - 148px);
+    gap: 0.6em;
+  }
+  .scores .finish-line {
+    flex-direction: column;
+    gap: 0.1em;
+    font-size: 0.78em;
+  }
+  .scores .total {
+    gap: 0.35em;
+  }
+  .scores .contract {
+    min-width: 5.25em;
+    padding-inline: 0.68em;
+  }
+  .scores .call-name {
+    font-size: 0.89em;
+  }
+  .scores .contract .caller {
+    max-width: 3.85em;
+  }
+  .scores:has(.total .long-score) .total > span {
+    font-size: 0.77em;
+  }
+  .scores .stake {
+    padding-inline: 0.38em;
+  }
+  .scores .hand-goal {
+    gap: 0.28em;
+  }
+  .utility .table-rank {
+    padding-inline-end: 0.7em;
+  }
+}
+@media (max-width: 370px) {
+  #topbar .mode {
+    white-space: normal;
+    max-width: 33px;
+  }
+  #topbar :is(.right, .left) {
+    gap: 0;
+  }
+  #topbar .match-score {
+    gap: 0.46em;
+  }
+  #topbar .scores .total b {
+    font-size: 1.53em;
+  }
+  .scores .contract {
+    padding-inline: 0.7em;
+  }
+  .scores .hand-goal {
+    gap: 0.21em;
+  }
+  #topbar .scores .total {
+    gap: 0.24em;
+  }
+  #topbar .scores .total > span {
+    font-size: 0.8em;
+  }
+  .utility .table-rank {
+    gap: 0.32em;
+    padding-inline-end: 0.55em;
+  }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  #topbar .scores {
+    width: calc(100% - 27vw);
+    max-width: 630px;
+    height: 100%;
+    grid-template-rows: 1fr;
+    font-size: clamp(13px, min(2.1vw, calc(var(--h) * 0.3)), 17px);
+  }
+  #topbar :is(.left, .right) {
+    align-self: center;
+    height: 100%;
+    gap: 0;
+  }
+  #topbar .left .icon {
+    border: none;
+    width: 32px;
+    background: none;
+  }
+  #topbar .mode {
+    font-size: 12px;
+  }
+  #topbar .mode svg,
+  .scores .hokom,
+  .scores .stack,
+  .scores .total .gem,
+  .scores .total::before {
+    display: none;
+  }
+  .scores .match-score,
+  .scores .deal-score {
+    grid-area: 1 / 1;
+    max-width: none;
+  }
+  .scores .match-score {
+    margin-top: -1.47em;
+  }
+  .scores .contract:has(.call-name) .caller {
+    display: none;
+  }
+  .scores .total b {
+    font-size: 1.34em;
+  }
+  .scores .total > span {
+    font-size: 0.87em;
+  }
+  .scores .finish-line {
+    font-size: 0.84em;
+  }
+  .scores .deal-score {
+    margin-top: 1.17em;
+    max-width: 24em;
+  }
+  .scores .wing {
+    background: none;
+    border: none;
+    box-shadow: none;
+    justify-content: center;
+    gap: 0.46em;
+  }
+  #actions.play {
+    top: 60.4%;
+  }
+  .scores .contract::before {
+    display: none;
+  }
+  .scores .contract {
+    min-width: 4.5em;
+    height: 1.44em;
+    padding-inline: 0.64em;
+  }
+  .scores .contract b {
+    font-size: 1.1em;
+  }
+  .scores .contract .suit {
+    width: 1.13em;
+    height: 1.13em;
+  }
+  .scores .stake {
+    font-size: 0.91em;
+    padding: 0.1em 0.35em;
+  }
+  .utility .table-rank {
+    padding-inline-end: 0.65em;
+  }
+  .rank-label .attempts {
+    display: none;
+  }
+}

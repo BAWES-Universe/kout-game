@@ -8,7 +8,7 @@
   --ink: #102320;
   --mint: #67e3cf;
   --coral: #ff8c70;
-  --h: clamp(68px, 10dvh, 94px);
+  --h: clamp(84px, 11.6dvh, 115px);
   --inset: env(safe-area-inset-top, 0px);
   --serif: 'Cormorant Garamond', 'Noto Sans Arabic Variable', serif;
   --gold-fill: linear-gradient(160deg, #ffe2a3 2%, #edc076 50%, #d79b4a);
@@ -77,14 +77,12 @@ img {
 }
 #topbar {
   height: calc(var(--h) + var(--inset));
-  padding: var(--inset) max(2.4vw, env(safe-area-inset-right), 16px) 0
-    max(2.4vw, env(safe-area-inset-left), 16px);
+  padding-top: var(--inset);
   position: relative;
   z-index: 10;
   display: grid;
   align-items: center;
-  grid-template-columns: 1fr auto 1fr;
-  background: linear-gradient(100deg, #101919, #152724 50%, #101919);
+
   border-bottom: 1px solid #b88a4f;
   box-shadow: 0 2px 20px #07060099;
 }
@@ -897,7 +895,7 @@ img {
   --played: min(8.8dvh, 7.8vw, 124px);
 }
 .utility {
-  left: 18.5%;
+  left: 17.5%;
   translate: -50% 0;
 }
 .utility .icon {
@@ -933,9 +931,6 @@ img {
   }
 }
 @media (max-width: 1120px) {
-  #topbar {
-    padding-inline: max(1.6vw, env(safe-area-inset-left), 10px);
-  }
   .logo span {
     font-size: 0.86em;
   }
@@ -995,7 +990,7 @@ img {
 }
 @media (max-aspect-ratio: 1/1) {
   :root {
-    --h: clamp(66px, 8dvh, 85px);
+    --h: clamp(85px, 11.9dvh, 114px);
   }
   #cloth {
     --face: min(14.7vw, 8.3dvh, 96px);
@@ -1064,7 +1059,7 @@ img {
     min-width: 5.45em;
   }
   .name bdi {
-    max-width: 14vw;
+    max-width: 16vw;
   }
   .rack {
     --dist: calc(var(--face) * 0.68 + var(--back) * 0.95);
@@ -1163,6 +1158,9 @@ img {
   .p0 .clock {
     top: 47%;
   }
+  #cloth :is(.utility, .emote) {
+    top: 93%;
+  }
 }
 @media (max-width: 640px) {
   .right .icon[data-do='sound'] {
@@ -1217,9 +1215,6 @@ img {
 @media (max-width: 475px) {
   .mode:lang(ar) {
     font-size: 12px;
-  }
-  #topbar {
-    padding-inline: 9px;
   }
   .choice {
     font-size: min(5.9vw, 3.55dvh);
@@ -1329,7 +1324,7 @@ img {
     bottom: 5%;
   }
   .utility {
-    left: 14%;
+    left: 12%;
   }
   .emote {
     right: 12%;
@@ -1433,10 +1428,11 @@ img {
 }
 @media (max-aspect-ratio: 1/1) and (min-aspect-ratio: 54/100) {
   #cloth {
-    --hy: 76.5%;
+    --hy: 76.3%;
     --size: min(12.6vw, 7dvh, 84px);
     --card: min(22vw, 13dvh);
     --step: min(8.2vw, calc(var(--card) * 0.51));
+    --by: 56%;
   }
 }
 @media (max-height: 570px) and (orientation: landscape) {
@@ -1452,7 +1448,7 @@ img {
   }
 }
 
-/* A pearl for each hand and a gold ring at each team’s goal. */
+/* Lacquer, brass and inlaid geometry around the play surface. */
 #topbar {
   background:
     linear-gradient(90deg, #071b1bb0, #10342fda 50%, #071b1bb0),
@@ -1484,81 +1480,6 @@ img {
     0 4px 6px #04080b99,
     inset 0 2px 0 #fff9;
 }
-.scores {
-  width: min(49vw, 650px);
-  font-variant-numeric: tabular-nums;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 0;
-  place-items: stretch;
-  font-size: clamp(15px, min(2.1dvh, 1.45vw), 21px);
-  line-height: 1.15;
-  isolation: isolate;
-}
-.scores .wing {
-  justify-content: space-around;
-  position: relative;
-  margin-inline-end: -1em;
-  padding: 0 1.2em;
-  box-shadow:
-    0 2px #081413,
-    inset 0 1px #ffffff1a;
-  border: 1px solid color-mix(in srgb, var(--team) 45%, #232e25);
-  border-radius: 17px;
-  background: linear-gradient(0deg, #061d21eb, color-mix(in srgb, var(--team) 18%, #0c2424));
-  color: var(--team);
-  overflow: hidden;
-}
-.scores .wing::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0;
-  background: currentColor;
-  height: 3px;
-  width: var(--reach);
-}
-.scores .wing.them {
-  flex-direction: row-reverse;
-  margin-inline: -1em 0;
-}
-.scores .wing.them::after {
-  inset-inline: auto 0;
-}
-.scores .total {
-  gap: 0.5em;
-  flex-direction: row-reverse;
-}
-.scores .total span {
-  gap: 0.45em;
-}
-.scores .them .total {
-  flex-direction: row;
-}
-.scores .total b {
-  color: #fff7dd;
-  font-size: 1.92em;
-  font-weight: 800;
-  line-height: 1;
-  text-shadow: 0 2px 3px #040b0a;
-}
-.scores .trail {
-  flex-direction: column;
-  font-size: 0.82em;
-  gap: 0.37em;
-  color: #fff1cd;
-}
-.scores .hand-goal {
-  gap: 0.4em;
-  line-height: 1;
-  font-weight: 820;
-}
-.hand-goal bdi:first-child {
-  display: flex;
-  gap: 0.12em;
-}
-.hand-goal bdi span {
-  color: #d5c49d;
-}
 .stake {
   font-size: 0.95em;
   font-weight: 840;
@@ -1582,79 +1503,6 @@ img {
     opacity: 0;
     scale: 0.8;
   }
-}
-.pearls {
-  gap: 2px;
-}
-.pearls:empty {
-  display: none;
-}
-.pearls i {
-  width: clamp(4px, 0.46vw, 8px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #fff3;
-}
-.pearls i.full {
-  background: radial-gradient(at 36% 20%, white, var(--team) 65%, #151e24);
-  box-shadow: 0 0 4px color-mix(in srgb, var(--team) 50%, transparent);
-}
-.pearls i.goal {
-  outline: 1px solid #ffd679;
-  outline-offset: 1px;
-}
-.scores .contract {
-  position: relative;
-  z-index: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: min(4.2em, 9dvh);
-  height: min(3.9em, calc(var(--h) - 16px));
-  margin-block: -0.24em;
-  padding-inline: 0.46em;
-  color: #ffdf99;
-  gap: 0.25em;
-  border-radius: 23%;
-  border: 2px solid #e4ba71;
-  background: linear-gradient(165deg, #29534a, #09191b 83%);
-  box-shadow:
-    0 3px 5px #020c0e80,
-    inset 0 0 0 2px #071215,
-    inset 0 0 0 3px #d6ac6155;
-}
-.finish-line {
-  font-size: 0.87em;
-  gap: 0.2em;
-}
-.finish-line:only-child {
-  flex-direction: column;
-  font-size: 0.92em;
-  gap: 0.1em;
-}
-.finish-line svg {
-  width: 1.1em;
-  height: 1.1em;
-}
-.call-number {
-  font-size: 1.38em;
-  line-height: 1;
-  color: var(--team);
-  gap: 0.13em;
-}
-.call-number b {
-  font-weight: 850;
-}
-.call-number .suit {
-  width: 0.94em;
-  height: 0.94em;
-  color: #fff4d5;
-}
-.call-number :is(.H, .D) {
-  color: #ff746e;
-}
-.call-number + .finish-line {
-  font-size: 0.7em;
 }
 #topbar .mode {
   gap: 0.28em;
@@ -1775,148 +1623,7 @@ img {
   gap: 0.32em;
 }
 :is(.phase-bid, .phase-trump) .p0 .call {
-  font-size: min(1.15vw, 1.8dvh);
-}
-@media (max-width: 1120px) {
-  .scores .wing {
-    padding-inline: 0.85em 1.28em;
-  }
-  .scores .them.wing {
-    padding-inline: 1.28em 0.85em;
-  }
-  .scores .total {
-    flex-direction: column-reverse;
-    gap: 0.1em;
-  }
-  .scores .them .total {
-    flex-direction: column-reverse;
-  }
-  .scores .total b {
-    font-size: 1.55em;
-  }
-  .scores .trail {
-    font-size: 0.81em;
-  }
-  .scores .total span {
-    font-size: 0.84em;
-  }
-}
-@media (max-width: 960px) {
-  .scores {
-    width: 53vw;
-  }
-  .scores .wing {
-    gap: 0.46em;
-  }
-  .scores .contract {
-    min-width: 3.65em;
-  }
-  #topbar .mode {
-    font-size: 14px;
-  }
-}
-@media (max-width: 760px), (max-height: 570px) {
-  #topbar .left,
-  #topbar .right {
-    gap: 4px;
-  }
-  .scores {
-    width: min(53vw, 330px);
-    font-size: 14px;
-  }
-  .scores .wing {
-    padding: 0.29em 1.3em 0.33em 0.6em;
-    flex-direction: column;
-    gap: 0.13em;
-    border-radius: 13px;
-  }
-  .scores .wing.them {
-    padding-inline-start: 1.3em;
-    padding-inline-end: 0.6em;
-    flex-direction: column;
-  }
-  .scores .wing.us {
-    padding-inline-start: 0.6em;
-    padding-inline-end: 1.3em;
-  }
-  .scores .total,
-  .scores .them .total {
-    flex-flow: row;
-    gap: 0.28em;
-  }
-  .scores .total b {
-    font-size: 1.48em;
-  }
-  .scores .total span {
-    font-size: 0.88em;
-    font-weight: 750;
-  }
-  .scores .gem,
-  .scores .pearls {
-    display: none;
-  }
-  .scores .trail {
-    font-size: 0.77em;
-  }
-  .scores .contract {
-    min-width: 3.5em;
-    height: 100%;
-    padding-inline: 0.2em;
-    border-width: 1px;
-    margin-block: 0;
-  }
-  .scores .finish-line {
-    font-size: 0.84em;
-  }
-  .scores .call-number {
-    font-size: 1.28em;
-  }
-  .scores .contract .call-number + .finish-line {
-    font-size: 0.74em;
-  }
-}
-@media (max-width: 475px) {
-  #topbar {
-    padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right));
-  }
-  #topbar .left .icon {
-    border: none;
-    width: 33px;
-  }
-  #topbar .mode {
-    font-size: 12px;
-    gap: 1px;
-  }
-  #topbar .mode svg {
-    display: none;
-  }
-  #topbar .left,
-  #topbar .right {
-    gap: 0;
-  }
-  .scores {
-    width: 54vw;
-    font-size: clamp(12px, 3.6vw, 15px);
-  }
-  .scores .wing {
-    border-radius: 10px;
-  }
-  .scores .total b {
-    font-size: 1.54em;
-  }
-  .scores .contract {
-    min-width: 3.3em;
-  }
-  .scores .total span {
-    font-size: 0.82em;
-  }
-  .scores .trail {
-    font-size: 0.82em;
-  }
-  #topbar .invite {
-    height: 32px;
-    width: 32px;
-  }
+  font-size: max(11px, min(1.15vw, 1.8dvh));
 }
 @media (max-aspect-ratio: 1/1) {
   .lesson {
@@ -1928,7 +1635,7 @@ img {
   }
   #actions.bid:has(.lesson),
   #actions.trump:has(.lesson) {
-    top: 57.5%;
+    top: 56.5%;
   }
   .caption bdi,
   .prompt bdi {
@@ -1959,10 +1666,10 @@ img {
   }
   #actions.bid:has(.lesson),
   #actions.trump:has(.lesson) {
-    top: 58%;
+    top: 56.5%;
   }
   #actions.play:has(.lesson) {
-    top: 59.5%;
+    top: 61%;
   }
   .lesson > svg {
     display: none;
@@ -1979,25 +1686,6 @@ img {
   }
 }
 @media (max-height: 570px) and (orientation: landscape) {
-  .scores {
-    font-size: 12px;
-    width: 39vw;
-  }
-  .scores .wing {
-    gap: 0.05em;
-  }
-  .scores .total b {
-    font-size: 1.22em;
-  }
-  .scores .contract {
-    gap: 1px;
-  }
-  .scores .trail {
-    font-size: 10px;
-  }
-  .scores .call-number {
-    font-size: 1.14em;
-  }
   #actions .lesson {
     font-size: 12px;
     line-height: 1.24;
@@ -2031,44 +1719,39 @@ img {
     --hy: 80.6%;
   }
 }
-@media (max-width: 355px) {
-  #topbar {
-    padding-inline: 3px;
-  }
-  #topbar .mode {
-    font-size: 11px;
-    white-space: normal;
-    line-height: 1.22;
-    max-width: 33px;
-  }
-  #topbar .left .icon {
-    width: 29px;
-  }
-  #topbar .scores {
-    width: 51.2vw;
-  }
-  #topbar .scores .contract {
-    min-width: 3em;
-  }
-  .scores .hand-goal {
-    gap: 0.23em;
-  }
-  .scores .stake {
-    padding-inline: 0.22em;
-  }
-  #topbar .scores .total {
-    gap: 0.21em;
-  }
-  #topbar .scores .total b {
-    font-size: 1.39em;
-  }
-}
 @media (max-height: 570px) and (orientation: landscape) {
   #actions.play:has(.lesson) {
-    top: 61.6%;
+    top: 60%;
   }
   #cloth.phase-play:has(.lesson) {
-    --hy: 79.2%;
-    --played: min(8.4dvh, 7vw);
+    --hy: 80%;
+    --cy: 43%;
+    --played: min(7.5dvh, 7vw);
+  }
+}
+
+/* Keep the iPhone home indicator off the hand and action buttons. Let the
+   fabric continue right through the inset instead of adding a black strip. */
+#cloth:is(.phase-play, .phase-bid, .phase-trump) {
+  --home-bar: max(0px, calc(env(safe-area-inset-bottom) - 14px));
+  bottom: var(--home-bar);
+}
+#cloth .inlay {
+  bottom: calc(-1 * var(--home-bar, 0px));
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  #cloth:is(.phase-play, .phase-bid, .phase-trump) {
+    --home-bar: env(safe-area-inset-bottom);
+  }
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  #cloth {
+    --by: 55.6%;
+  }
+  #actions .caption {
+    font-size: 20px;
+  }
+  #actions .lesson {
+    font-size: 12px;
   }
 }

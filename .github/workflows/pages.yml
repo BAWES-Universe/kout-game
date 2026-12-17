@@ -1,51 +1,134 @@
-name: Publish reviewed client
-on:
-  workflow_dispatch:
-    inputs:
-      database:
-        description: Published SpacetimeDB Maincloud database name
-        type: string
-        required: true
-        default: kout-diwaniya
+name: Ship Kout
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
+on:
+  push:
+    branches: [feat/integration]
+  # Keep dispatch input-free for GitHub Mobile. The target is fixed.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# Never interrupt a live write. A newer queued run supersedes older pending
+# work and includes those merges. Re-check the branch before both writes.
+concurrency:
+  group: kout-production
+  cancel-in-progress: false
+
 jobs:
-  build:
-    if: github.ref == 'refs/heads/feat/integration' || github.ref == 'refs/heads/main'
+  checks:
+    if: github.ref == 'refs/heads/feat/integration'
+    uses: ./.github/workflows/verify.yml
+
+  server:
+    needs: checks
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      VITE_STDB_URI: https://maincloud.spacetimedb.com
-      VITE_STDB_DB: ${{ inputs.database }}
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Check integration revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/check-tip.sh
+      - name: Check the migration and update the existing database
+        env:
+          SPACETIMEDB_TOKEN: ${{ secrets.SPACETIMEDB_TOKEN }}
+        run: bash server/ship.sh
+
+  client:
+    needs: server
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run verify
-      - run: npm run server:test
+      - name: Build the website for the upgraded server
+        run: |
+          npm run build
+          test -s dist/index.html
+          grep -Fql 'https://maincloud.spacetimedb.com' dist/assets/*.js
+          grep -Fql 'kout-diwaniya' dist/assets/*.js
+        env:
+          VITE_STDB_URI: https://maincloud.spacetimedb.com
+          VITE_STDB_DB: kout-diwaniya
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: kout-${{ github.sha }}
           path: dist
 
   deploy:
-    needs: build
+    needs: client
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: https://kout.bawes.net/
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Refuse stale releases and old reruns
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/check-tip.sh
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: kout-${{ github.sha }}
+
+  report:
+    if: always()
+    needs: [checks, server, client, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Summarize this release
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          SERVER: ${{ needs.server.result }}
+          CLIENT: ${{ needs.client.result }}
+          PAGES: ${{ needs.deploy.result }}
+        run: |
+          {
+            echo "## Kout · $GITHUB_SHA"
+            echo "[Open the live game](https://kout.bawes.net/)"
+            echo
+            echo "| Step | Result |"
+            echo "| --- | --- |"
+            echo "| Required CI | $CHECKS |"
+            echo "| Maincloud · kout-diwaniya | $SERVER |"
+            echo "| Client build | $CLIENT |"
+            echo "| GitHub Pages | $PAGES |"
+            echo
+            if [[ "$GITHUB_REF" != refs/heads/feat/integration ]]; then
+              echo "Wrong branch. Select feat/integration in Run workflow. No migration or deployment attempted."
+              exit 1
+            elif [[ "$SERVER" == skipped ]]; then
+              echo "No migration or release attempted. Check CI and start a new run from the integration branch."
+            elif [[ "$SERVER" != success ]]; then
+              echo "No website published. Check the migration and update summary before retrying. An interrupted request may have already updated the module."
+            elif [[ "$PAGES" != success ]]; then
+              echo "Maincloud updated. No confirmed Pages release. Check the live URL and run Ship Kout again from the current branch tip."
+            else
+              echo "Both the server and website shipped. See the Maincloud step summary for the approved migration."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

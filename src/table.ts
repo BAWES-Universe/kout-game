@@ -1,8 +1,8 @@
 import {
   $,
-  ar,
   bidName,
   cardName,
+  characterLine,
   icon,
   mode,
   phrase,
@@ -12,26 +12,14 @@ import {
   seatName,
   suitName,
   t,
-  team,
   tool,
 } from './design'
 import { hint, lesson } from './lesson'
-import { celebration, showTally } from './result'
+import { optionsBid, scorePanel, suitLabel, tableRank } from './hud'
+import { celebration, showTally, soundResult } from './result'
 import { cardURL } from './cards'
 import { audio } from './audio'
-import {
-  callPoints,
-  handTarget,
-  isJoker,
-  lead,
-  rank,
-  suit,
-  suits,
-  winner,
-  type Card,
-  type Play,
-  type View,
-} from './game/rules'
+import { isJoker, lead, rank, suit, suits, winner, type Card, type Play, type View } from './game/rules'
 import type { Snapshot } from './session'
 
 const hand = $('hand')
@@ -79,51 +67,13 @@ export function resetTable() {
   $('cloth').className = ''
 }
 
-function taken(count: number) {
-  return t(`${count} taken`, `${count} ${count === 1 ? 'لمّة' : 'لمّات'}`)
-}
-
 const settled = (v: View) => v.phase === 'round' || v.phase === 'end'
 
 export function updateHeader(s: Snapshot) {
-  const { options, seat, scores, won, bid, trump, maker } = s.view
-  const us = seat % 2
-  const live = bid > 0 && !settled(s.view) && ![0, 1].some((side) => won[side] >= handTarget(s.view, side))
-  const needed = (side: number) => handTarget(s.view, side)
-  const points = (side: number) => callPoints(s.view, maker % 2 === side)
-  const readScore = (side: number) => {
-    const progress = live
-      ? t(
-          `${won[side]} of ${needed(side)} for ${points(side)} points`,
-          `${won[side]} من ${needed(side)} عشان ${points(side)} نقاط`,
-        )
-      : taken(won[side])
-    return `${team(side === us)} ${scores[side]} · ${progress}`
-  }
-  const score = (ours: boolean) => {
-    const side = ours ? us : 1 - us
-    const count = won[side]
-    const label = live
-      ? `<span class="hand-goal" title="${readScore(side)}"><bdi dir="ltr">${count}<span>/</span>${needed(side)}</bdi><bdi class="stake" dir="ltr">+${points(side)}</bdi></span>`
-      : `<span>${taken(count)}</span>`
-    const ratio = Math.min(100, (scores[side] * 100) / options.target)
-    const pearls = Array.from(
-      { length: options.old ? 8 : 9 },
-      (_, i) => `<i class="${i < count ? 'full' : ''} ${bid && i + 1 === needed(side) ? 'goal' : ''}"></i>`,
-    ).join('')
-    return `<span class="wing ${ours ? 'us' : 'them'}" style="--reach:${ratio}%">
-      <span class="total"><span><i class="gem"></i>${team(ours)}</span><b>${scores[side]}</b></span>
-      <span class="trail">${label}<span class="pearls" aria-hidden="true">${pearls}</span></span>
-    </span>`
-  }
-  const call = bid
-    ? `<span class="call-number ${maker % 2 === us ? 'us' : 'them'}"><b>${bid}</b>${trump ? pip(trump) : ''}</span>`
-    : ''
-  const target = `<span class="finish-line" title="${t('Goal', 'الهدف')}">${icon('Trophy')}${options.target}</span>`
-  const readCall = bid ? ` · ${t('Call', 'الطلب')} ${bid} ${trump ? suitName(trump) : ''}` : ''
-  const label = `${readScore(us)} · ${readScore(1 - us)}${readCall} · ${t('Goal', 'الهدف')} ${options.target}`
+  const { options, trump } = s.view
+  const took = collecting && trump ? winner(collecting, trump) % 2 : -1
   const invite = s.code
-    ? tool('leaders', 'Trophy', t('Leaderboard', 'الصدارة'))
+    ? tool('leaders', 'Medal', t('Leaders', 'الصدارة'))
     : `<button class="invite" data-do="invite" aria-label="${t('Invite friends', 'اعزم ربعك')}">${icon('UserRoundPlus')}<span>${t('Invite', 'اعزم ربعك')}</span></button>`
   setContent(
     $('topbar'),
@@ -131,9 +81,7 @@ export function updateHeader(s: Snapshot) {
     ${tool('home', 'House', t('Home', 'الرئيسية'))}
     <button data-do="new" class="mode">${mode(options)}${icon('ChevronDown')}</button>
     </div>
-    <button class="scores" data-do="scores" aria-label="${label}" title="${t('Score', 'النتيجة')}">
-    ${score(true)}<span class="contract">${call}${target}</span>${score(false)}
-    </button>
+    ${scorePanel(s, took)}
     <div class="right">
       ${invite}
       ${tool('sound', audio.enabled ? 'Volume2' : 'VolumeX', audio.enabled ? t('Mute', 'سكّر الصوت') : t('Sound on', 'شغّل الصوت'))}
@@ -147,9 +95,6 @@ function setContent(el: HTMLElement, value: string) {
     el.innerHTML = value
     previousMarkup.set(el, value)
   }
-}
-function optionsBid(v: View, bid: number) {
-  return v.options.old && bid === 8 ? t('All eight', 'كوت') : bidName(bid)
 }
 function paintSeats(s: Snapshot, deal: boolean) {
   const v = s.view
@@ -294,6 +239,8 @@ function renderTrick(s: Snapshot, from: Map<number, DOMRect>) {
       el.innerHTML = `<img draggable="false" src="${cardURL(p.card)}" alt="${cardName(p.card)}">`
       center.append(el)
     }
+    const image = el.querySelector('img')!
+    if (image.alt !== cardName(p.card)) image.alt = cardName(p.card)
     el.className = 'played' + (p.dead ? ' dead' : '') + (collecting && best === p.seat ? ' taken' : '')
     const a = (i * 2 * Math.PI) / v.options.players
     const six = v.options.players === 6
@@ -327,20 +274,20 @@ function actionPanel(s: Snapshot, best: number) {
       result && result.team === best % 2
         ? `<bdi class="stake ${result.team === v.seat % 2 ? 'us' : 'them'}" dir="ltr">+${result.points}</bdi>`
         : ''
-    html = `<div class="prompt">${icon('Crown')}${winner}${award}</div>`
+    html = `<div class="prompt took ${best % 2 === v.seat % 2 ? 'us' : 'them'}">${icon('Crown')}${winner}${award}</div>`
     steps.className = 'play'
   } else if (phase === 'bid' || phase === 'trump') {
     const bidding = phase === 'bid'
     const prompt = bidding
       ? v.malzoom
-        ? t('Five or more?', 'ملزوم.. باب ولا أكثر؟')
+        ? t('Bab or higher?', 'ملزوم.. باب ولا أكثر؟')
         : t('How many for us?', 'جم تطلب؟')
-      : t('What’s trump?', 'شنو الحكم؟')
+      : t('What’s Hokom?', 'شنو الحكم؟')
     const choices = options.old ? [5, 6, 7, 8, 0] : [5, 6, 7, 8, 9, 0]
     const bids = choices
       .map((b) => {
         const legal = v.legal.some((a) => a.type === 'bid' && a.bid === b)
-        const named = (b === 5 && ar) || b === 9 || (options.old && b === 8)
+        const named = b === 5 || b === 9 || (options.old && b === 8)
         const name = named ? `<small>${optionsBid(v, b)}</small>` : ''
         const selected = next?.type === 'bid' && next.bid === b ? 'suggested' : ''
         return `<button class="choice bid${b} ${selected}" data-bid="${b}" ${!legal ? 'disabled' : ''}><b>${b || bidName(0)}</b>${name}</button>`
@@ -358,7 +305,7 @@ function actionPanel(s: Snapshot, best: number) {
     const follow = lead(v.trick, v.trump!)
     const play =
       follow && v.hand.some((c) => suit(c) === follow)
-        ? t('Your turn ', 'دورك ') + pip(follow)
+        ? t('Your turn ', 'دورك ') + suitLabel(follow)
         : !v.trick.length
           ? t('You lead', 'إنت تفتح')
           : t('Your turn', 'دورك')
@@ -373,7 +320,7 @@ function actionPanel(s: Snapshot, best: number) {
     const choice = $('cloth').querySelector('.suggested')
     choice?.setAttribute('aria-description', t('Suggested move', 'جرّب هذي'))
   }
-  if (enteringResult) showTally(steps, s.view)
+  if (enteringResult) showTally(steps, s)
 }
 
 function tools(s: Snapshot) {
@@ -382,7 +329,7 @@ function tools(s: Snapshot) {
   setContent(
     $('tools'),
     `<div class="utility">
-    <button data-do="scores" class="info">${icon('History')} ${round}</button>
+    ${tableRank(s) || `<button data-do="scores" class="info">${icon('History')} ${round}</button>`}
     ${tool('rules', 'CircleHelp', t('How to play', 'شلون نلعب؟'))}
     </div><button class="emote" data-do="react" aria-label="${t('React', 'تفاعل')}">${icon('MessageCircleMore')}</button>`,
   )
@@ -415,6 +362,42 @@ function sweep(seat: number) {
     )
   }
 }
+export function replayMoment() {
+  if (!previous || !settled(previous.view) || collecting) return
+  steps.innerHTML = celebration(previous)
+  showTally(steps, previous)
+  soundResult(previous)
+  steps.querySelector<HTMLButtonElement>('[data-do=replay-moment]')?.focus({ preventScroll: true })
+}
+
+// An expressive nod from the caller. Only bots speak unprompted.
+function acknowledge(s: Snapshot, seat: number, cheer = false) {
+  const tile = document.querySelector<HTMLElement>(`[data-seat="${seat}"]`)
+  const p = s.players[seat]
+  if (!tile) return
+  const tilt = [6, -5, -7, 3, 8, 6, 4, -8][p.avatar]
+  if (!reduced())
+    tile
+      .querySelector('.frame')
+      ?.animate(
+        [
+          {},
+          { transform: `translateY(-8%) scale(1.135) rotate(${tilt}deg)`, offset: 0.3 },
+          { transform: 'translateY(1%) scale(.99)', offset: 0.66 },
+          {},
+        ],
+        { duration: 480 + Math.abs(tilt) * 26, easing: 'ease-in-out' },
+      )
+  if (!cheer || !p.bot) return
+  const talk = tile.querySelector('.talk')!
+  if (talk.childElementCount) return
+  const message = document.createElement('div')
+  message.textContent = characterLine(p.avatar)
+  talk.append(message)
+  window.setTimeout(() => message.remove(), 1340)
+  audio.react([0, 2, 4, 2, 0, 2, 0, 3][p.avatar], p.avatar, pan(s.view, seat))
+}
+
 export function paint(s: Snapshot, refresh = false) {
   const v = s.view
   const old = previous?.view
@@ -464,46 +447,55 @@ export function paint(s: Snapshot, refresh = false) {
       fill: 'backwards',
     })
   react(s)
+  if (
+    !refresh &&
+    !deal &&
+    !settled(v) &&
+    old.phase === 'bid' &&
+    old.bids[old.turn] === null &&
+    v.bids[old.turn] !== null
+  )
+    acknowledge(s, old.turn)
+  if (!refresh && !deal && !justTook && !settled(old) && settled(v)) soundResult(s)
   previous = s
   updateClock()
   if (justTook) {
-    pending = window.setTimeout(() => {
-      audio.play('trick', pan(v, best))
-      sweep(best)
-      pending = window.setTimeout(() => {
-        collecting = undefined
-        if (previous) paint(previous, true)
-        if (v.phase === 'round' || v.phase === 'end') {
-          const r = v.history.at(-1)!
-          const win = r.team === v.seat % 2
-          const special = v.reason === 'kout' ? 'kout' : r.bid === 9 && r.made ? 'bawan' : null
-          const cue = special
-            ? win
-              ? special
-              : 'crushed'
-            : v.phase === 'end'
-              ? win
-                ? 'victory'
-                : 'defeat'
-              : win
-                ? 'win'
-                : 'lose'
-          audio.play(cue)
-          audio.play('count', 0, 0.32)
-          if (special)
-            audio.say(special === 'kout' ? 'kout' : 9, s.players[special === 'kout' ? best : r.maker].avatar)
-          const reward = previous?.reward
-          if (reward && (reward.achievements.length || reward.level > reward.previousLevel)) {
-            audio.play(reward.level > reward.previousLevel ? 'level' : 'award', 0, 1.25)
-          }
-          if (win && !reduced()) {
-            burst(
-              (steps.querySelector('.insignia') ?? steps).getBoundingClientRect(),
-              special ? 240 : v.reason ? 160 : 65,
-            )
-          }
-        } else if (v.turn === v.seat) audio.play('turn')
-      }, 420)
-    }, 990)
+    const final = settled(v)
+    const clutch = !!collecting?.some((p) => isJoker(p.card)) || v.bid >= 7
+    const last = collecting
+    const held = final && !reduced()
+    const winnerTile = document.querySelector(`[data-seat="${best}"] .frame`)
+    if (held) {
+      const won = center.querySelector('.taken img')
+      won?.animate(
+        [{}, { transform: 'scale(1.17) translateY(-3%)', offset: 0.46 }, { transform: 'scale(1.085)' }],
+        { delay: 210, duration: 675, fill: 'forwards', easing: 'ease-out' },
+      )
+      winnerTile?.animate([{}, { boxShadow: '0 0 0 5px #ffe495,0 0 28px 7px #ffb02c', offset: 0.5 }, {}], {
+        duration: 1010,
+        delay: 225,
+      })
+    }
+    window.setTimeout(() => {
+      if (collecting !== last || document.hidden) return
+      acknowledge(s, best, !final && clutch)
+    }, 275)
+    pending = window.setTimeout(
+      () => {
+        if (final) audio.clinch(s.players[best].avatar, pan(v, best), best % 2 === v.seat % 2)
+        else audio.play('trick', pan(v, best))
+        sweep(best)
+        pending = window.setTimeout(
+          () => {
+            collecting = undefined
+            if (previous) paint(previous, true)
+            if (final && previous) soundResult(previous)
+            else if (v.turn === v.seat) audio.play('turn')
+          },
+          final ? 530 : 420,
+        )
+      },
+      reduced() ? 620 : 990,
+    )
   }
 }

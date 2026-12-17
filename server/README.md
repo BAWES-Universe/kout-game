@@ -36,15 +36,32 @@ npm run server:test
 
 This typechecks and lints server code, builds the module, compares generated
 bindings against the checked-in SDK, starts a clean standalone server and runs
-[smoke.ts](smoke.ts) with six independent WebSocket identities. Tests include
+[smoke.ts](smoke.ts) with independent WebSocket identities. Tests include
 SQL access as seated and unseated callers, full-room rejection, one hand per
 identity, a complete match and seed replay, illegal moves, reactions, variants,
 private seat changes, locked starts, a scheduled bot turn, a human timeout and restoring an identity
 with its original deadline. The same run checks the new private tables,
 rejects forged credits, compares personal records after a replay attempt,
 and plays a full competition deal against scheduled Expert bots. Allow
-about a minute for real bot think time. The script stops the disposable
-server on exit.
+one to two minutes for real bot actions and a complete invite cooldown. The
+test checks the scheduled expiration of both types of room, cancellation
+on reconnect, the actual deletion of failed attempts, and that pressure from
+a second tab cannot interrupt the first. The server stops on exit.
+
+Run the full suite through a data-preserving upgrade with the previous
+release commit `f70028e` available locally (CI checks out full history).
+
+```sh
+npm run server:test -- --upgrade
+```
+
+The rehearsal compiles Danah from that commit and populates one loopback
+database. It upgrades in place using the [release gate](shipping.md),
+checks a rejected downgrade and repeats the upgrade without a new deal key.
+It compares four hands and revisions, XP, contacts, a sealed lobby
+and a reserved challenge, finishes the old match, verifies the original
+commitment and runs the normal checks on that same database. The test uses
+no live credentials or data.
 
 After intentional schema changes, regenerate bindings with the pinned CLI.
 
@@ -153,6 +170,13 @@ unique. Public rows contain only name, avatar, level, points, place and whether
 that row belongs to the caller. No seat codes, tokens, contacts or identity
 keys appear in these rows.
 
+The private `my_table` projection reads one member by sender key. Only the
+player’s own level, XP, lifetime points, remaining starts and current deal
+scoring eligibility appear in `progress`. The fifth started deal still counts
+when the remaining balance reaches zero. Joining or checking the profile,
+reserving a ranked deal and settlement update daily counts using Kuwait
+time. Board calculations run only on a career request.
+
 The overall and weekly boards show the top twenty positive scores plus the
 caller's place if lower. Equal scores share a place. The friends board includes
 up to fifty recent players who also qualified in a shared private deal. It uses
@@ -179,7 +203,7 @@ The lifetime board scans the compact rows of previous competition winners
 on request. Weekly queries select only the current week by index. Measure
 procedure time and database budgets before large promotions.
 
-Danah adds two private tables and a procedure. Fields added inside existing
+Danah added two private tables and a procedure. Fields added inside existing
 room JSON are optional so a previous private room can finish. Old moves
 without attendance tracking do not count retroactively. Keep the database
 and its key on upgrade. Deploy the module before the client. Do not publish
@@ -187,33 +211,22 @@ a disposable test database or its credentials.
 
 ### Upgrade and recovery
 
-Coordinate the database and Pages updates in one maintenance window. Let active tables finish where possible. Preserve a backup of the previous database state and its deal key under the operator’s access controls. Publish the reviewed server build, then immediately publish the matching client. Ask players to reload old tabs before playing. Keep the same origin and browser storage so identities can reconnect.
+See [Maincloud delivery](shipping.md) for publisher setup, the migration
+policy, phone instructions and recovery. The release workflow targets
+the existing `kout-diwaniya` database and preserves its data and deal key.
+It deploys Pages only after the module update is confirmed.
 
-Diwaniya browsers cannot start a Danah lobby or check the new receipt format. They may also report a failed check if an older game settles early after upgrade. Check the original commitment and downloaded receipt with the [Danah verifier](../docs/rules.md). Test a private room and a complete challenge on the matched release before reopening play.
+Qaffal adds the private, scheduled `invite_limit` table and the `join`
+procedure. Existing room and member schemas stay intact. Already empty
+Danah lobbies retain their current cleanup schedule until visited again.
+Keep the same origin and browser storage so identities can reconnect.
+Retain an operator-controlled backup. If a deployment fails, keep the
+live data and fix forward. Never run the Diwaniya server over Danah or
+Qaffal rooms. It predates sealed waiting rooms and exclusive challenges.
+A full reversion would need both pre-upgrade state and matching builds,
+with owner approval for any loss of subsequent progress.
 
-If an update fails, suspend entry and fix forward with a module that retains Danah’s hand visibility, seat locks and challenge protections. Never run the Diwaniya server over Danah rooms. It predates sealed waiting rooms and exclusive challenges. A full reversion would need **both** pre-upgrade database state and matching builds, with owner approval for any loss of subsequent progress.
-
-## Publish to Maincloud
-
-The BAWES publisher needs permission to create or update the selected database.
-Use the organization's authorized account. Pick a free database name if
-`kout-diwaniya` is taken. Run this once on the approved release.
-
-```sh
-spacetime login
-npm ci
-npm run verify
-npm run server:test
-spacetime build -p server
-KOUT_DEAL_KEY=$(openssl rand -hex 32) spacetime publish \
-  --server maincloud --js-path server/dist/bundle.js kout-diwaniya
-```
-
-The CLI sends the key to the database's required environment variable. Keep it
-out of source control, browser settings, screenshots and logs. On subsequent
-publishes omit the `KOUT_DEAL_KEY=...` prefix to preserve the deployed secret.
-Check the migration plan and preserve live data. Private game JSON requires a
-migration before an incompatible engine or snapshot change.
+## Client configuration
 
 Build the static client with the matching endpoint and database name.
 The two Vite variables are public.
@@ -230,7 +243,7 @@ requires a running local server or a host that provides that route.
 
 ## Trust and fairness
 
-- All five tables are private. The only client view, `my_table`, looks up the
+- All six tables are private. The only client view, `my_table`, looks up the
   sender's active room and checks its seat ownership. It returns one hand,
   legal choices for that seat, public cards, scores and player metadata. A
   database operator is trusted with all hands. No room directory is exposed.
@@ -254,6 +267,17 @@ requires a running local server or a host that provides that route.
   prevent a login wall but cannot stop one person using several browser
   profiles to occupy multiple seats. Only the original token recovers a
   claimed seat. Clearing site storage loses that token.
+- New guests call `join({ code, name, avatar })` over their WebSocket.
+  Empty string means success. Expected failures return a message instead
+  of throwing so the server can commit the failure count. Six misses within
+  a rolling minute block further joins to new tables until the oldest miss
+  expires. Unknown, full and started tables all count. A retry during cooldown
+  gets `Too many invites` without extending the wait. Creating tables and
+  reconnecting to owned seats still work and do not clear misses. The
+  Danah client’s `enter` reducer uses the same limit. The temporary
+  private record stores only identity, timestamps and scheduler metadata.
+  It expires a minute after the last miss. The limit follows an identity
+  across connections. A new anonymous identity has a separate limit.
 - A server key from the operating system CSPRNG drives HMAC-SHA256, with
   separate labels for invitation codes and 256-bit match seeds. Input includes
   the database, creator identity and server timestamp. The platform's
@@ -267,5 +291,6 @@ requires a running local server or a host that provides that route.
   checks ownership, connection, revision, deadline and legal action in the
   same transaction. A bot plays for a disconnected human. Their seat remains
   reserved while the room exists. With everybody offline the game pauses
-  and expires after two hours. Practice games use the same rules locally
-  and carry no multiplayer trust guarantees.
+  and expires after two hours. A waiting room with nobody connected expires
+  after five minutes. Reconnecting cancels that alarm. Practice games use
+  the same rules locally and carry no multiplayer trust guarantees.

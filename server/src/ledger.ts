@@ -1,4 +1,4 @@
-import { dailyDeals, freshStats, levelSize, type Achievement, type Reward, type Stats } from '../../src/game/progress'
+import { dailyDeals, dailyWinPoints, freshStats, levelSize, type Achievement, type Reward, type Stats } from '../../src/game/progress'
 import { defaults, winner, type Game, type Options } from '../../src/game/rules'
 import type { Profile } from '../../src/session'
 
@@ -66,7 +66,7 @@ export function credit(
   const win = deal.team === seat % 2
   const complete = game.phase === 'end' && counted * 2 >= game.round
   const xp = a.earned < xpDeals ? 10 + (win ? 5 : 0) + (complete && win ? 10 : 0) : 0
-  const points = win && reservedWeek !== null ? 10 : 0
+  const points = win && reservedWeek !== null ? dailyWinPoints : 0
   const reward: Reward = { xp, points, level: stats.level, previousLevel: stats.level, achievements: [] }
 
   stats.deals++

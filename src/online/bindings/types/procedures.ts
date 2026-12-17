@@ -7,7 +7,10 @@ import { type Infer as __Infer } from "spacetimedb";
 
 // Import all procedure arg schemas
 import * as CareerProcedure from "../career_procedure";
+import * as JoinProcedure from "../join_procedure";
 
 export type CareerArgs = __Infer<typeof CareerProcedure.params>;
 export type CareerResult = __Infer<typeof CareerProcedure.returnType>;
+export type JoinArgs = __Infer<typeof JoinProcedure.params>;
+export type JoinResult = __Infer<typeof JoinProcedure.returnType>;
 

@@ -2,6 +2,7 @@ import {
   $,
   ar,
   cardName,
+  characterName,
   esc,
   icon,
   messages,
@@ -15,6 +16,7 @@ import {
   tool,
   type Icon,
 } from './design'
+import { optionsBid } from './hud'
 import { guide } from './guide'
 import { inviteQR } from './qr'
 import { audio } from './audio'
@@ -27,6 +29,7 @@ export const dialog = $('dialog') as HTMLDialogElement
 export const urlFor = (code: string) => new URL('?room=' + encodeURIComponent(code), location.href).href
 const emblems: Record<string, Icon> = {
   menu: 'Settings',
+  challenge: 'Trophy',
   profile: 'Pencil',
   scores: 'Trophy',
   new: 'Spade',
@@ -40,7 +43,7 @@ const emblems: Record<string, Icon> = {
 
 // Keep a player's place when a live room updates. In particular a bot playing
 // a card must not close the hand history or snap the scroll back to the top.
-export function display(id: string, title: string, content: string, cancel = true) {
+export function display(id: string, title: string, content: string, cancel = true, tabs = '') {
   const refresh = dialog.open && dialog.dataset.id === id
   const top = refresh ? dialog.querySelector('.content')?.scrollTop : 0
   const sections = new Map<string, boolean>()
@@ -66,7 +69,7 @@ export function display(id: string, title: string, content: string, cancel = tru
   dialog.setAttribute('aria-labelledby', 'dialog-title')
   dialog.innerHTML = `<div class="dialog-head">
     ${emblems[id] ? `<span class="panel-stamp">${icon(emblems[id])}</span>` : ''}
-    <h2 id="dialog-title">${title}</h2>
+    <h2 id="dialog-title" ${tabs ? 'hidden' : ''}>${title}</h2>${tabs}
     ${id === 'share' ? `<button class="room-language" data-do="language" lang="${ar ? 'en' : 'ar'}">${ar ? 'English' : 'العربية'}</button>` : ''}
     ${cancel ? tool('close', 'X', t('Close', 'سكّر')) : ''}</div>
     <div class="content">${content}</div>`
@@ -88,20 +91,20 @@ function shortcut(action: string, shape: Icon, label: string) {
 export function menu(s: Snapshot | undefined, profile: Profile) {
   display(
     'menu',
-    s ? t('At the table', 'بالديوانية') : t('Settings', 'الإعدادات'),
+    t('Settings', 'الإعدادات'),
     `
     <div class="profile-strip">
       <button data-do="profile">${portrait(profile.avatar)}<bdi>${esc(profile.name)}</bdi>${icon('Pencil')}</button>
       <button data-do="language" lang="${ar ? 'en' : 'ar'}">${icon('Globe')}${ar ? 'English' : 'العربية'}</button>
     </div>
-    <button class="outline rank-entry" data-do="ranked">${icon('Crown')}${t('Ranked challenge', 'تحدّي الصدارة')}</button>
+    <button class="outline rank-entry" data-do="ranked">${icon('Crown')}${t('Daily challenge', 'تحدّي اليوم')}</button>
     <div class="shortcuts">
       ${s ? shortcut('scores', 'History', t('Score', 'النتيجة')) + shortcut('home', 'House', t('Home', 'الرئيسية')) : ''}
       ${shortcut('new', 'Spade', t('New game', 'لعبة يديدة'))}
       ${s?.ranked ? shortcut('join', 'Users', t('Join a table', 'دش طاولة')) : shortcut('invite', 'UserRoundPlus', s?.code && !s.lobby ? t('New table', 'طاولة يديدة') : t('Invite friends', 'اعزم ربعك'))}
-      ${shortcut('career', 'Trophy', t('My profile', 'ملفي'))}
-      ${shortcut('leaders', 'ChartNoAxesColumn', t('Rankings', 'الترتيب'))}
-      ${shortcut('learn', 'WandSparkles', t('Teach me', 'علّمني الكوت'))}
+      ${shortcut('career', 'Trophy', t('My profile', 'ملفّي'))}
+      ${shortcut('leaders', 'ChartNoAxesColumn', t('Leaders', 'الصدارة'))}
+      ${shortcut('learn', 'WandSparkles', t('Learn to play', 'علّمني'))}
       ${shortcut('rules', 'BookOpen', t('How to play', 'شلون نلعب؟'))}
     </div>
     ${line('sound', audio.enabled ? 'Volume2' : 'VolumeX', t('Sound', 'الصوت'), audio.enabled)}
@@ -115,7 +118,7 @@ function profileEditor(profile: Profile, compact = false) {
   const selection = `<div class="profiles">${Array.from(
     { length: 8 },
     (_, i) =>
-      `<button data-avatar="${i}" aria-label="${t('Portrait ', 'الشخصية ')}${i + 1}" aria-pressed="${i === profile.avatar}" class="${i === profile.avatar ? 'selected' : ''}">${portrait(i)}${icon('Check')}</button>`,
+      `<button data-avatar="${i}" aria-label="${characterName(i)}" aria-pressed="${i === profile.avatar}" class="${i === profile.avatar ? 'selected' : ''}">${portrait(i)}${icon('Check')}</button>`,
   ).join('')}</div>`
   const field = `<input type="text" id="name" dir="auto" maxlength="20" value="${esc(profile.name)}" aria-label="${t('Your name', 'اسمك')}" placeholder="${t('Your name', 'اسمك')}" autocomplete="nickname" enterkeyhint="done">`
   return compact
@@ -125,7 +128,7 @@ function profileEditor(profile: Profile, compact = false) {
 export function profilePanel(profile: Profile) {
   display(
     'profile',
-    t('Choose your look', 'اختار شخصيّتك'),
+    t('Edit profile', 'عدّل ملفّك'),
     `
     ${profileEditor(profile)}
     <p>${t('Your friends will see this when you take your next seat.', 'ربعك بيشوفون اسمك وصورتك أول ما تدش طاولة يديدة.')}</p>
@@ -133,20 +136,13 @@ export function profilePanel(profile: Profile) {
   )
 }
 
-const bid = (r: Pick<Result, 'bid' | 'malzoom' | 'trump'>) => {
-  if (!r.bid) return '—'
-  const text =
-    r.malzoom && r.bid === 5
-      ? t('Forced 5', 'ملزوم')
-      : r.bid === 9
-        ? t('All nine', 'باون')
-        : r.bid === 5 && ar
-          ? 'باب'
-          : r.bid
-  return `<span class="called">${text}${r.trump ? pip(r.trump) : ''}</span>`
-}
 export function scores(s: Snapshot) {
   const v = s.view
+  const bid = (r: Pick<Result, 'bid' | 'malzoom' | 'trump'>) => {
+    if (!r.bid) return '—'
+    const text = r.malzoom && r.bid === 5 ? t('Malzoom', 'ملزوم') : optionsBid(v, r.bid)
+    return `<span class="called">${text}${r.trump ? pip(r.trump) : ''}</span>`
+  }
   const us = v.seat % 2
   const settled = v.phase === 'round' || v.phase === 'end'
   const last = settled ? v.history.at(-1) : null
@@ -191,7 +187,7 @@ export function scores(s: Snapshot) {
       (r) => `
     <tr>
       <th scope="row">${r.round}</th>
-      <td><bdi>${r.maker < 0 ? t('All passed', 'الكل طاف') : seatName(s, r.maker)}</bdi></td>
+      <td><bdi>${r.maker < 0 ? t('Taf all round', 'الكل طاف') : seatName(s, r.maker)}</bdi></td>
       <td>${bid(r)}${r.bid ? `<span class="call-outcome">${r.made ? t('Made', r.maker % 2 === us ? 'يبناه' : 'يابوه') : t('Stopped', 'انكسر')}</span>` : ''}</td>
       <td class="${r.team === us ? 'us' : 'them'}">${r.team < 0 ? '—' : `${team(r.team === us)} <bdi dir="ltr">+${r.points}</bdi>`}</td>
       <td><bdi dir="${ar ? 'rtl' : 'ltr'}"><span>${r.scores[us]}</span> · <span>${r.scores[1 - us]}</span></bdi></td>
@@ -204,7 +200,7 @@ export function scores(s: Snapshot) {
       const cards = trick
         .map(
           (p) =>
-            `<img src="${cardURL(p.card)}" alt="${p.card}" title="${seatName(s, p.seat)} · ${cardName(p.card)}" class="${p.seat === best ? 'took' : p.dead ? 'dead' : ''}">`,
+            `<img src="${cardURL(p.card)}" alt="${cardName(p.card)}" title="${seatName(s, p.seat)} · ${cardName(p.card)}" class="${p.seat === best ? 'took' : p.dead ? 'dead' : ''}">`,
         )
         .join('')
       return `<li><b>${i + 1}</b><div>${cards}</div><bdi class="${best % 2 === us ? 'us' : 'them'}">${seatName(s, best)}</bdi></li>`
@@ -214,13 +210,13 @@ export function scores(s: Snapshot) {
   const held =
     v.maker < 0
       ? v.phase === 'round'
-        ? t('All passed', 'الكل طاف')
+        ? t('Taf all round', 'الكل طاف')
         : t('Waiting for a call', 'منو يفتح؟')
       : `<bdi>${seatName(s, v.maker)}</bdi> ${bid(v)}`
   const receipt = v.reveal
-    ? `<p>${verified(s) ? t('Every deal and play checks out.', 'راجعنا اللعب من أول ورقة، كله تمام.') : t('We couldn’t match this game to the original shuffle.', 'ما قدرنا نطابق اللعب مع الخلطة الأولى.')}</p>
+    ? `<p>${verified(s) ? t('Every deal and play checks out.', 'راجعنا اللعب من أول ورقة، كله تمام.') : t('The cards don’t match the original shuffle.', 'الورق ما يطابق توزيع أول اللعبة.')}</p>
     <button class="outline" data-do="audit">${t('Save replay', 'نزّل سجل اللعبة')}</button>`
-    : `<p>${t('Keep this shuffle code. When the game ends, you can check every card against it.', 'خلّ هالرمز عندك. عقب اللعبة تقدر تتأكّد من كل ورقة انوزّعت.')}</p>`
+    : `<p>${t('Save this code. After the game, we’ll check every card against it.', 'احفظ هالرمز. آخر اللعبة نراجع كل ورقة انوزّعت.')}</p>`
   display(
     'scores',
     t('Score', 'النتيجة'),
@@ -234,7 +230,7 @@ export function scores(s: Snapshot) {
     <details data-section="history" open><summary>${icon('History')}${t('Past deals', 'التوزيعات اللي طافت')}</summary>
       ${history ? `<table><thead><tr><th>#</th><th>${t('Player', 'اللاعب')}</th><th>${t('Call', 'الطلب')}</th><th>${t('Points', 'النقاط')}</th><th>${t('Score', 'النتيجة')}</th></tr></thead><tbody>${history}</tbody></table>` : `<p>${t('Your first score goes here after this deal.', 'نحط أول حسبة هني عقب هالتوزيعة.')}</p>`}
     </details>
-    <details data-section="audit"><summary>${icon('ShieldCheck')}${t('Fair play', 'شيّك عالخلطة')}</summary>
+    <details data-section="audit"><summary>${icon('ShieldCheck')}${t('Fair play', 'التوزيع عادل؟')}</summary>
       ${receipt}<code dir="ltr">${v.commitment}</code>
     </details>`,
   )
@@ -283,10 +279,10 @@ function settings(o: Options) {
       'Clock3',
     )}
     <details data-section="house"><summary>${icon('Settings')}${t('House rules', 'قوانين الديوانية')}</summary>
-    ${row('forceDealer', t('Dealer must call if all pass', 'الموزّع ملزوم إذا الكل طاف؟'), binary)}
+    ${row('forceDealer', t('Dealer is Malzoom after Taf', 'الموزّع ملزوم إذا الكل طاف؟'), binary)}
     ${
       !o.old && o.forceDealer
-        ? row('malzoom', t('Miss a forced five', 'إذا انكسر الملزوم'), [
+        ? row('malzoom', t('Malzoom misses Bab', 'إذا انكسر الملزوم'), [
             [5, t('They get 5', 'لهم 5')],
             [10, t('They get 10', 'لهم 10')],
           ])
@@ -295,21 +291,21 @@ function settings(o: Options) {
     ${
       o.old
         ? ''
-        : row('bawan', t('All nine wins the game', 'الباون يخلّص اللعبة؟'), [
+        : row('bawan', t('Bawan wins the game', 'الباون يخلّص اللعبة؟'), [
             ['first', t('First deal only', 'بأول توزيعة')],
             ['always', t('Any deal', 'بأي توزيعة')],
             ['never', t('Points only', 'نقاط بس')],
           ])
     }
-    ${row('kout', t('Win at 51 to zero', 'كوت على 51 وصفر؟'), binary)}
+    ${row('kout', t('Kout at 51–0', 'كوت على 51 وصفر؟'), binary)}
     ${
       o.old
         ? ''
         : row('jokerLead', t('Open with a joker', 'متى نبلّش بجوكر؟'), [
             ['standard', t('Usual rules', 'مثل العادة')],
-            ['bid', t('Only on 8 or 9', 'على 8 أو 9 بس')],
-            ['all', t('Trumps all out', 'عقب كل الحكم')],
-            ['ace', t('Trump ace down', 'عقب إكّة الحكم')],
+            ['bid', t('8 or Bawan', 'على 8 أو باون')],
+            ['all', t('Hokom all out', 'عقب كل الحكم')],
+            ['ace', t('Hokom ace down', 'عقب إكّة الحكم')],
           ])
     }
     ${o.old ? '' : `<p class="house-note">${jokerRule(o)}</p>`}
@@ -317,7 +313,7 @@ function settings(o: Options) {
 }
 function jokerRule(o: Options) {
   const highCall = t(
-    'Call eight to open with red, or nine for either joker.',
+    'Call eight to open with red, or Bawan for either joker.',
     'على 8 تبلّشون بالجيكر، وعلى باون بأي واحد.',
   )
   switch (o.jokerLead) {
@@ -326,7 +322,7 @@ function jokerRule(o: Options) {
         highCall +
         ' ' +
         t(
-          'Anyone can open with either after the top four trumps are out.',
+          'Anyone can open with either once the top four Hokom cards are out.',
           'وعقب ما تنزل كبار الحكم الأربعة، الكل يقدر يبلّش بأي واحد.',
         )
       )
@@ -334,11 +330,11 @@ function jokerRule(o: Options) {
       return highCall
     case 'ace':
       return t(
-        'If you picked trumps and don’t have the ace, you can open with either joker straight away.',
+        'If you picked Hokom and don’t have its ace, you can open with either joker straight away.',
         'إذا إنت اللي حكّمت وما عندك إكّة الحكم، تقدر تبلّش بأي جوكر على طول.',
       )
     case 'all':
-      return t('Wait until every card of the trump suit has been played.', 'ننطر لين ينزل الحكم كله.')
+      return t('Wait until all cards of the Hokom suit have been played.', 'ننطر لين ينزل الحكم كله.')
   }
 }
 export function setup(o: Options, profile: Profile, online: boolean) {
@@ -348,7 +344,7 @@ export function setup(o: Options, profile: Profile, online: boolean) {
     `
     ${online ? profileEditor(profile, true) : ''}
     ${settings(o)}
-    <p class="mode-note">${online ? t('Play with friends to earn XP. Your rank stays put.', 'مع ربعك تكسب خبرة من غير ما يتغيّر ترتيبك.') : t('Practice offline. Your stats stay the same.', 'لعب للتدريب، ما ينحسب بسجلّك.')}</p>
+    <p class="mode-note">${online ? t('Play with friends to earn XP. Only the daily challenge earns leaderboard points.', 'مع ربعك تكسب خبرة. نقاط الصدارة بس بتحدّي اليوم.') : t('Practice games don’t count towards your stats.', 'لعب للتدريب، ما ينحسب بسجلّك.')}</p>
     <div class="cta">
       ${
         online
@@ -413,8 +409,8 @@ function waitingSeats(s: Snapshot) {
       : swap
         ? t('Seat swap in progress…', 'قاعدين يبدّلون أماكنهم…')
         : t(
-            'Tap a bot to take its seat or a friend to swap.',
-            'اضغط على آلي عشان تقعد مكانه، أو على رفيجك عشان تبدّلون.',
+            'Tap a bot to sit or a friend to swap. Seats lock when you start.',
+            'اضغط على آلي تقعد مكانه أو على رفيجك تبدّل معاه. أول ما نبلّش، تثبت الأماكن.',
           )
   return `<div class="waiting-meta"><strong>${mode(options)} · ${t('First to', 'لي')} ${options.target}</strong>
     <span class="headcount"><bdi dir="ltr">${count} / ${players.length}</bdi> ${t('seats taken', 'على الطاولة')}</span></div>
@@ -464,7 +460,7 @@ export function share(s: Snapshot, refreshLanguage = false) {
     t('Private table', 'طاولتكم'),
     `<div class="invite-ticket">
       ${inviteQR(url)}
-      <div class="invite-code">${dhow}<span>${t('Scan or enter this code', 'صوّر الرمز أو حط هالكود')}</span><h3 lang="en" dir="ltr" class="room-code">${esc(code)}</h3></div>
+      <div class="invite-code">${dhow}<span>${t('Scan or enter this code', 'صوّر المربّع أو اكتب الرمز')}</span><h3 lang="en" dir="ltr" class="room-code">${esc(code)}</h3></div>
     </div>
     <div class="invite-tools">
       <input dir="ltr" aria-label="${t('Table link', 'رابط الطاولة')}" readonly value="${esc(url)}" id="link">

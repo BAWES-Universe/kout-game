@@ -38,7 +38,15 @@ const competitor = table({ public: false }, {
   weekly: t.u32(),
   week: t.u32().index('btree'),
 })
-const db = schema({ room, presence, clock, member, competitor }, { env: { KOUT_DEAL_KEY: t.string() } })
+// Keep at most six timestamps per identity, with no codes or player data.
+// The scheduled row deletes itself one minute after the most recent miss.
+const inviteLimit = table({ public: false }, {
+  id: t.u64().primaryKey().autoInc(),
+  scheduledAt: t.scheduleAt(),
+  owner: t.string().unique(),
+  misses: t.array(t.u64()),
+})
+const db = schema({ room, presence, clock, member, competitor, inviteLimit }, { env: { KOUT_DEAL_KEY: t.string() } })
 export default db
 
 type Ctx = ReducerCtx<InferSchema<typeof db>>
@@ -82,6 +90,9 @@ export const myTable = db.view({ public: true }, t.array(state), ctx => {
   const r: Room = JSON.parse(row.payload)
   const seat = r.owners.indexOf(owner)
   if (seat === -1) return []
+  // A point lookup on the sender's key. Never run standings from a subscription.
+  const member = ctx.db.member.owner.find(owner)
+  const a: Account | undefined = member ? JSON.parse(member.payload) : undefined
   const snapshot: Snapshot = {
     view: r.lobby ? {
       ...view(r.game, seat), hand: [], legal: [], counts: r.players.map(() => 0),
@@ -96,6 +107,10 @@ export const myTable = db.view({ public: true }, t.array(state), ctx => {
     code: r.code,
     ranked: !!r.ranked,
     reward: r.rewards?.[seat],
+    progress: a && {
+      level: a.stats.level, xp: a.stats.xp, points: a.stats.points, remaining: dailyDeals - a.starts,
+      scoring: !!r.ranked && r.reservedWeek != null,
+    },
   }
   return [{ code: r.code, revision: revisionOf(r), payload: JSON.stringify(snapshot) }]
 })
@@ -194,8 +209,8 @@ function schedule(ctx: Ctx, r: Room, sameTurn = false) {
     }
   }
   if (r.deadline || !occupied(r)) {
-    // Hold the seats in a completely empty room for two hours.
-    const wake = r.deadline || now(ctx) + 2 * 60 * 60 * 1000
+    // Empty lobbies are cheap to replace. Preserve active and legacy games.
+    const wake = r.deadline || now(ctx) + (r.lobby ? 5 : 120) * 60_000
     r.alarm = ctx.db.clock.insert({
       id: 0n, scheduledAt: ScheduleAt.time(BigInt(wake) * 1000n), code: r.code,
     }).id.toString()
@@ -261,30 +276,81 @@ function detach(ctx: Ctx, owner: string, code: string) {
   else persist(ctx, r)
 }
 
+// Keep Danah working during rollout and if Pages stays on its old build.
+// Older clients await a matching row on success. A failed five-character
+// invite must commit without a row so the limiter survives the transaction.
 export const enter = db.reducer({
   code: t.string(), options: t.string(), name: t.string(), avatar: t.u8(),
 }, (ctx, args) => {
-  if (!ctx.connectionId || args.avatar > 7 || args.name.length > 80 || args.code.length > 12) {
-    throw new SenderError('Invalid table or profile')
-  }
+  if (!ctx.connectionId || args.code.length > 12) throw new SenderError('Invalid table or profile')
   const owner = ctx.sender.toHexString()
   const profile = profileOf(args)
+  if (args.code.length === 5 && args.options !== 'ranked' && args.options !== 'resume') {
+    joinInvite(ctx, args)
+    return
+  }
   const a = remember(ctx, owner, profile)
-  // Require the same challenge the player confirmed, including no active
-  // challenge for a fresh start. A stale tab must never take the other seat.
+  // A stale tab must never take a different challenge or spend another start.
   if (args.options === 'ranked' && args.code !== (a.active ?? '')) {
     throw new SenderError('Challenge closed')
   }
-  const code = args.code
+  const r = args.code ? load(ctx, args.code) : create(ctx, args.options, profile, a)
+  const seat = args.code ? r.owners.indexOf(owner) : 0
+  if (seat < 0) throw new SenderError('Table not found')
+  takeSeat(ctx, r, seat, profile)
+})
+
+const windowMicros = 60_000_000n
+const missLimit = 6
+
+// Reducer errors roll back writes. Return expected failures from a committed
+// transaction instead, leaving any current profile, seat and timer untouched.
+export const join = db.procedure({
+  code: t.string(), name: t.string(), avatar: t.u8(),
+}, t.string(), (proc, args) => proc.withTx(ctx => joinInvite(ctx, args)))
+
+function joinInvite(ctx: Ctx, args: Profile & { code: string }) {
+  if (!ctx.connectionId || !/^[2-9A-HJ-NP-Z]{5}$/.test(args.code)) return 'Table not found'
+  const owner = ctx.sender.toHexString()
+  const profile = profileOf(args)
+  const row = ctx.db.room.code.find(args.code)
+  const r: Room | undefined = row ? JSON.parse(row.payload) : undefined
+  const reserved = r?.owners.indexOf(owner) ?? -1
+  if (r && reserved >= 0) {
+    remember(ctx, owner, profile)
+    takeSeat(ctx, r, reserved, profile)
+    return ''
+  }
+
+  const time = ctx.timestamp.microsSinceUnixEpoch
+  const record = ctx.db.inviteLimit.owner.find(owner)
+  const misses = record?.misses.filter(t => t > time - windowMicros) ?? []
+  if (misses.length >= missLimit) return 'Too many invites'
+  const seat = r?.owners.indexOf(null) ?? -1
+  if (!r || r.ranked || !r.lobby || seat < 0) {
+    misses.push(time)
+    const scheduledAt = ScheduleAt.time(time + windowMicros)
+    if (record) ctx.db.inviteLimit.id.update({ ...record, scheduledAt, misses })
+    else ctx.db.inviteLimit.insert({ id: 0n, owner, scheduledAt, misses })
+    if (!r || r.ranked) return 'Table not found'
+    return r.lobby ? 'Table full' : 'Table started'
+  }
+
+  remember(ctx, owner, profile)
+  takeSeat(ctx, r, seat, profile)
+  return ''
+}
+
+export const expireInvites = db.reducer({ onSchedule: inviteLimit }, { job: inviteLimit.rowType }, ctx => {
+  if (!ctx.senderAuth.isInternal) throw new SenderError('Scheduler only')
+})
+
+function takeSeat(ctx: Ctx, r: Room, seat: number, profile: Profile) {
+  if (!ctx.connectionId) throw new SenderError('Invalid connection')
+  const owner = ctx.sender.toHexString()
   const active = ctx.db.presence.owner.find(owner)
-  if (active && active.code !== code) detach(ctx, owner, active.code)
-  const r = code ? load(ctx, code) : create(ctx, args.options, profile, a)
-  const rejoining = r.owners.indexOf(owner)
-  // A challenge is permanently closed to other identities, even with its link.
-  if (code && r.ranked && rejoining < 0) throw new SenderError('Table not found')
-  if (!r.lobby && rejoining < 0 && code) throw new SenderError('Table started')
-  const seat = rejoining >= 0 ? rejoining : r.owners.indexOf(null)
-  if (seat < 0) throw new SenderError('Table full')
+  if (active && active.code !== r.code) detach(ctx, owner, active.code)
+  const rejoining = r.owners[seat] === owner
   const paused = !occupied(r)
   if (r.lobby && r.host === -1) r.host = seat
   const needsClock = paused || (seat === r.game.turn && (r.players[seat].bot || !r.players[seat].connected))
@@ -293,9 +359,9 @@ export const enter = db.reducer({
   const link = { owner, code: r.code, connection: ctx.connectionId.toHexString() }
   if (active?.code === r.code) ctx.db.presence.owner.update(link)
   else ctx.db.presence.insert(link)
-  if (needsClock) schedule(ctx, r, !paused && rejoining >= 0)
+  if (needsClock) schedule(ctx, r, !paused && rejoining)
   else persist(ctx, r)
-})
+}
 
 export const disconnected = db.clientDisconnected(ctx => {
   const owner = ctx.sender.toHexString()

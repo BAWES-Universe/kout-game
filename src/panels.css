@@ -108,7 +108,7 @@ dialog::backdrop {
     700 28px/1.55 'Aref Ruqaa',
     'Noto Sans Arabic Variable',
     serif;
-  padding-bottom: 0.23em;
+  padding-bottom: 0.1em;
 }
 .room-language {
   flex: none;

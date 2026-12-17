@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { DbConnection, tables } from '../src/online/bindings'
 import { defaults, verify, type Action, type Options, type View } from '../src/game/rules'
@@ -41,8 +42,22 @@ async function waitFor(check: () => boolean, description: string) {
   }
 }
 
-function enter(db: DbConnection, code = '', options: Options = defaults) {
+function recover(db: DbConnection, code = '', options: Options = defaults) {
   return db.reducers.enter({ name: 'بدر', avatar: 3, options: JSON.stringify(options), code })
+}
+
+async function enter(db: DbConnection, code = '', options: Options = defaults) {
+  if (code.length !== 5) return recover(db, code, options)
+  const error = await db.procedures.join({ name: 'بدر', avatar: 3, code })
+  if (error) throw new Error(error)
+  await waitFor(() => [...db.db.myTable.iter()].some(row => row.code === code), 'invite response')
+}
+
+function inspect(query: string) {
+  // Disposable loopback publisher only, never in the browser or the module.
+  return JSON.parse(execFileSync(process.env.KOUT_TEST_CLI!, [
+    'sql', '-s', uri, '--format', 'json', '--yes', name, query,
+  ], { encoding: 'utf8' }))[0].rows
 }
 
 function move(db: DbConnection, action: Action, revision = state(db).revision) {
@@ -61,7 +76,7 @@ async function verifyPrivacy(peers: DbConnection[], stranger: DbConnection) {
   assert.ok(snapshots.every(s => s.view.hand.length === 9))
   assert.equal(new Set(allCards).size, peers.length * 9)
   for (const p of [...peers, stranger]) {
-    for (const table of ['room', 'presence', 'clock', 'member', 'competitor']) {
+    for (const table of ['room', 'presence', 'clock', 'member', 'competitor', 'invite_limit']) {
       const result = await sql(p, 'SELECT * FROM ' + table)
       assert.equal(result.ok, false)
       assert.match(await result.text(), /no such table|private/i)
@@ -79,6 +94,8 @@ async function verifyPrivacy(peers: DbConnection[], stranger: DbConnection) {
     const payload: string = result.rows[0][2]
     // Check the raw response as well as the generated SDK projection.
     assert.deepEqual(JSON.parse(payload).view, own.view)
+    assert.deepEqual(JSON.parse(payload).progress, own.progress)
+    assert.doesNotMatch(payload, /"(?:friends|misses|starts|active|stats|identity|token)"/)
     assert.doesNotMatch(payload, /"(?:seed|log|hands|owners)"/)
     assert.equal(own.view.reveal, null)
     for (const card of allCards) {
@@ -159,10 +176,18 @@ async function career(db: DbConnection, name = 'بدر'): Promise<Career> {
   return JSON.parse(payload)
 }
 
+function checkProgress(db: DbConnection, board: Career) {
+  const { level, xp, points } = board.player
+  const { ranked, progress } = state(db)
+  // The ranked test covers the first two eligible deals.
+  assert.deepEqual(progress, { level, xp, points, remaining: board.remaining, scoring: !!ranked })
+}
+
 async function progression(peers: DbConnection[], stranger: DbConnection) {
   for (const db of peers) {
     const { view, reward, revision, code } = state(db)
     const initial = await career(db, '<بدر>\u202E')
+    checkProgress(db, initial)
     assert.equal(initial.player.name, 'بدر')
     assert.deepEqual(initial.all, [])
     assert.deepEqual(initial.weekly, [])
@@ -221,6 +246,7 @@ async function ranked(db: DbConnection, other: DbConnection) {
   assert.equal(state(db).players.filter(p => p.bot).length, 3)
   const reserved = await career(db)
   if (kuwaitDay(Date.now()) === day) assert.equal(reserved.remaining, before.remaining - 1)
+  checkProgress(db, reserved)
   assert.equal(reserved.active, code)
   assert.equal(reserved.player.points, 0)
   // Play until the call is made or broken, on the real scheduler.
@@ -234,6 +260,7 @@ async function ranked(db: DbConnection, other: DbConnection) {
   assert.equal(result.view.history.length, 1)
   assertSettled(result.view)
   const after = await career(db, 'فهد')
+  checkProgress(db, after)
   const earned = result.view.history[0].team === 0 ? 10 : 0
   assert.equal(after.player.deals, before.player.deals + 1)
   assert.equal(after.player.points, earned)
@@ -249,6 +276,7 @@ async function ranked(db: DbConnection, other: DbConnection) {
     await move(db, { type: 'next' })
     assert.equal(state(db).reward, undefined)
     const next = await career(db)
+    checkProgress(db, next)
     if (kuwaitDay(Date.now()) === day) assert.equal(next.remaining, after.remaining - 1)
   }
   console.log('✓ Closed Expert challenge, fixed rules, attempt reservation, reroll protection and server settlement verified.')
@@ -291,6 +319,7 @@ async function waitingRooms(peers: DbConnection[], stranger: DbConnection) {
     await enter(third, code)
     await waitFor(() => peers.every(peer => state(peer).players.filter(p => !p.bot).length === 3), 'waiting seats')
     await waitingPrivacy(peers)
+    for (const db of peers) checkProgress(db, await career(db))
     await assert.rejects(setup(guest, { type: 'start' }))
     await assert.rejects(move(host, { type: 'bid', bid: 5 }))
     await assert.rejects(setup(guest, { type: 'sit', seat: players }))
@@ -404,7 +433,137 @@ async function clocks(peers: DbConnection[]) {
   console.log('✓ Identity restored the same chair, cards and original deadline.')
 }
 
+function checkExpiry(code: string, minutes: number | null) {
+  const rows = inspect(`SELECT scheduled_at FROM clock WHERE code = '${code}'`)
+  if (minutes === null) return assert.deepEqual(rows, [])
+  assert.equal(rows.length, 1)
+  const [kind, [micros]] = rows[0][0]
+  assert.equal(kind, 1)
+  assert.ok(Math.abs(micros / 1000 - Date.now() - minutes * 60_000) < 5000)
+}
+
+async function invites() {
+  const host = await connect()
+  const guest = await connect()
+  await enter(host)
+  await enter(guest)
+  const { code } = state(host)
+  const before = state(guest)
+  const wrong = ['22222', '33333', '44444'].find(value => value !== code && value !== before.code)!
+  // One budget for Danah's reducer and the current procedure.
+  await recover(guest, wrong)
+  assert.deepEqual(state(guest), before)
+  for (let i = 0; i < 5; i++) await assert.rejects(enter(guest, wrong), /Table not found/)
+  const released = Date.now() + 61_000
+  await assert.rejects(enter(guest, code), /Too many invites/)
+  await recover(guest, code)
+  assert.deepEqual(state(guest), before)
+  assert.ok(guest.token)
+  const tab = await connect(guest.token)
+  await assert.rejects(enter(tab, wrong), /Too many invites/)
+  await assert.rejects(enter(tab, code), /Too many invites/)
+  // An unsuccessful request from another connection cannot evict the guest.
+  await setup(guest, { type: 'sit', seat: 2 })
+  assert.equal(state(guest).view.seat, 2)
+  guest.disconnect()
+  await enter(tab, before.code)
+  assert.equal(state(tab).view.seat, 2)
+  await recover(tab, before.code)
+  assert.equal(state(tab).view.seat, 2)
+  await enter(tab)
+  checkExpiry(before.code, 5)
+  const started = state(tab).code
+  await setup(tab, { type: 'start' })
+  await recover(tab, before.code)
+  checkExpiry(before.code, null)
+  checkExpiry(started, 120)
+  await assert.rejects(enter(tab, code), /Too many invites/)
+  const friend = await connect()
+  await enter(friend, code)
+  console.log('✓ Invite misses persist across tabs, re-entry and new rooms. Failure keeps the seat. The code works for a friend.')
+  const query = `SELECT misses FROM invite_limit WHERE owner = '${tab.identity!.toHexString()}'`
+  assert.equal(inspect(query)[0][0].length, 6)
+  console.log('✓ Empty lobby scheduled for five minutes, reconnect cancels it. Started match retains two hours.')
+  return async () => {
+    await sleep(Math.max(0, released - Date.now()))
+    assert.deepEqual(inspect(query), [])
+    await enter(tab, code)
+    assert.equal(state(tab).code, code)
+    console.log('✓ A real minute later the guest can use the invite again.')
+  }
+}
+
+// Start with the previous release on the same isolated server. Preserve a
+// partly played deal, XP already earned, a sealed lobby and a daily attempt.
+async function upgrade() {
+  const peers = await Promise.all(Array.from({ length: 4 }, () => connect()))
+  const [host] = peers
+  await recover(host, '', { ...defaults, timer: 0, target: 71, bawan: 'never' })
+  const { code } = state(host)
+  for (const p of peers.slice(1)) await recover(p, code)
+  await waitFor(() => state(host).players.every(p => !p.bot), 'Danah lobby')
+  await setup(host, { type: 'start' })
+  async function advanceUntil(players: DbConnection[], revision: number, done: (v: View) => boolean) {
+    for (; revision < 400; revision++) {
+      await waitFor(() => players.every(p => state(p).revision === revision), 'synchronized upgrade play')
+      const v = state(players[0]).view
+      if (done(v)) return
+      const actor = players[v.turn]
+      await move(actor, state(actor).view.legal.at(-1)!)
+    }
+    assert.fail('No match result')
+  }
+  await advanceUntil(peers, 0, v => v.round === 2 && v.trick.length === 2)
+  const before = peers.map(state)
+  const stats = await Promise.all(peers.map(async p => (await career(p)).player))
+  assert.ok(stats.every(p => p.xp > 0 && p.deals === 1))
+  assert.ok(before.every(s => !s.progress))
+  const lobby = await connect()
+  await recover(lobby)
+  const invite = state(lobby).code
+  const daily = await connect()
+  await daily.reducers.enter({ name: 'فهد', avatar: 1, options: 'ranked', code: '' })
+  const board = await career(daily)
+  assert.ok(board.active)
+  const commitment = state(daily).view.commitment
+  for (const db of [...peers, lobby, daily]) db.disconnect()
+  await waitFor(() => !inspect('SELECT code FROM presence').length, 'Danah disconnects')
+
+  execFileSync(process.execPath, ['server/ship.test.mjs', uri], { stdio: 'inherit' })
+  const resumed = await Promise.all(peers.map(async (p, index) => {
+    const db = await connect(p.token)
+    await recover(db, code)
+    assert.deepEqual(state(db).view, before[index].view)
+    assert.equal(state(db).revision, before[index].revision)
+    const current = await career(db)
+    assert.deepEqual(current.player, stats[index])
+    assert.equal(current.friends.length, peers.length)
+    checkProgress(db, current)
+    return db
+  }))
+  await advanceUntil(resumed, before[0].revision, v => v.phase === 'end')
+  for (const p of resumed) {
+    assert.ok(verify(state(p).view, before[0].view.commitment))
+    assert.equal((await career(p)).player.deals, state(p).view.round)
+  }
+  const owner = await connect(lobby.token)
+  await recover(owner, invite)
+  const guest = await connect()
+  await recover(guest, invite)
+  assert.equal(state(guest).code, invite, 'Danah must still be able to join if Pages is delayed')
+  await waitingPrivacy([owner, guest])
+  const ranked = await connect(daily.token)
+  await recover(ranked, board.active)
+  assert.equal(state(ranked).view.commitment, commitment)
+  const current = await career(ranked)
+  assert.equal(current.active, board.active)
+  assert.equal(current.remaining, board.remaining)
+  console.log('✓ Danah → Qaffal preserved four hands, original replay, stats, friends, invite and challenge reservation.')
+}
+
 try {
+  if (process.argv[3] === '--upgrade') await upgrade()
+  const recheck = await invites()
   const peers = await Promise.all(Array.from({ length: 6 }, () => connect()))
   await match(peers.slice(0, 4), peers[4])
   await progression(peers.slice(0, 4), peers[4])
@@ -417,6 +576,7 @@ try {
   console.log('✓ Old Kout allows four seats and rejects six.')
   await waitingRooms(peers.slice(0, 3), peers[5])
   await clocks(peers)
+  await recheck()
 } finally {
   for (const p of connections) p.disconnect()
 }

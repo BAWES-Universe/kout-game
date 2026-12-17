@@ -1,9 +1,10 @@
-import { $, ar, esc, icon, portrait, storage, t, tool, type Icon } from './design'
+import { $, ar, characterName, esc, icon, portrait, storage, t, tool, type Icon } from './design'
 import { audio } from './audio'
 import { display } from './panels'
 import { hasSave } from './solo'
 import type { Profile } from './session'
 import type { Career } from './game/progress'
+import { badge, rankTitle, dailyPearls } from './career'
 import './lobby.css'
 
 // Hand-painted brass and enamel buttons share the playing cards’ suit geometry.
@@ -25,9 +26,15 @@ export function updateVisitor(profile: Profile, ready: boolean, stats?: Career |
   const person = $('visitor')
   if (!person) return
   const level = stats?.player.level
-  person.innerHTML = `<span class="gilt-face">${portrait(profile.avatar)}</span>
- <span><bdi>${ready ? esc(profile.name) : t('Profile', 'شخصيّتك')}</bdi>
- <small>${!ready ? t('Name & portrait', 'اسمك وصورتك') : level ? t('Level ', 'المستوى ') + level : t('Your profile', 'ملفّك')}</small></span>`
+  const rank = level ? `${rankTitle(level)} · ${level}` : t('My profile', 'ملفّي')
+  person.innerHTML = `<span class="gilt-face">${portrait(profile.avatar)}${level ? badge(level) : ''}</span>
+ <span><bdi>${ready ? esc(profile.name) : t('Set name', 'اختار اسمك')}</bdi>
+ ${ready ? `<small>${rank}</small>` : ''}</span>`
+  const ranked = document.querySelector('#lobby [data-do=ranked] > span')
+  if (ranked && stats) {
+    const label = stats.active ? t('Resume', 'كمّل التحدّي') : t('Challenge', 'تحدّي اليوم')
+    ranked.innerHTML = `${label}${dailyPearls(stats.remaining)}`
+  }
   person.dataset.do = ready ? 'career' : 'identity'
 }
 
@@ -59,7 +66,7 @@ export function lobby(
    <button data-do="quick" class="play-now">${fan}${t('Play now', 'العب الحين')}${icon('ChevronRight')}</button>
    <div class="alternates">
      ${action('invite', 'Users', t('Friends', 'مع ربعك'))}
-     ${action('ranked', 'Trophy', t('Ranked', 'التحدّي'))}
+     ${action('ranked', 'Trophy', t('Challenge', 'تحدّي اليوم'))}
    </div>
    ${resume ? `<button class="return-visit" data-do="resume">${icon('RotateCcw')}${recent ? t('Back to your table', 'ردّ لطاولتك') : t('Continue your game', 'كمّل لعبتك')}</button>` : ''}
    <div class="compass">
@@ -74,14 +81,11 @@ export function lobby(
 export function welcome(profile: Profile, intent: string, ready: boolean) {
   const invitation = intent === 'link'
   const firstGame = !ready && intent === 'quick'
-  const options = ['Bader', 'Fahad', 'Noura', 'Abdullah', 'Dana', 'Salem', 'Maryam', 'Jassim']
-  const labels = ['بدر', 'فهد', 'نورة', 'عبدالله', 'دانة', 'سالم', 'مريم', 'جاسم']
-  const portraits = options
-    .map(
-      (en, i) =>
-        `<button data-avatar="${i}" aria-pressed="${profile.avatar === i}" aria-label="${t(en, labels[i])}">${portrait(i)}${icon('Check')}</button>`,
-    )
-    .join('')
+  const portraits = Array.from(
+    { length: 8 },
+    (_, i) =>
+      `<button data-avatar="${i}" aria-pressed="${profile.avatar === i}" aria-label="${characterName(i)}">${portrait(i)}${icon('Check')}</button>`,
+  ).join('')
   const hasName = ready || !!storage.get('name')
   const prompt = invitation ? t('Your seat’s waiting', 'ربعك ناطرينك') : t('Welcome in', 'حيّاك الله')
   display(
@@ -92,8 +96,8 @@ export function welcome(profile: Profile, intent: string, ready: boolean) {
   <div class="profiles">${portraits}</div>
   <label class="nickname"><span>${t('What should we call you?', 'شنو نناديك؟')}</span>
   <input type="text" id="name" dir="${ar ? 'rtl' : 'ltr'}" maxlength="20" value="${hasName ? esc(profile.name) : ''}" placeholder="${esc(profile.name)}" autocomplete="nickname" enterkeyhint="done"></label>
-  ${firstGame ? `<label class="show-tips"><input id="with-tips" type="checkbox" checked>${t('Show tips on my first hand', 'ورّني شلون ألعب أول توزيعة')}</label>` : ''}
-  <button data-do="welcome" class="gold">${intent === 'identity' ? t('Save', 'حفظ') : invitation ? t('Join your friends', 'ادخل على ربعك') : t('Let’s go', 'يلا نلعب')}${icon('ArrowRight')}</button>
+  ${firstGame ? `<label class="show-tips"><input id="with-tips" type="checkbox" checked>${t('Help me through my first deal', 'ورّني شلون ألعب أول توزيعة')}</label>` : ''}
+  <button data-do="welcome" class="gold">${intent === 'identity' ? t('Save', 'حفظ') : invitation ? t('Join your friends', 'دش مع ربعك') : t('Let’s go', 'يلا نلعب')}${icon('ArrowRight')}</button>
   ${invitation ? `<button data-do="link-language" class="quiet-button">${t('العربية', 'English')}</button>` : ''}
  </div>`,
   )

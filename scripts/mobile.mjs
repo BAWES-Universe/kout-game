@@ -1,0 +1,135 @@
+// Against the built client only. Use the same replayable solo saves as the
+// gallery, so no online account, database or production test hooks are needed.
+import assert from 'node:assert/strict'
+import { chromium, webkit } from 'playwright'
+import { tsImport } from 'tsx/esm/api'
+import { preview } from 'vite'
+
+const { practice } = await tsImport('./positions.mjs', import.meta.url)
+
+async function handset(browser, url) {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    locale: 'en-US',
+    reducedMotion: 'reduce',
+  })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`)
+  })
+  page.setDefaultTimeout(20000)
+  const find = (selector) => page.locator(selector)
+  const tap = (selector) => find(selector).tap()
+  const cdp = browser.browserType() === chromium ? await page.context().newCDPSession(page) : null
+  async function resume(name, tips = false) {
+    const { save, card } = practice(name)
+    await page.evaluate(
+      (data) => localStorage.setItem('kout.solo.v1', data),
+      JSON.stringify({ ...JSON.parse(save), tips }),
+    )
+    await page.reload()
+    await tap('#lobby [data-do=resume]')
+    await find('#hand .card').first().waitFor()
+    return card
+  }
+
+  await page.goto(url)
+  await tap('html[lang=ar][dir=rtl] #visitor')
+  await tap('#dialog [data-avatar="2"]')
+  const nickname = await find('#name').getAttribute('placeholder')
+  assert.match(nickname, /^\p{Script=Arabic}[\p{Script=Arabic}\p{M}]*$/u)
+  await tap('#dialog [data-do=welcome]')
+  assert.equal(await find('#visitor bdi').textContent(), nickname)
+
+  // Use actual CSS environment insets where the browser exposes emulation.
+  await cdp?.send('Emulation.setSafeAreaInsetsOverride', {
+    insets: { top: 47, bottom: 34, left: 0, right: 0 },
+  })
+  await resume('trump', true)
+  if (cdp) {
+    assert((await find('#topbar .scores').boundingBox()).y >= 47)
+    const button = await find('#tools .emote').boundingBox()
+    assert(button.y + button.height <= 844 - 34)
+  }
+  const tip = find('.lesson .suit-label')
+  assert.equal(await tip.textContent(), 'ديمن')
+  assert(await tip.locator('svg.D').isVisible())
+  await tap('[data-trump="D"]')
+  await find('#topbar .contract .suit.D').waitFor()
+  assert.deepEqual(await find('.scores .stake').allTextContents(), ['+6', '+12'])
+  const cards = () => find('.card.playable').evaluateAll((els) => els.map((el) => el.dataset.card))
+  const before = await cards()
+  assert(before.length)
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+  })
+  await tap('#topbar [data-do=scores]')
+  await tap('#dialog [data-do=close]')
+  assert.deepEqual(await cards(), before)
+  await tap('#topbar [data-do=home]')
+  await tap('#lobby [data-do=language]')
+  assert.match(await find('html[lang=en][dir=ltr] #visitor bdi').textContent(), /^[A-Za-z]+$/)
+
+  await cdp?.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left: 0, right: 0 } })
+  await page.setViewportSize({ width: 320, height: 568 })
+  const id = await resume('bawan')
+  assert.deepEqual(await find('.scores .stake').allTextContents(), ['+36', '+18'])
+  const card = find(`#hand .card.playable[data-card="${id}"]`)
+  const rect = await card.boundingBox()
+  const x = rect.x + rect.width / 2
+  const y = rect.y + rect.height / 2
+  // Interrupt an upward drag before release. Let the browser generate the
+  // lostpointercapture event and check the same card can still be tapped.
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x, y - 85)
+  await find('.card.dragging.ready').waitFor()
+  await card.evaluate((el) =>
+    el.addEventListener('pointermove', (e) => el.releasePointerCapture(e.pointerId), { once: true }),
+  )
+  await page.mouse.move(x, y - 115, { steps: 2 })
+  await find('.card.dragging').waitFor({ state: 'detached' })
+  await page.mouse.up()
+  assert.deepEqual(await cards(), [id], 'Interrupted drag must not play the deciding card')
+  await card.tap()
+  await find('#actions.end .result[data-moment=bawan]').waitFor()
+  assert.equal(await find('.result .us.earned strong').textContent(), '+36')
+  const share = find('.result [data-do=share-moment]')
+  const button = await share.boundingBox()
+  assert(button.x >= 0 && button.x + button.width <= 320 && button.y >= 0 && button.y + button.height <= 568)
+  await share.tap()
+  await find('#share-card [data-download]:enabled').waitFor()
+  const size = await find('#share-card [data-preview]').evaluate(async (img) => {
+    await img.decode()
+    return [img.naturalWidth, img.naturalHeight]
+  })
+  assert(size[0] >= 1000 && size[1] >= size[0])
+  assert.equal(await find('#share-card input').inputValue(), url + '/')
+  await tap('#share-card [data-dismiss]')
+  await tap('.result [data-do=again]')
+  await find('#hand .card').nth(8).waitFor()
+  assert.deepEqual(errors, [])
+  console.log(
+    browser.browserType().name(),
+    '✓ Arabic onboarding, Hokom, return, interrupted drag, Bawan and share',
+  )
+}
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+try {
+  for (const type of process.env.CHROMIUM_PATH ? [chromium] : [chromium, webkit]) {
+    const browser = await type.launch({ executablePath: process.env.CHROMIUM_PATH })
+    try {
+      await handset(browser, 'http://127.0.0.1:' + server.httpServer.address().port)
+    } finally {
+      await browser.close()
+    }
+  }
+} finally {
+  await server.close()
+}

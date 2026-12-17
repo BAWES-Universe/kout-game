@@ -3,11 +3,11 @@ import type { Achievement } from './game/progress'
 
 // Kuwait's pearl-diving crew, from the apprentice to the skipper.
 export const tiers = [
-  { at: 1, role: ['Deckhand', 'رضيف'], enamel: '#ac5835', motif: 'wheel' },
-  { at: 3, role: ['Rope tender', 'سيب'], enamel: '#23857f', motif: 'anchor' },
-  { at: 6, role: ['Diver', 'غيص'], enamel: '#4673ba', motif: 'pearl' },
-  { at: 10, role: ['First mate', 'مجدّمي'], enamel: '#9c457c', motif: 'dhow' },
-  { at: 15, role: ['Captain', 'نوخذة'], enamel: '#d89323', motif: 'compass' },
+  { at: 1, role: ['Rudhaif', 'رضيف'], enamel: '#ac5835', motif: 'wheel' },
+  { at: 3, role: ['Seib', 'سيب'], enamel: '#23857f', motif: 'anchor' },
+  { at: 6, role: ['Ghais', 'غيص'], enamel: '#4673ba', motif: 'pearl' },
+  { at: 10, role: ['Mijaddimi', 'مجدّمي'], enamel: '#9c457c', motif: 'dhow' },
+  { at: 15, role: ['Nokhatha', 'نوخذة'], enamel: '#d89323', motif: 'compass' },
 ] as const
 
 function tier(level: number) {
@@ -16,6 +16,18 @@ function tier(level: number) {
 export function rankTitle(level: number) {
   const { role } = tier(level)
   return t(role[0], role[1])
+}
+
+// Give the transliterated names context without crowding the table.
+export function rankStory(level: number) {
+  const crew = {
+    wheel: t('A Rudhaif learns the trade on a pearling dhow.', 'الرضيف يتعلّم شغل البحر من أهل الغوص.'),
+    anchor: t('A Seib hauls the diver back to the surface.', 'السيب يسحب الغيص بالحبل لي سطح الماي.'),
+    pearl: t('A Ghais dives for pearl oysters.', 'الغيص ينزل قاع البحر يدوّر المحار.'),
+    dhow: t('The Mijaddimi is the captain’s right hand.', 'المجدّمي إيد النوخذة اليمين.'),
+    compass: t('The Nokhatha leads the entire crew.', 'النوخذة راعي السفينة وقايد بحريّتها.'),
+  }
+  return crew[tier(level).motif]
 }
 
 export function badge(level: number) {

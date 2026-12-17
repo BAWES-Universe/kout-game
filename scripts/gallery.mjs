@@ -1,21 +1,24 @@
 // Run with tsx scripts/gallery.mjs against a production build plus an isolated
-// local database. GALLERY_ROOT points to an archived Diwaniya checkout for
-// the baseline. Apply the same seed and player choices with each release's
-// own engine, as Diwaniya continues play even after the outcome is certain.
+// local database. Reuse docs/evidence/danah/after for common baselines.
+// ONLY=encore --before captures the extra calls from a Danah archive under
+// GALLERY_ROOT. Diwaniya still supports the original gallery comparisons.
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { preview } from 'vite'
 import { chromium } from 'playwright'
-import { practice } from './positions.mjs'
+import { moments, practice } from './positions.mjs'
 import { players } from './gallery-players.mjs'
+import { saveCard } from './share-evidence.mjs'
 
 const database = process.env.GALLERY_DB || 'http://127.0.0.1:3137'
 assert.match(database, /^http:\/\/127\.0\.0\.1:\d+$/)
 const before = process.argv.includes('--before')
 const phase = before ? 'before' : 'after'
 const root = resolve(process.env.GALLERY_ROOT || '.')
+const legacy = before && !existsSync(join(root, 'src/career.ts'))
 const archived = async (file) => import(pathToFileURL(join(root, 'src/game', file)).href)
 const engine = before ? [await archived('rules.ts'), await archived('bots.ts')] : []
 const out = resolve(process.env.EVIDENCE || 'artifacts/gallery', phase)
@@ -65,14 +68,40 @@ async function gallery(browser, url, lane, player) {
     const { save, card } = practice(name, ...engine)
     await page.evaluate((log) => localStorage.setItem('kout.solo.v1', log), save)
     await page.reload()
-    if (!before) await tap('#lobby [data-do=resume]')
+    if (!legacy) await tap('#lobby [data-do=resume]')
     await wait('#hand [data-card]')
     if (await find('[data-do=skip-coach]').isVisible()) await tap('[data-do=skip-coach]')
     return card
   }
+  async function settle(name) {
+    const card = await load(name)
+    const bab = name === 'five' || name === 'double'
+    const round = bab || ['made', 'missed', 'big', 'break'].includes(name)
+    const action = find('.card.playable[data-card="' + card + '"]')
+    await action.waitFor()
+    if (bab) await shot(name + '-live')
+    await action.press('Enter')
+    if (legacy && bab) {
+      await wait('#trick .taken')
+      await find('#trick .taken').waitFor({ state: 'detached' })
+      await wait('#actions.play')
+    } else {
+      if (!before && (!round || name === 'big' || name === 'break')) {
+        await wait('#cloth.clinched #trick .taken')
+        await shot(name + '-hand', 220)
+      }
+      await wait(round ? '#actions.round' : '#actions.end')
+      if (!before) await wait('.result[data-moment=' + moments[name] + ']')
+    }
+    await shot(name, 600)
+    if (!before && !bab) {
+      await tap('.result [data-do=share-moment]')
+      await saveCard(page, tap, dir, name, 'moment', shot)
+    }
+  }
   try {
     await page.goto(url)
-    if (!before && enabled('welcome')) {
+    if (!legacy && enabled('welcome')) {
       // Start in Arabic even in the English browser context.
       await wait('html[lang=ar] #lobby [data-do=quick]')
       if (!ar) await tap('#lobby [data-do=language]')
@@ -92,6 +121,7 @@ async function gallery(browser, url, lane, player) {
       // this seat the trump caller, regardless of its recommended bid.
       await tap('[data-bid="9"]:enabled')
       await wait('[data-trump].suggested')
+      if (!before) await wait('.lesson .suit-label svg')
       await shot('teach-trump')
       await tap('[data-trump].suggested')
       await wait('.card.playable.suggested')
@@ -101,12 +131,15 @@ async function gallery(browser, url, lane, player) {
       await wait('#lobby [data-do=resume]')
       await shot('resume', 1050)
     }
-    await page.evaluate(({ ar, before }) => {
-      localStorage.setItem('kout:avatar', '0')
-      localStorage.setItem(before ? 'kout:language' : 'kout:ui-language', ar ? 'ar' : 'en')
-      localStorage.setItem('kout:ready', 'true')
-      localStorage.setItem('kout:name', ar ? 'ناصر' : 'Nasser')
-    }, { ar, before })
+    await page.evaluate(
+      ({ ar, legacy }) => {
+        localStorage.setItem('kout:avatar', '0')
+        localStorage.setItem(legacy ? 'kout:language' : 'kout:ui-language', ar ? 'ar' : 'en')
+        localStorage.setItem('kout:ready', 'true')
+        localStorage.setItem('kout:name', ar ? 'ناصر' : 'Nasser')
+      },
+      { ar, legacy },
+    )
     if (enabled('panels')) {
       await load('bid')
       await wait('[data-bid]:enabled')
@@ -152,7 +185,7 @@ async function gallery(browser, url, lane, player) {
       await find('[data-key=jokerLead]').evaluate((d) => d.scrollIntoView({ block: 'center' }))
       await shot('ace-rule')
       await tap('#dialog [data-do=join]')
-      await find('#code').fill(before ? 'ZZZZZZZZZZZZ' : 'ZZZZZ')
+      await find('#code').fill(legacy ? 'ZZZZZZZZZZZZ' : 'ZZZZZ')
       await tap('#dialog [data-do=enter]')
       await wait('#dialog[data-id=error]')
       await shot('no-table')
@@ -170,40 +203,40 @@ async function gallery(browser, url, lane, player) {
         }
       }
     }
-    if (enabled('five')) {
-      for (const name of ['five', 'double']) {
-        const card = await load(name)
-        await wait('.card.playable')
-        await shot(name + '-live')
-        await find('.card.playable[data-card="' + card + '"]').press('Enter')
-        if (before) {
-          await wait('#trick .taken')
-          await find('#trick .taken').waitFor({ state: 'detached' })
-          await wait('#actions.play')
-        } else {
-          await wait('#actions.round')
-        }
-        await shot(name, 240)
+    if (!before && (enabled('results') || enabled('broken'))) {
+      const card = await load('broken')
+      const action = find('.card.playable[data-card="' + card + '"]')
+      await action.waitFor()
+      assert.deepEqual(await page.locator('.scores .stake').allTextContents(), ['+36', '+18'])
+      await shot('nine-live')
+      await action.press('Enter')
+      await wait('#actions.round .result.lost')
+      assert.equal(await find('.result .them.earned strong').textContent(), '+18')
+      await shot('nine-broken', 600)
+    }
+    for (const name of Object.keys(moments)) {
+      const extra = ['big', 'break', 'comeback'].includes(name)
+      if (legacy && extra) continue
+      const section = ['five', 'double'].includes(name) ? 'five' : 'results'
+      if (!enabled(section) && !enabled(name) && !(extra && enabled('encore'))) continue
+      await settle(name)
+      if (name === 'win') {
+        await tap((before ? '#topbar' : '.result') + ' [data-do=scores]')
+        await shot('scores')
+        await tap('#dialog details:has(ol) summary')
+        await shot('history')
+        await tap('#dialog details:has(ol) summary')
+        await tap('#dialog details:has(code) summary')
+        await find(legacy ? '[data-do=audit]' : '#dialog code').scrollIntoViewIfNeeded()
+        await shot('verification')
+        await close()
       }
     }
-    if (enabled('results')) {
-      for (const name of ['made', 'missed', 'win', 'loss', 'kout', 'bawan']) {
-        const card = await load(name)
-        await find('.card.playable[data-card="' + card + '"]').press('Enter')
-        await wait(['made', 'missed'].includes(name) ? '#actions.round' : '#actions.end')
-        await shot(name, 600)
-        if (name === 'win') {
-          await tap('#topbar [data-do=scores]')
-          await shot('scores')
-          await tap('#dialog details:has(ol) summary')
-          await shot('history')
-          await tap('#dialog details:has(ol) summary')
-          await tap('#dialog details:has(code) summary')
-          await find(before ? '[data-do=audit]' : '#dialog code').scrollIntoViewIfNeeded()
-          await shot('verification')
-          await close()
-        }
-      }
+    if (!legacy && (enabled('pass') || enabled('results') || enabled('encore'))) {
+      await load('pass')
+      await tap('[data-bid="0"]:enabled')
+      await wait(before ? '#actions.round' : '.result[data-moment=pass]')
+      await shot('pass')
     }
     if (enabled('friends')) {
       await load('bid')
@@ -215,13 +248,13 @@ async function gallery(browser, url, lane, player) {
       await tap('#topbar [data-do=invite]')
       await tap('#dialog [data-do=create]')
       await wait('#link')
-      if (!before) {
+      if (!legacy) {
         await wait('#dialog .invite-qr')
         await wait('#dialog [data-do=start-table]')
         assert.equal(await page.locator('#hand [data-card]').count(), 0)
       }
       await shot('share')
-      if (!before) {
+      if (!legacy) {
         const invite = await find('#link').inputValue()
         assert.equal(new URL(invite).origin, new URL(url).origin)
         await page.evaluate((ar) => {
@@ -251,9 +284,8 @@ async function gallery(browser, url, lane, player) {
       await tap('#lobby [data-do=career]')
       await wait('#dialog .career[data-ready=true][aria-busy=false]')
       await shot('career')
-      const [card] = await Promise.all([page.waitForEvent('download'), tap('#dialog [data-cr-share]')])
-      assert.match(card.suggestedFilename(), /\.png$/i)
-      await card.saveAs(join(dir, 'player-card.png'))
+      await tap('#dialog [data-cr-share]')
+      await saveCard(page, tap, dir, 'player', 'profile', shot)
       await tap('#dialog .cr-level summary')
       await find('#dialog .cr-tiers').scrollIntoViewIfNeeded()
       await shot('tiers')
@@ -272,7 +304,14 @@ async function gallery(browser, url, lane, player) {
       await shot('reward', 2400)
       await tap('#actions [data-do=next]')
       await wait('[data-bid]:enabled')
+      await wait('#tools .table-rank')
       await shot('ranked', 500)
+      await page.goto(url + '?room=' + player.levelRoom)
+      await wait('#actions [data-do=share-level]')
+      await find('#toast.shown').waitFor({ state: 'detached' })
+      await shot('level', 400)
+      await tap('#actions [data-do=share-level]')
+      await saveCard(page, tap, dir, 'level', 'level', shot)
     }
     assert.deepEqual(errors, [])
   } catch (error) {

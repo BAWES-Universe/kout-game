@@ -3,18 +3,20 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
-import { practice } from './positions.mjs'
+import { moments, practice } from './positions.mjs'
 import { installAudioTap, record } from './record.mjs'
+import { saveCard } from './share-evidence.mjs'
 
 const out = process.env.EVIDENCE || 'artifacts/visual'
 await mkdir(out, { recursive: true })
-const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
+const server = await preview({ root: process.env.GALLERY_ROOT, preview: { host: '127.0.0.1', port: 0 } })
 const url = 'http://127.0.0.1:' + server.httpServer.address().port
 const scratch = await mkdtemp(join(out, '.capture-'))
+const compact = process.env.REEL === 'compact'
 
 // A fresh English phone must still open in Arabic. Keep this deterministic
 // language check outside the recordings, which use fresh random deals.
-async function checkLanguage(browser) {
+async function checkControls(browser) {
   const page = await browser.newPage({
     locale: 'en-US',
     viewport: { width: 390, height: 844 },
@@ -71,8 +73,35 @@ async function checkLanguage(browser) {
         assert.equal(await card.getAttribute('alt'), rank + ' ' + label)
       }
     }
+    // Chromium has no OS share sheet in CI. Stub the OS boundary in this
+    // non-recorded smoke test only and verify the tap's activation survived.
+    const { save, card } = practice('big')
+    await page.evaluate((log) => localStorage.setItem('kout.solo.v1', log), save)
+    await page.reload()
+    await page.evaluate(() => {
+      navigator.canShare = ({ files }) => files?.[0] instanceof File
+      navigator.share = async ({ files, url }) => {
+        window.receivedShare = [files[0].type, url, navigator.userActivation.isActive]
+        throw new DOMException('Dismissed', 'AbortError')
+      }
+    })
+    await page.locator('#lobby [data-do=resume]').tap()
+    await play(page, true, card)
+    await page.locator('.result [data-do=share-moment]').tap()
+    await page.locator('#share-card [data-send]').tap()
+    assert.deepEqual(await page.evaluate(() => window.receivedShare), ['image/png', url + '/', true])
+    await page.locator('#share-card [data-dismiss]').tap()
+    await page.locator('.result[data-moment=big] [data-do=next]').waitFor()
+    const readResult = () =>
+      page.locator('.result-score').evaluate((score) => ({
+        text: score.textContent,
+        save: localStorage.getItem('kout.solo.v1'),
+      }))
+    const before = await readResult()
+    await page.locator('.result [data-do=replay-moment]').tap()
+    assert.deepEqual(await readResult(), before, 'Replay must leave the score and saved deal untouched')
     assert.deepEqual(errors, [])
-    console.log('✓ Arabic default, one-tap English, saved language and all four suits in both languages.')
+    console.log('✓ Arabic default, language switch, four suits, Web Share gesture and result replay.')
   } finally {
     await page.close()
   }
@@ -137,8 +166,10 @@ async function capture(browser, name, mobile, ar) {
         ),
         'Missing card graphics',
       )
-      await page.screenshot({ path })
-      console.log(path)
+      if (!compact) {
+        await page.screenshot({ path })
+        console.log(path)
+      }
     }
     await page.addInitScript(installAudioTap)
     await page.goto(url)
@@ -186,7 +217,12 @@ async function capture(browser, name, mobile, ar) {
       played++
       await page.waitForFunction(() => {
         const pile = document.querySelector('#trick')
-        return pile.querySelector('.taken') && !pile.getAnimations({ subtree: true }).length
+        return (
+          pile.querySelector('.taken') &&
+          !pile
+            .getAnimations({ subtree: true })
+            .some((a) => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity)
+        )
       })
       assert.equal(await page.locator('#trick .played').count(), players)
       if (!capturedTrick) {
@@ -212,9 +248,9 @@ async function capture(browser, name, mobile, ar) {
   }
 }
 
-// Record the fifth hand of an ordinary call and the two special finishes.
-// Only the prior legal inputs and seed are preselected.
-async function finishGame(browser, name, mobile, ar) {
+// Same last play in every language and size. The game decides the result,
+// animates it and mixes the stinger after the card leaves the player's hand.
+async function finishGame(browser, name, mobile, ar, dir) {
   const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }
   const page = await browser.newPage({ viewport, hasTouch: mobile, isMobile: mobile })
   const errors = []
@@ -223,34 +259,58 @@ async function finishGame(browser, name, mobile, ar) {
     if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
   })
   page.setDefaultTimeout(15000)
+  const tap = (selector) => (mobile ? page.locator(selector).tap() : page.locator(selector).click())
   try {
     const { save, card } = practice(name)
     await page.addInitScript(installAudioTap)
     await page.addInitScript(
       ({ lang, save }) => {
         localStorage.setItem('kout:ready', 'true')
+        localStorage.setItem('kout:name', lang === 'ar' ? 'ناصر' : 'Nasser')
+        localStorage.setItem('kout:avatar', '0')
         localStorage.setItem('kout:ui-language', lang)
         localStorage.setItem('kout.solo.v1', save)
       },
       { lang: ar ? 'ar' : 'en', save },
     )
     await page.goto(url)
-    await page.locator('#lobby [data-do=resume]').click()
+    await tap('#lobby [data-do=resume]')
     await page.locator('.card.playable').first().waitFor()
     await page.mouse.move(1, 1)
     await page.waitForTimeout(1400)
-    const finish = await record(page, scratch, join(out, name + '.mp4'))
+    const finish = await record(page, scratch, join(dir, name + '.mp4'))
     const start = await page.evaluate(() => Date.now())
     await page.waitForTimeout(500)
     await play(page, mobile, card)
-    if (name === 'five' || name === 'double') {
-      const side = name === 'five' ? 'won' : 'lost'
-      await page.locator('#actions.round .result.' + side).waitFor()
-      assert.equal(await page.locator('.result-team.earned strong').innerText(), name === 'five' ? '+5' : '+10')
-      assert.equal(await page.locator('#hand .playable').count(), 0)
-    } else await page.locator('#actions.end .result.won.' + name).waitFor()
-    await page.waitForTimeout(5100)
+    await page.locator('#cloth.clinched #trick .taken').waitFor()
+    const match = ['kout', 'bawan', 'win', 'loss', 'comeback'].includes(name)
+    const lost = ['missed', 'double', 'break', 'loss'].includes(name)
+    const result = page.locator(`#actions.${match ? 'end' : 'round'} .result.${lost ? 'lost' : 'won'}`)
+    await result.waitFor()
+    assert.equal(await result.getAttribute('data-moment'), moments[name])
+    assert.equal(await page.locator('#hand .playable').count(), 0)
+    const points = { five: 5, double: 10, big: 8, break: 16, made: 6, missed: 12 }
+    if (points[name]) assert.equal(await result.locator('.earned strong').innerText(), '+' + points[name])
+    const duration = {
+      kout: 5600,
+      bawan: 5000,
+      win: 4400,
+      comeback: 4200,
+      loss: 3900,
+      big: 3900,
+      break: 3900,
+    }
+    await page.waitForTimeout(duration[name] ?? 2400)
+    // Compact reels end on the score. The gallery captures the share sheet,
+    // while CI also checks the download and QR after each special finish.
+    const share = !compact && (name === 'kout' || name === 'bawan')
+    if (share) {
+      await tap('.result [data-do=share-moment]')
+      await page.locator('#share-card [data-download]:enabled').waitFor()
+      await page.waitForTimeout(1700)
+    }
     await finish(start)
+    if (share) await saveCard(page, tap, dir, name)
     assert.deepEqual(errors, [])
   } finally {
     await page.close()
@@ -260,21 +320,46 @@ async function finishGame(browser, name, mobile, ar) {
 let browser
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
-  await checkLanguage(browser)
+  await checkControls(browser)
   const selected = process.env.ONLY?.split(',')
-  for (const [name, mobile, ar] of [
-    ['phone-ar', true, true],
-    ['desktop', false, false],
-    ['desktop-ar', false, true],
-    ['phone', true, false],
-    ['bawan', true, true],
-    ['kout', false, false],
-    ['five', true, true],
-    ['double', true, false],
-  ]) {
-    if (selected && !selected.includes(name)) continue
-    if (['bawan', 'kout', 'five', 'double'].includes(name)) await finishGame(browser, name, mobile, ar)
-    else await capture(browser, name, mobile, ar)
+  const openings = {
+    'phone-ar': 'ar-phone',
+    desktop: 'en-desktop',
+    'desktop-ar': 'ar-desktop',
+    phone: 'en-phone',
+  }
+  // The default CI run samples each scene once. LANES requests a full reel
+  // per device/language, e.g. LANES=ar-phone,en-phone,ar-desktop,en-desktop.
+  const scenes = {
+    bawan: 'ar-phone',
+    kout: 'en-desktop',
+    comeback: 'ar-desktop',
+    big: 'en-phone',
+    break: 'ar-phone',
+    win: 'en-desktop',
+    loss: 'ar-phone',
+    five: 'ar-phone',
+    double: 'en-phone',
+  }
+  const lanes = process.env.LANES?.split(',')
+  const allowed = lanes ? moments : { ...openings, ...moments }
+  for (const name of selected ?? []) assert(Object.hasOwn(allowed, name), 'Unknown clip: ' + name)
+  if (!lanes) {
+    for (const [name, lane] of Object.entries(openings)) {
+      if (!selected || selected.includes(name)) {
+        await capture(browser, name, lane.endsWith('phone'), lane.startsWith('ar'))
+      }
+    }
+  }
+  for (const requested of lanes ?? [null]) {
+    if (requested !== null) assert.match(requested, /^(ar|en)-(phone|desktop)$/)
+    const dir = requested ? join(out, requested) : out
+    await mkdir(dir, { recursive: true })
+    for (const name of selected ?? Object.keys(scenes)) {
+      if (Object.hasOwn(openings, name)) continue
+      const lane = requested ?? scenes[name] ?? 'ar-phone'
+      await finishGame(browser, name, lane.endsWith('phone'), lane.startsWith('ar'), dir)
+    }
   }
 } finally {
   await browser?.close()

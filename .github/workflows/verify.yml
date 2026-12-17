@@ -2,8 +2,9 @@ name: verify
 on:
   pull_request:
     branches: [feat/integration, main]
+  workflow_call:
   push:
-    branches: [feat/integration, main]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -31,13 +32,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Verify bindings, private hands, authority and scheduling
-        run: npm run server:test
+        run: npm run server:test -- --upgrade
 
   visual:
     runs-on: ubuntu-latest
@@ -49,11 +52,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Install Chromium and FFmpeg
+      - name: Install Chromium, WebKit and FFmpeg
         run: |
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
           if ! command -v ffmpeg; then sudo apt-get install -y ffmpeg; fi
       - run: npm run build
+      - name: Exercise mobile controls in Chromium and WebKit
+        run: node scripts/mobile.mjs
       - name: Verify private seating, QR codes, locked tables and ranked play
         run: |
           bash server/verify.sh --serve > "$RUNNER_TEMP/rooms.log" 2>&1 &
@@ -75,7 +80,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: danah-${{ github.run_id }}
+          name: qaffal-${{ github.run_id }}
           path: artifacts/visual/
           retention-days: 14
           if-no-files-found: warn

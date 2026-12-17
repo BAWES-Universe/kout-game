@@ -1,0 +1,93 @@
+#share-card {
+  width: min(460px, 94vw);
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+#share-card [hidden] {
+  display: none;
+}
+#share-card [role='group'] {
+  display: flex;
+  gap: 4px;
+  background: #061c20a6;
+  border-radius: 24px;
+  padding: 3px;
+}
+#share-card [aria-pressed] {
+  min-height: 39px;
+  border-radius: 24px;
+  padding-inline: clamp(12px, 4vw, 20px);
+  color: var(--pale);
+}
+#share-card [aria-pressed='true'] {
+  background: var(--gold-fill);
+  color: var(--ink);
+}
+.print-preview {
+  margin: 14px auto 0;
+  display: grid;
+  place-items: center;
+  width: min(calc(100% - 28px), max(200px, 72dvh - 175px));
+  aspect-ratio: 4 / 5;
+  flex: none;
+}
+.print-preview img {
+  width: 100%;
+  border-radius: 14px;
+  box-shadow: 0 6px 15px #0006;
+  pointer-events: auto;
+  user-select: auto;
+  -webkit-touch-callout: default;
+  animation: panel-page 0.28s ease-out;
+}
+#share-card footer {
+  padding: 14px 14px 18px;
+}
+#share-card .print-actions {
+  display: flex;
+  gap: 10px;
+}
+#share-card .outline {
+  padding: 6px;
+  margin-top: 0;
+  font-size: clamp(14px, 4vw, 16px);
+}
+#share-card .gold:not([hidden]) {
+  margin-bottom: 10px;
+}
+#share-card small:not(:empty) {
+  display: block;
+  text-align: center;
+  color: var(--brass);
+  margin-top: 8px;
+}
+#share-card input {
+  margin-top: 8px;
+  user-select: text;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #share-card[open] {
+    display: grid;
+    width: min(680px, 90vw);
+    grid-template-columns: auto 1fr;
+  }
+  #share-card .print-preview {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    margin: 12px;
+    width: min(65dvh, 34vw);
+  }
+  #share-card .dialog-head {
+    grid-column: 2;
+    align-self: start;
+    padding-inline: 12px;
+    gap: 6px;
+  }
+  #share-card [aria-pressed] {
+    padding-inline: 10px;
+  }
+  #share-card .print-actions {
+    flex-direction: column;
+  }
+}

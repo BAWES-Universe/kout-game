@@ -27,25 +27,47 @@ function snapshot(db) {
   return { ...JSON.parse(row.payload), code: row.code, revision: row.revision }
 }
 
-async function play(group, ranked = false, attempts = 0) {
-  const host = group[0].db
-  const options = ranked ? 'ranked' : JSON.stringify({ ...defaults, timer: 0, target: 31 })
-  for (const { db, profile } of group) {
-    await db.reducers.enter({ ...profile, options, code: host === db ? '' : snapshot(host).code })
+async function waitFor(test) {
+  const deadline = Date.now() + 10000
+  while (!test()) {
+    assert(Date.now() < deadline, 'Waiting for private table updates')
+    await delay(10)
   }
+}
+
+async function play(group, ranked = false, attempts = 0) {
+  const { db: host, profile } = group[0]
+  const options = ranked ? 'ranked' : JSON.stringify({ ...defaults, timer: 0, target: 31 })
+  await host.reducers.enter({ ...profile, options, code: '' })
   if (!ranked) {
-    const joinDeadline = Date.now() + 10000
-    while (snapshot(host).players.some(p => p.bot)) {
-      assert(Date.now() < joinDeadline, 'Waiting for the host to see every guest')
-      await delay(10)
+    const code = snapshot(host).code
+    for (const guest of group.slice(1)) {
+      const error = await guest.db.procedures.join({ ...guest.profile, code })
+      if (error) throw new Error(error)
+      await waitFor(() => [...guest.db.db.myTable.iter()].some((row) => row.code === code))
     }
-    const { code, revision } = snapshot(host)
+    await waitFor(() => snapshot(host).players.every((p) => !p.bot))
+    const { revision } = snapshot(host)
     await host.reducers.move({ code, revision, action: JSON.stringify({ type: 'start' }) })
   }
   const commitment = snapshot(host).view.commitment
   const deadline = Date.now() + 300000
   while (Date.now() < deadline) {
     const { revision, view } = snapshot(host)
+    if (!ranked && (view.phase === 'round' || view.phase === 'end')) {
+      await waitFor(() => group.every(({ db }) => snapshot(db).revision === revision))
+      // Pause a real promotion from Rudhaif to Seib. Both partners earned
+      // the same XP from their own moves. Keep the room for a later rejoin.
+      const promoted = group.filter(({ db }) => {
+        const { reward } = snapshot(db)
+        return reward?.level === 3 && reward.previousLevel < 3
+      })
+      if (promoted.length) {
+        if (view.phase === 'end') assert(verify(view, commitment))
+        for (const player of promoted) player.levelRoom = snapshot(host).code
+        return
+      }
+    }
     if (view.phase === 'end') {
       assert(verify(view, commitment))
       // A challenge may wrap up unusually early. Resume from a real settled
@@ -54,7 +76,8 @@ async function play(group, ranked = false, attempts = 0) {
         assert(attempts < 2, 'No third-round reward after three challenges')
         return play(group, true, attempts + 1)
       }
-      return
+      assert(attempts < 20, 'Daily XP budget exhausted before Seib')
+      return play(group, false, attempts + 1)
     }
     if (ranked && view.phase === 'round' && view.round === 3) return
     const seat = view.phase === 'round' ? 0 : view.turn
@@ -78,11 +101,12 @@ export async function players(uri) {
     for (const [avatar, name] of profiles.entries()) {
       peers.push({ db: await connect(uri), profile: { name, avatar } })
     }
-    await Promise.all([play(peers.slice(0, 4)), play(peers.slice(4))])
-    console.log('Played two private matches with eight distinct players')
+    // One Arabic and one English profile on each side, on both tables.
+    await Promise.all([0, 4].map((i) => play([peers[i], peers[i + 2], peers[i + 1], peers[i + 3]])))
+    console.log('Earned Seib in two private groups with eight distinct players')
     await Promise.all(peers.map((peer) => play([peer], true)))
     const results = []
-    for (const { db, profile } of peers) {
+    for (const { db, profile, levelRoom } of peers) {
       const { player } = JSON.parse(await db.procedures.career(profile))
       assert(player.played && player.deals && player.xp)
       console.log(
@@ -95,7 +119,7 @@ export async function players(uri) {
         player.points,
         'points',
       )
-      results.push({ ...profile, token: db.token, points: player.points })
+      if (levelRoom) results.push({ ...profile, token: db.token, points: player.points, levelRoom })
     }
     return results.sort((a, b) => b.points - a.points)
   } finally {

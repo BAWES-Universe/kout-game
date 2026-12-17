@@ -1,46 +1,40 @@
+import { audio } from './audio'
 import { awardLine } from './career'
-import { icon, pip, portrait, reduced, seatName, t, team } from './design'
-import { insignia, type Mark } from './insignia'
-import type { Result, View } from './game/rules'
+import { ar, icon, mode, pip, portrait, reduced, seatName, t, team, tool } from './design'
+import { winner } from './game/rules'
+import { insignia } from './insignia'
+import { optionsBid } from './hud'
+import { deficit, moment, momentTitle, scene } from './moment'
+import { illuminate } from './sky'
 import type { Snapshot } from './session'
 import './result.css'
 
-function outcome(v: View, r: Result): Mark {
-  if (r.maker < 0) return 'pass'
-  if (v.reason === 'kout') return 'kout'
-  if (r.bid === 9 && r.made) return 'bawan'
-  return v.phase === 'end' ? 'finish' : 'round'
-}
-function headline(mark: Mark, win: boolean, r: Result) {
-  if (mark === 'pass') return t('Everyone passed', 'الكل طاف')
-  if (mark === 'kout') return win ? t('A shutout!', 'كوت!') : t('Shut out!', 'كوت علينا!')
-  if (mark === 'bawan') return win ? t('All nine!', 'باون!') : t('They took all nine', 'باون علينا!')
-  if (mark === 'finish') return win ? t('What a win!', 'كفو! فزنا!') : t('They beat us', 'خسرنا هالمرّة')
-  if (r.made) return win ? t('We made it!', 'يبنا طلبنا!') : t('They made it', 'يابوا طلبهم')
-  return win ? t('We stopped them!', 'كسرنا طلبهم!') : t('We fell short', 'كسروا طلبنا')
-}
-function reason(v: View, r: Result, win: boolean) {
-  if (!r.bid) return t('No points. New dealer.', 'ماكو نقاط، نوزّع من يديد')
-  if (v.reason === 'bawan')
-    return r.round === 1
-      ? t('First deal, instant win', 'من أول توزيعة، خلصت اللعبة')
-      : t('All nine wins the game', 'باون يخلّص اللعبة')
+function story(s: Snapshot, win: boolean) {
+  const v = s.view
+  const r = v.history.at(-1)!
+  if (r.maker < 0) return t('No points this deal', 'ماكو نقاط هالتوزيعة')
   const side = win ? t('for us', 'لنا') : t('for them', 'لهم')
-  const points = `<bdi dir="ltr">${r.points}</bdi>`
-  if (!r.made && r.points === 2 * r.bid) {
-    const doubled = `<bdi dir="ltr">${r.bid} × 2 = ${r.points}</bdi>`
-    return t(`Double ${side} · ${doubled}`, `دبل ${side} · ${doubled}`)
+  const who = `<bdi>${seatName(s, r.maker)}</bdi>`
+  const called = r.maker === v.seat ? t('You called', 'طلبت') : t(`${who} called`, `طلب ${who}`)
+  const taken = (r.made ? r.team : 1 - r.team) === v.seat % 2 ? t('We took', 'خذينا') : t('They took', 'خذوا')
+  const bid = `<div class="summary-bid"><span>${called}</span><b>${optionsBid(v, r.bid)} ${pip(r.trump!)}</b><i></i>${taken} <b>${r.won[r.maker % 2]}</b></div>`
+  const detail = () => {
+    if (v.reason === 'bawan')
+      return r.round === 1
+        ? t('Bawan on the first deal wins the game', 'باون من أول توزيعة، خلصت اللعبة!')
+        : t('Bawan wins the game', 'باون يخلّص اللعبة!')
+    if (!r.made && r.points === r.bid * 2)
+      return t(`Double ${side}`, `دبل ${side}`) + ` · <bdi dir="ltr">${r.bid} × 2 = ${r.points}</bdi>`
+    const why = r.made
+      ? r.bid === 9 || (v.options.old && r.bid === 8)
+        ? optionsBid(v, r.bid)
+        : t('Made it', win ? 'يبناه' : 'يابوه')
+      : r.malzoom && r.bid === 5
+        ? t('Malzoom', 'ملزوم')
+        : t('Stopped', 'انكسر الطلب')
+    return t(`${why} · ${r.points} points ${side}`, `${why} · ${r.points} ${side}`)
   }
-  const why = !r.made
-    ? r.malzoom && r.bid === 5
-      ? t('Forced five', 'ملزوم')
-      : t('Call stopped', 'انكسر الطلب')
-    : r.bid === 9
-      ? t('All nine', 'باون')
-      : v.options.old && r.bid === 8
-        ? t('All eight', 'كوت')
-        : t('Call made', 'نقاط الطلب')
-  return t(`${why} · ${points} points ${side}`, `${why} · ${points} ${side}`)
+  return `${bid}<div class="settlement ${win ? 'us' : 'them'}">${detail()}</div>`
 }
 
 export function celebration(s: Snapshot) {
@@ -49,59 +43,101 @@ export function celebration(s: Snapshot) {
     ours = v.seat % 2,
     win = r.team === ours
   const end = v.phase === 'end'
-  const mark = outcome(v, r)
+  const kind = moment(s)
+  const title = momentTitle(kind, win, optionsBid(v, r.bid))
+  const final = v.tricks.at(-1)
+  const hero = final ? winner(final, v.trump!) : -1
+  const level = s.reward && s.reward.level > s.reward.previousLevel
   const score = (side: number) => {
-    const teamPortraits = s.players
-      .filter((_, i) => i % 2 === side)
-      .map((p) => portrait(p.avatar))
+    const portraits = s.players
+      .map((p, i) =>
+        i % 2 === side ? `<span class="cast${i === hero ? ' star' : ''}">${portrait(p.avatar)}</span>` : '',
+      )
       .join('')
     return `<div class="result-team ${side === ours ? 'us' : 'them'} ${side === r.team ? 'earned' : ''}">
-      <div class="collective">${teamPortraits}</div>
-      <span>${team(side === ours)}</span>
+      <div class="collective">${portraits}</div>
+      <span>${team(side === ours)}${side === r.team ? ` <strong dir="ltr">+${r.points}</strong>` : ''}</span>
       <b>${v.scores[side]}</b>
-      ${side === r.team ? `<strong dir="ltr">+${r.points}</strong>` : ''}
     </div>`
   }
-  const who = `<bdi>${r.maker < 0 ? '' : seatName(s, r.maker)}</bdi>`
-  const won = r.won[r.team]
-  const called = r.maker === v.seat ? t('You called', 'طلبت') : t(`${who} called`, `طلب ${who}`)
-  const took = win ? t('We took', 'خذينا') : t('They took', 'خذوا')
-  const bid =
-    r.maker < 0
-      ? ''
-      : `<div class="summary-bid">${called} <b>${r.bid} ${pip(r.trump!)}</b> <i></i> ${took} <b>${won}</b></div>`
-  const detail = reason(v, r, win)
-  return `<div class="result ${win ? 'won' : 'lost'} ${mark}">
-    <div class="result-hero">
-      ${insignia(mark)}
-      <div class="result-eyebrow">${end ? t('Final score', 'النتيجة النهائية') : t('Deal ', 'توزيعة ') + r.round}</div>
-      <h1>${headline(mark, win, r)}</h1>
-    </div>
-    <div class="result-board">
-      <div class="result-score">${score(ours)}<span>–</span>${score(1 - ours)}</div>
-      <div class="result-story">${bid}<div class="settlement ${win ? 'us' : 'them'}">${detail}</div></div>
-      ${awardLine(s)}
-      <div class="result-buttons">
-        <button class="gold" data-do="${end ? 'again' : 'next'}">${end ? t('Play again', 'نلعب مرّة ثانية') : t('Next deal', 'وزّع')}${icon('ArrowRight')}</button>
-        <div>
-          <button data-do="scores">${icon('History')}${t('Details', 'التفاصيل')}</button>
-          ${end ? `<button data-do="home">${icon('House')}${t('Home', 'الرئيسية')}</button>` : ''}
+  const label =
+    kind === 'comeback'
+      ? t(`From ${deficit(s)} behind`, `عقب ما سبقونا بـ ${deficit(s)}`)
+      : end
+        ? win
+          ? t(kind === 'win' ? 'Final score' : 'Our match!', 'اللعبة لنا')
+          : t('Their match', 'اللعبة لهم')
+        : kind === 'pass'
+          ? t('New dealer', 'نوزّع من يديد')
+          : win
+            ? t('Our deal', 'هالتوزيعة لنا')
+            : t('Their deal', 'هالتوزيعة لهم')
+  const award = awardLine(s)
+  return `<div class="result ${win ? 'won' : 'lost'} ${kind}" data-moment="${kind}">
+      <div class="result-hero">
+        <img class="vista" alt="" src="${import.meta.env.BASE_URL}art/qaffal/${scene(kind)}.webp" fetchpriority="high">
+        <canvas aria-hidden="true"></canvas>
+        <div class="legend">
+          <h1 class="${title.length > (ar ? 10 : 13) ? 'long' : ''}">${title}</h1>
+          <div class="result-eyebrow"><i></i>${label}<i></i></div>
         </div>
       </div>
-    </div>
-  </div>`
+      <div class="result-board">
+        <div class="result-ribbon">${insignia(kind === 'kout' || kind === 'bawan' || kind === 'pass' ? kind : end ? 'finish' : 'round')}</div>
+        <div class="result-score">${score(ours)}<span class="versus" aria-hidden="true"><i></i></span>${score(1 - ours)}</div>
+        <div class="result-story">${story(s, win)}</div>
+        ${award ? `<div class="claim">${award}${level ? tool('share-level', 'Share2', t('Share level', 'شارك مستواك')) : ''}</div>` : ''}
+        <div class="result-buttons">
+          <button class="gold" data-do="${end ? 'again' : 'next'}">${end ? t('Play again', 'نلعب مرّة ثانية') : t('Next deal', 'وزّع')}${icon('ArrowRight')}</button>
+          ${kind !== 'pass' ? `<button class="send-result" data-do="share-moment">${icon('Share2')}${t('Share', 'شارك')}</button>` : ''}
+        </div>
+        <div class="result-links">
+          <button data-do="home">${icon('House')}${t('Home', 'الرئيسية')}</button>
+          <button data-do="scores">${icon('History')}${t('Score', 'النتيجة')}</button>
+          <button data-do="replay-moment">${icon('RotateCcw')}${t('Replay', 'إعادة')}</button>
+        </div>
+      </div>
+      <div class="result-tools">
+        ${tool('menu', 'Menu', t('Settings', 'الإعدادات'))}
+        <span>${mode(v.options)} · ${t('Deal ', 'توزيعة ') + v.round}</span>
+        ${tool('sound', audio.enabled ? 'Volume2' : 'VolumeX', audio.enabled ? t('Mute', 'سكّر الصوت') : t('Sound on', 'شغّل الصوت'))}
+      </div>
+    </div>`
 }
 
-export function showTally(root: HTMLElement, v: View) {
-  const number = root.querySelector('.result-team.earned b')
-  if (!number || reduced()) return
-  const r = v.history.at(-1)!
-  const start = performance.now() + 320
+// Enter once on settlement. Reactions and presence changes must not restart the show.
+export function showTally(root: HTMLElement, s: Snapshot) {
+  const stage = root.querySelector<HTMLElement>('.result')!
+  const kind = moment(s)
+  const number = stage.querySelector('.result-team.earned b')
+  if (reduced()) return
+  illuminate(stage.querySelector('canvas')!, kind)
+  if (!number) return
+  const v = s.view,
+    r = v.history.at(-1)!
+  const start = performance.now() + 330
   const step = (time: number) => {
     if (!number.isConnected) return
-    const elapsed = Math.max(0, Math.min(1, (time - start) / 600))
-    number.textContent = String(v.scores[r.team] - Math.round((1 - elapsed) ** 2 * r.points))
-    if (elapsed < 1) requestAnimationFrame(step)
+    const u = reduced() || document.hidden ? 1 : Math.max(0, Math.min(1, (time - start) / 615))
+    number.textContent = String(v.scores[r.team] - Math.round((1 - u) ** 3 * r.points))
+    if (u < 1) requestAnimationFrame(step)
   }
   step(start)
+}
+
+export function soundResult(s: Snapshot) {
+  const v = s.view,
+    r = v.history.at(-1)!
+  const kind = moment(s)
+  const won = r.team === v.seat % 2
+  const final = v.tricks.at(-1)
+  const lead = final ? winner(final, v.trump!) : v.seat
+  const voice =
+    kind === 'loss' ? (v.seat + 2) % v.options.players : kind === 'bawan' || kind === 'big' ? r.maker : lead
+  const pan = 0.62 * Math.sin(((voice - v.seat) * Math.PI * 2) / v.options.players)
+  audio.moment(kind, won, s.players[voice].avatar, pan)
+  if (r.points) audio.play('count', 0, 0.34)
+  const reward = s.reward
+  if (reward && (reward.achievements.length || reward.level > reward.previousLevel))
+    audio.play(reward.level > reward.previousLevel ? 'level' : 'award', 0, 1.42)
 }

@@ -5,28 +5,49 @@ import '@fontsource/cinzel/latin-700.css'
 import '@fontsource/cormorant-garamond/latin-700.css'
 import './style.css'
 import './panels.css'
-import { $, ar, icon, language, storage, t, toast } from './design'
+import { $, ar, guestName, language, storage, t, toast } from './design'
+import { moment } from './moment'
 import { audio } from './audio'
 import { dragToPlay } from './touch'
 import { observe, download } from './audit'
 import { defaults, type Action, type Options, type Suit } from './game/rules'
 import { solo } from './solo'
-import { enableEffects, locked, paint, resetTable, setCoach, updateClock, updateHeader } from './table'
+import {
+  enableEffects,
+  locked,
+  paint,
+  replayMoment,
+  resetTable,
+  setCoach,
+  updateClock,
+  updateHeader,
+} from './table'
 import * as panel from './panels'
 import { lobby, updateVisitor, welcome } from './lobby'
-import { cachedCareer, updateCareer, showCareer, badge } from './career'
+import { cachedCareer, updateCareer, showCareer, challenge } from './career'
 import type { Seating, Session, Snapshot } from './session'
 
 const dialog = panel.dialog
 const initialCode = new URL(location.href).searchParams.get('room')
 const base: Options = { ...defaults, timer: 0 }
-const guestId = 100 + Math.floor(Math.random() * 900)
-const guest = () => t('Guest ', 'ضيف ') + guestId
+const guestId = Number(storage.get('guest-seed')) || Math.ceil(Math.random() * 100000)
+storage.set('guest-seed', String(guestId))
 const profile = {
-  name: storage.get('name') || guest(),
+  name: storage.get('name') || '',
   avatar: Number(storage.get('avatar') || (initialCode ? 4 + Math.floor(Math.random() * 4) : 0)),
 }
 if (!Number.isInteger(profile.avatar) || profile.avatar < 0 || profile.avatar > 7) profile.avatar = 0
+const guest = (avatar = profile.avatar) => guestName(avatar, guestId)
+let automatic =
+  !profile.name || /^(Guest|ضيف) [0-9]{3}$/.test(profile.name) || storage.get('default-name') === 'yes'
+function suggestName() {
+  profile.name = guest()
+  if (storage.get('name')) {
+    storage.set('name', profile.name)
+    storage.set('default-name', 'yes')
+  }
+}
+if (automatic) suggestName()
 let ready = storage.get('ready') === 'true'
 let count: 4 | 6 = storage.get('count') === '6' ? 6 : 4
 let recent = storage.get('recent')
@@ -106,21 +127,45 @@ function openSolo(mode: 'new' | 'resume' | 'lesson' = 'new', tips = false) {
 function saveProfile() {
   const field = dialog.open ? dialog.querySelector<HTMLInputElement>('#name') : null
   if (!field) return
-  profile.name =
-    field.value
-      .replace(/[\p{Cc}\p{Cf}<>]/gu, '')
-      .trim()
-      .slice(0, 20) || profile.name
+  const value = field.value
+    .replace(/[\p{Cc}\p{Cf}<>]/gu, '')
+    .trim()
+    .slice(0, 20)
   const avatar = dialog.querySelector<HTMLElement>('[data-avatar][aria-pressed=true]')
   if (avatar) profile.avatar = Number(avatar.dataset.avatar)
+  automatic = !value || (automatic && !field.dataset.edited && (value === profile.name || value === guest()))
+  profile.name = automatic ? guest() : value
+  storage.set('default-name', automatic ? 'yes' : 'no')
   ready = true
   storage.set('ready', 'true')
   storage.set('name', profile.name)
   storage.set('avatar', String(profile.avatar))
   if (!state) updateVisitor(profile, ready, cachedCareer())
 }
-async function online(code: string | null, ranked = false) {
-  saveProfile()
+// A mobile browser may freeze a half-open socket without firing a close
+// event. On a long sleep or bfcache restore, reacquire only the owned seat.
+// Keep the SDK's normal retry path for brief interruptions.
+let backgrounded: number | undefined
+function wake(restored: boolean) {
+  if (document.hidden) return
+  const stale = backgrounded !== undefined && Date.now() - backgrounded > 30000
+  backgrounded = undefined
+  if (!state?.code || !session || state.view.phase === 'end' || status === 'connecting') return
+  if (!restored && !stale && status !== 'lost') return
+  void online(state.code, false, true)
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) backgrounded = Date.now()
+  else wake(false)
+})
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) wake(true)
+})
+window.addEventListener('online', () => wake(false))
+
+async function online(code: string | null, ranked = false, restoring = false) {
+  if (!restoring) saveProfile()
+  status = 'connecting'
   panel.waiting()
   const oldSession = session
   let started = false
@@ -134,9 +179,11 @@ async function online(code: string | null, ranked = false) {
         if (!started) {
           started = true
           oldSession?.close()
-          beginTable(false)
-          audio.play('join')
-          audio.say('welcome', profile.avatar)
+          if (!restoring) {
+            beginTable(false)
+            audio.play('join')
+            audio.say('welcome', profile.avatar)
+          }
         }
         receive(s)
       },
@@ -146,6 +193,7 @@ async function online(code: string | null, ranked = false) {
         status = next
       },
       ranked,
+      restoring,
     )
     session = current
     if (!state?.code) throw new Error('Missing room')
@@ -154,9 +202,14 @@ async function online(code: string | null, ranked = false) {
     history.replaceState(null, '', panel.urlFor(state.code))
     if (state.lobby) return
     dialog.close()
-    if (!state.ranked) toast(t('You’re in!', 'حيّاك بالديوانية'))
+    if (restoring) toast(t('Back at the table', 'ردّيت لطاولتك'))
+    else if (!state.ranked) toast(t('You’re in!', 'حيّاك بالديوانية'))
   } catch (error) {
     status = 'connected'
+    if (restoring) {
+      // Keep the saved code for the next resume if the network is still down.
+      home()
+    }
     const reason = String(error)
     if (ranked && reason.includes('Challenge closed')) {
       if (code === recent) setRecent(null)
@@ -175,16 +228,21 @@ async function online(code: string | null, ranked = false) {
       setRecent(null)
       if (!state) paintHome()
     }
-    const problem = started
-      ? t('The game has started. Join your friends next game.', 'بلّشوا اللعب. دش معاهم اللعبة الياية.')
-      : reason.includes('Table full')
-      ? t('All seats are taken.', 'الطاولة فل، ما بقى مكان.')
-      : missing
-        ? t('Check the code. This table may have closed.', 'تأكّد من الرمز، يمكن سكّروا الطاولة.')
-        : t(
-            'We couldn’t connect. Try again or play a practice game.',
-            'ما قدرنا نتّصل. جرّب مرّة ثانية أو العب بروحك.',
-          )
+    const problem = reason.includes('Too many invites')
+      ? t(
+          'A few too many tries. Give it a minute, then check the code.',
+          'جرّبت وايد. نطر دقيقة وتأكد من الرمز.',
+        )
+      : started
+        ? t('The game has started. Join your friends next game.', 'بلّشوا اللعب. دش معاهم اللعبة الياية.')
+        : reason.includes('Table full')
+          ? t('All seats are taken.', 'الطاولة فل، ما بقى مكان.')
+          : missing
+            ? t('Check the code. This table may have closed.', 'تأكّد من الرمز، يمكن سكّروا الطاولة.')
+            : t(
+                'We couldn’t connect. Try again or play a practice game.',
+                'ما قدرنا نتّصل. جرّب مرّة ثانية أو العب بروحك.',
+              )
     retry = () => {
       if (code && missing) panel.join(profile, code)
       else void online(code, ranked)
@@ -224,44 +282,10 @@ function showSetup(friends: boolean) {
   saveProfile()
   panel.setup(settings, profile, friends)
 }
-function challenge() {
-  const previous = cachedCareer()
-  const label = (active: boolean) =>
-    active ? t('Continue challenge', 'كمّل التحدّي') : t('Take the challenge', 'قدّها!')
-  panel.display(
-    'challenge',
-    t('Ranked challenge', 'تحدّي الصدارة'),
-    `<div class="challenge">
-    ${badge(previous?.player.level || 1)}
-    <h3>${t('Bo 4 · First to 31', 'بو أربعة · لي 31')}</h3>
-    <p>${t('Team up with an expert against two more. Each win in your first five deals of the day earns 10 ranking points.', 'معاك لعيب وضدّكم لعيبين من العيار الثقيل. كل توزيعة تفوز فيها من أول خمس باليوم تعطيك 10 نقاط للصدارة.')}</p>
-    <small id="allowance">${t('New deals at midnight in Kuwait', 'تتجدّد الفرص الساعة 12 بالليل بتوقيت الكويت')}</small>
-    <button class="gold" data-do="start-ranked" disabled>${t('Just a moment…', 'لحظة…')}</button>
-    <button class="quiet-button" data-do="leaders">${icon('Medal')}${t('Rankings', 'شوف الترتيب')}</button></div>`,
-  )
-  const button = dialog.querySelector<HTMLButtonElement>('[data-do=start-ranked]')!
-  void updateCareer(profile).then((data) => {
-    if (!button.isConnected || !dialog.open || dialog.dataset.id !== 'challenge') return
-    button.disabled = false
-    if (!data) {
-      button.dataset.do = 'ranked'
-      button.textContent = t('Try again', 'جرّب مرّة ثانية')
-      return
-    }
-    button.dataset.match = data.active ?? ''
-    button.textContent = label(!!data.active)
-    $('allowance').textContent = data.remaining
-      ? t(`${data.remaining} of 5 scoring deals left today`, `باقي لك ${data.remaining} من 5 فرص اليوم`)
-      : t(
-          'New deals earn XP only until midnight in Kuwait',
-          'التوزيعات اليديدة عليها خبرة بس لي الساعة 12 بالليل بتوقيت الكويت',
-        )
-  })
-}
 function switchLanguage() {
   language(!ar)
   audio.languageChanged()
-  if (!ready && !storage.get('name')) profile.name = guest()
+  if (automatic) suggestName()
   if (state?.lobby) panel.share(state, true)
   else if (state) paint(state, true)
   else paintHome()
@@ -281,11 +305,19 @@ async function handle(action: string, match?: string) {
       welcome(profile, intent, ready)
       break
     case 'link-language': {
-      const name = dialog.querySelector<HTMLInputElement>('#name')!.value
+      const field = dialog.querySelector<HTMLInputElement>('#name')!
+      const name = field.value
       const avatar = dialog.querySelector<HTMLElement>('[data-avatar][aria-pressed=true]')!.dataset.avatar
+      const useNewName = automatic && !field.dataset.edited && name === guest(Number(avatar))
       switchLanguage()
-      welcome({ ...profile, avatar: Number(avatar) }, 'link', ready)
-      dialog.querySelector<HTMLInputElement>('#name')!.value = name
+      welcome(
+        { ...profile, avatar: Number(avatar), name: automatic ? guest(Number(avatar)) : profile.name },
+        'link',
+        ready,
+      )
+      const next = dialog.querySelector<HTMLInputElement>('#name')!
+      next.value = useNewName ? guest(Number(avatar)) : name
+      if (field.dataset.edited) next.dataset.edited = 'true'
       break
     }
     case 'welcome': {
@@ -330,7 +362,7 @@ async function handle(action: string, match?: string) {
       showCareer(profile, 'overall')
       break
     case 'ranked':
-      challenge()
+      challenge(profile)
       break
     case 'start-ranked':
       await online(match || null, true)
@@ -371,9 +403,10 @@ async function handle(action: string, match?: string) {
       break
     case 'sound':
       audio.setEnabled(!audio.enabled)
-      if (state) updateHeader(state)
+      if (state && ['end', 'round'].includes(state.view.phase)) paint(state, true)
+      else if (state) updateHeader(state)
       else paintHome()
-      if (dialog.open) panel.menu(state, profile)
+      if (dialog.open && !state?.lobby) panel.menu(state, profile)
       break
     case 'new':
       settings = state ? { ...state.view.options } : { ...base, players: count }
@@ -431,6 +464,22 @@ async function handle(action: string, match?: string) {
       if (state?.code && !state.ranked)
         await navigator.share({ title: t('Kout', 'كوت'), url: panel.urlFor(state.code) }).catch(() => {})
       break
+    case 'replay-moment':
+      replayMoment()
+      break
+    case 'share-moment':
+    case 'share-level': {
+      const snapshot = state
+      if (!snapshot || !['round', 'end'].includes(snapshot.view.phase)) break
+      try {
+        const { openMoment } = await import('./shareMoments')
+        if (state?.view.commitment === snapshot.view.commitment && state?.view.round === snapshot.view.round)
+          await openMoment(snapshot, moment(snapshot), action === 'share-level')
+      } catch {
+        toast(t('Couldn’t open the card. Try again.', 'ما فتح الكرت، جرّب مرّة ثانية.'))
+      }
+      break
+    }
     case 'scores':
       if (state) panel.scores(state)
       break
@@ -530,6 +579,14 @@ document.addEventListener('click', async (event) => {
     showSetup(dialog.dataset.id === 'invite')
   }
   if (d.avatar) {
+    const field = dialog.querySelector<HTMLInputElement>('#name')
+    const selected = dialog.querySelector<HTMLElement>('[data-avatar][aria-pressed=true]')
+    if (field && automatic) {
+      const next = guest(Number(d.avatar))
+      if (!field.dataset.edited && selected && field.value === guest(Number(selected.dataset.avatar)))
+        field.value = next
+      field.placeholder = next
+    }
     document.querySelectorAll('.profiles button').forEach((el) => {
       el.classList.toggle('selected', el === button)
       el.setAttribute('aria-pressed', String(el === button))
@@ -547,6 +604,11 @@ document.addEventListener('click', async (event) => {
 dragToPlay($('hand'), (card) => void act({ type: 'play', card }))
 setInterval(updateClock, 250)
 
+// An intentional name can be identical to a suggestion. Keep it verbatim
+// across avatar changes, language switches and saving the profile.
+dialog.addEventListener('input', (e) => {
+  if (e.target instanceof HTMLInputElement && e.target.id === 'name') e.target.dataset.edited = 'true'
+})
 dialog.addEventListener('keydown', (e) => {
   if (
     dialog.dataset.id === 'welcome' &&

@@ -135,11 +135,19 @@ body:not(.at-home) #lobby {
   font-size: 17px;
 }
 .gilt-face {
+  position: relative;
   padding: 2px;
   background: var(--face-gold);
   width: 51px;
   border-radius: 50%;
   flex: none;
+}
+.gilt-face .career-medal {
+  position: absolute;
+  width: 52%;
+  height: auto;
+  bottom: -8%;
+  right: -10%;
 }
 #visitor > span:last-child {
   display: grid;
@@ -371,6 +379,16 @@ body:not(.at-home) #lobby {
     0 3px #330c17,
     0 5px 15px #0015107d;
 }
+.alternates button > span:has(.cr-fives) {
+  display: grid;
+  justify-items: center;
+  line-height: 1.35;
+  font-size: 0.94em;
+}
+.alternates .cr-fives {
+  font-size: 10px;
+  margin: 0.3em auto;
+}
 .alternates svg {
   color: #f8d68e;
   fill: #f5c36725;
@@ -525,8 +543,9 @@ body:not(.at-home) #lobby {
   }
 }
 @media (max-width: 360px) {
-  #visitor bdi {
-    max-width: 22vw;
+  #visitor[data-do='identity'] bdi {
+    font-size: 13px;
+    max-width: 26vw;
   }
   #visitor small {
     display: none;
@@ -732,24 +751,6 @@ body:not(.at-home) #lobby {
 .quiet #lobby *,
 .quiet #lobby *::after {
   animation: none !important;
-}
-
-.challenge {
-  text-align: center;
-}
-.challenge > svg {
-  width: 108px;
-  height: 108px;
-  display: block;
-  margin: 0 auto;
-}
-.challenge h3 {
-  margin: 0.5em auto;
-}
-.challenge small {
-  display: block;
-  color: #f8db9f;
-  margin: 1em 0 1.4em;
 }
 
 .choose-face:lang(ar) .gold svg {

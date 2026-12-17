@@ -19,6 +19,8 @@ export interface Snapshot {
   host?: number
   swap?: { from: number; to: number }
   reward?: Reward // current deal only
+  /** Only the authenticated seat sees its own progress. */
+  progress?: { level: number; xp: number; remaining: number; points: number; scoring?: boolean }
   reaction: { seat: number; id: number; at: number } | null // id 0..7, Unix ms
 }
 export type Seating = { type: 'sit'; seat: number } | { type: 'start' | 'decline' | 'leave' }
