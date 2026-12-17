@@ -1,0 +1,140 @@
+[
+  {
+    "language": "ar",
+    "engine": "MiniBrowser",
+    "version": "2.52.6",
+    "platform": "linux",
+    "screenshots": [
+      {
+        "filename": "ar-title.webp",
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "documentHeight": 844
+      },
+      {
+        "filename": "ar-welcome.webp",
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "documentHeight": 844
+      },
+      {
+        "filename": "ar-deal.webp",
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "documentHeight": 844
+      },
+      {
+        "filename": "ar-table.webp",
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "documentHeight": 844
+      },
+      {
+        "filename": "ar-landscape.webp",
+        "width": 844,
+        "height": 390,
+        "documentWidth": 844,
+        "documentHeight": 390
+      },
+      {
+        "filename": "ar-scores.webp",
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "documentHeight": 844
+      },
+      {
+        "filename": "ar-resume.webp",
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "documentHeight": 844
+      }
+    ],
+    "events": [
+      "[data-bid=\"6\"]:enabled",
+      "[data-trump]",
+      "play",
+      "played JS by drag",
+      "play",
+      "played JB by tap",
+      "resumed"
+    ],
+    "errors": [],
+    "webgl2": true,
+    "audio": true
+  },
+  {
+    "language": "en",
+    "engine": "MiniBrowser",
+    "version": "2.52.6",
+    "platform": "linux",
+    "screenshots": [
+      {
+        "filename": "en-title.webp",
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "documentHeight": 844
+      },
+      {
+        "filename": "en-welcome.webp",
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "documentHeight": 844
+      },
+      {
+        "filename": "en-deal.webp",
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "documentHeight": 844
+      },
+      {
+        "filename": "en-table.webp",
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "documentHeight": 844
+      },
+      {
+        "filename": "en-landscape.webp",
+        "width": 844,
+        "height": 390,
+        "documentWidth": 844,
+        "documentHeight": 390
+      },
+      {
+        "filename": "en-scores.webp",
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "documentHeight": 844
+      },
+      {
+        "filename": "en-resume.webp",
+        "width": 390,
+        "height": 844,
+        "documentWidth": 390,
+        "documentHeight": 844
+      }
+    ],
+    "events": [
+      "[data-bid=\"6\"]:enabled",
+      "[data-trump]",
+      "play",
+      "played 6S by drag",
+      "play",
+      "played AH by tap",
+      "resumed"
+    ],
+    "errors": [],
+    "webgl2": true,
+    "audio": true
+  }
+]

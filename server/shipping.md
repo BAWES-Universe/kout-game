@@ -8,6 +8,39 @@ the server publish step alone. Pull requests and browser builds do not need
 this token. The deployment never reads, sends or rotates the database's
 stored deal key.
 
+## What runs
+
+[Ship Kout](../.github/workflows/pages.yml) runs on every push to
+`feat/integration`. It calls the entire [CI workflow](../.github/workflows/verify.yml)
+on that commit, including the populated upgrade rehearsal. Pull requests
+run those same checks without deploying. GitHub serializes production runs.
+If multiple changes arrive together, the newest pending run includes earlier
+merges. A branch-tip check prevents an old run publishing over a later release.
+
+1. Verify rules, types, lint, server, recovery, mobile interaction and real gameplay.
+2. Confirm the checkout is still at the integration tip and run the migration
+   gate in a separate job. Only its publish step sees the publisher credential.
+3. After Maincloud confirms the update, build the static website from the
+   same commit, pointing at `https://maincloud.spacetimedb.com` and
+   `kout-diwaniya`. Upload only `dist/` as the Pages artifact.
+4. Check the tip again. GitHub Pages deploys the artifact in the
+   `github-pages` environment. The run summary links
+   [kout.bawes.net](https://kout.bawes.net/) and records each outcome.
+
+Keep GitHub Pages configured for **GitHub Actions** with the domain
+`kout.bawes.net` and allow `feat/integration` in the Pages environment.
+A required reviewer there would pause automatic delivery.
+
+### Emergency from GitHub Mobile
+
+Open the repository, choose **Actions → Ship Kout → Run workflow**, select
+**feat/integration** and tap **Run**. No fields to fill in and no server to
+choose. If the app does not show dispatch, open the **latest integration**
+run and choose **Re-run all jobs**, or open
+[Ship Kout in the phone browser](https://github.com/BAWES-Universe/kout-game/actions/workflows/pages.yml)
+and use **Run workflow**. A new run always repeats the checks. Do not replay
+the old **Publish reviewed client** workflow from the run history.
+
 ## One-time publisher setup
 
 Use a private terminal and the **BAWES account with update access to
@@ -76,6 +109,12 @@ manual migration, major upgrade, client break or other plan stops delivery.
 A new additive schema change needs review and a new tested plan. Even a
 cosmetic change in the host's plan format can stop publication.
 
+An older Diwaniya database needs a separate cutover review. Its migration
+would also create `member` and `competitor`. Its old website cannot start
+sealed lobbies or use five-character invitations. The gate deliberately
+blocks this unreviewed source version. Do not broaden the allowlist to
+unblock a run. Rehearse the required compatibility change and obtain review.
+
 Before updating, the script confirms the identity again and compares a
 second approval and migration token. It sends the same bytes to that
 identity with the server's `Compatible` policy and no data reset or
@@ -95,6 +134,13 @@ loopback database, starts real games, applies the same gate, attempts a
 blocked downgrade and checks a repeat publish. It reopens the original
 hands, verifies the match and checks member and challenge data. No Maincloud
 credential is required.
+
+A Danah client can still enter an open table during the rollout. The
+legacy reducer uses the same invite limiter. Failed new invites on that
+client time out because it has no procedure return value. Current clients
+get a localized failure or cooldown. Both versions can recover owned seats.
+An old page left open across releases should be refreshed to load the new
+client and its assets.
 
 On failure read the Actions step summary. It uses fixed messages and omits
 remote response bodies and credentials. If a request timed out or the final
