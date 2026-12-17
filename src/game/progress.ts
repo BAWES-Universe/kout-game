@@ -49,6 +49,7 @@ export interface Reward {
 }
 
 export const dailyDeals = 5
+export const dailyWinPoints = 10
 export const levelSize = 100
 
 export function freshStats({ name, avatar }: Profile): Stats {

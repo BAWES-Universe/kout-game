@@ -15,6 +15,7 @@ export function connect(
   onState: (snapshot: Snapshot) => void,
   onStatus: StatusHandler,
   ranked = false,
+  restoring = false,
 ): Promise<Session> {
   const invite = code?.trim().toUpperCase() ?? ''
   // Friends share five characters. Keep existing seats and ranked resumes reachable.
@@ -62,10 +63,18 @@ export function connect(
       }
       onState(snapshot)
     }
-    const enter = (db: DbConnection) => db.reducers.enter({
-      // A reconnect may need to recover the final result after settlement.
-      code: room, options: ranked && !ready ? 'ranked' : JSON.stringify(options), name: profile.name, avatar: profile.avatar,
-    })
+    async function enter(db: DbConnection) {
+      // Expected invite failures must commit so reconnecting cannot reset the limit.
+      if (!ranked && room.length === 5 && !ready && !restoring) {
+        const error = await db.procedures.join({ code: room, name: profile.name, avatar: profile.avatar })
+        if (error) throw new Error(error)
+        return
+      }
+      // On reconnect only recover our seat, including the final settled hand.
+      await db.reducers.enter({
+        code: room, options: ranked && !ready ? 'ranked' : (ready || restoring) ? 'resume' : JSON.stringify(options), name: profile.name, avatar: profile.avatar,
+      })
+    }
     const connection = DbConnection.builder()
       .withUri(uri)
       .withDatabaseName(database)

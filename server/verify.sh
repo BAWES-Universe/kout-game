@@ -3,31 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-root="$PWD"
-version=2.18.0
-tool_dir="$root/artifacts/spacetime-$version"
-mkdir -p "$tool_dir"
-if command -v spacetime >/dev/null && spacetime --version | grep -q "tool version $version;"; then
-  cli="$(command -v spacetime)"
-  # Prefer the real CLI over a version selector that reads the user's home.
-  installed=$("$cli" --version | sed -n 's/^spacetime Path: //p')
-  if [[ -x "$installed" ]]; then cli="$installed"; fi
-else
-  if [[ "$(uname -sm)" != 'Linux x86_64' ]]; then
-    echo "Install SpacetimeDB $version before running this script" >&2
-    exit 1
-  fi
-  archive="$tool_dir/spacetime.tar.gz"
-  if [[ ! -f "$archive" ]]; then
-    curl --retry 3 --fail --location --silent --show-error --remove-on-error \
-      "https://github.com/clockworklabs/SpacetimeDB/releases/download/v$version/spacetime-x86_64-unknown-linux-gnu.tar.gz" \
-      -o "$archive"
-  fi
-  echo "e793d1e01012c16d44bc71f0245afc95bb6a1f7812a8994284cbe2cd1ac821e5  $archive" | sha256sum --check
-  tar xzf "$archive" -C "$tool_dir"
-  cli="$tool_dir/spacetimedb-cli"
-fi
-
+source server/cli.sh
 tmp=$(mktemp -d "$tool_dir/run.XXXXXXXX")
 function finish_test() {
   if [[ -n "${server_pid:-}" ]]; then
@@ -40,10 +16,10 @@ trap finish_test EXIT
 # Disposable auth and database. Neither real developer credentials nor a real
 # Maincloud endpoint should participate in CI or local preview.
 export HOME="$tmp" XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data"
-unset SPACETIME_TOKEN
+unset SPACETIME_TOKEN SPACETIMEDB_TOKEN KOUT_DEAL_KEY
 
 node_modules/.bin/tsc -p server
-node_modules/.bin/eslint server/src server/smoke.ts
+node_modules/.bin/eslint server/src server/smoke.ts server/ship*.mjs
 "$cli" build -p server
 "$cli" generate --lang typescript -j server/dist/bundle.js -o "$tmp/bindings" --yes
 diff -ru src/online/bindings "$tmp/bindings"
@@ -74,9 +50,18 @@ if ! kill -0 "$server_pid" || ! curl -fsS --max-time 1 "$url/v1/ping" >/dev/null
   tail -n 20 "$tmp/server.log" >&2
   exit 1
 fi
-KOUT_DEAL_KEY=$(openssl rand -hex 32) "$cli" publish -s "$url" -j server/dist/bundle.js --yes=skip-login "$database"
+bundle=server/dist/bundle.js
+if [[ "${1:-}" == --upgrade ]]; then
+  # Compile the actual Danah sources in isolation without moving HEAD.
+  previous=f70028e5626c4d511784ecc3821d55c0c376c30a
+  mkdir "$tmp/danah"
+  git archive "$previous" server src/game src/session.ts | tar xf - -C "$tmp/danah"
+  "$cli" build -p "$tmp/danah/server"
+  bundle="$tmp/danah/server/dist/bundle.js"
+fi
+KOUT_DEAL_KEY=$(openssl rand -hex 32) "$cli" publish -s "$url" -j "$bundle" --yes=skip-login "$database"
 if [[ "$database" == kout-smoke ]]; then
-  node_modules/.bin/tsx server/smoke.ts "$url"
+  KOUT_TEST_CLI="$cli" KOUT_TEST_BASELINE="$bundle" node_modules/.bin/tsx server/smoke.ts "$url" "${1:-}"
 else
   echo "Ready on $url. Run npm run dev in another terminal. Ctrl-C stops this disposable server."
   wait "$server_pid"
