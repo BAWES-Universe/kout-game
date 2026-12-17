@@ -1,0 +1,9 @@
+✓ Four disjoint hands. SQL and WS isolate each caller. Unseated identity sees no rows.
+✓ Server match, revisions, bids, ownership, reactions and seed replay verified for each seat.
+✓ Old Kout allows four seats and rejects six.
+✓ Bo 6 scheduled hard bot made a legal bid.
+✓ Human timeout automatically played by server.
+✓ Identity restored the same chair, cards and original deadline.
+✓ Phone joined the desktop invite, replacing a bot with a distinct nine-card hand.
+✓ Reload preserved the seat and cards. Both players saw the guest’s reaction.
+✓ Both scoreboards agree on the commitment, card order and trick winner.
