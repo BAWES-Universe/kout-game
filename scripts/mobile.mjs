@@ -56,11 +56,33 @@ async function handset(browser, url) {
     JSON.stringify({ options, seed, commitment, log: [], announcing: true }),
   )
   await page.reload()
+  // WebKit can finish processing the tap after the entire sweep on a
+  // busy runner. Observe the actual DOM insertion before sending that tap.
+  await page.evaluate(() => {
+    window.hamamAppearance = new Promise(resolve => {
+      const observer = new MutationObserver(() => {
+        const title = document.querySelector('#actions.hamam .hamam-title')
+        if (!title) return
+        observer.disconnect()
+        resolve({
+          title: title.textContent,
+          controls: document.querySelectorAll('#hand .card, [data-bid]').length,
+          animation: getComputedStyle(document.querySelector('.pigeon')).animationName,
+        })
+      })
+      observer.observe(document.querySelector('#actions'), { childList: true })
+      setTimeout(() => {
+        observer.disconnect()
+        resolve(null)
+      }, 15000)
+    })
+  })
   await tap('#lobby [data-do=resume]')
-  await find('#actions.hamam').waitFor()
-  assert.match(await find('.hamam-title').textContent(), /حمام!×3/)
-  assert.equal(await find('#hand .card, [data-bid]').count(), 0)
-  assert.equal(await find('.pigeon').evaluate(el => getComputedStyle(el).animationName), 'none')
+  assert.deepEqual(await page.evaluate(() => window.hamamAppearance), {
+    title: 'حمام!×3',
+    controls: 0,
+    animation: 'none',
+  })
   await find('#hand .card').nth(8).waitFor()
   await tap('#topbar [data-do=menu]')
   await tap('#dialog [data-do=rules]')
