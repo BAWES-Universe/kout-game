@@ -2,7 +2,7 @@
 
 **حيّاك بديوانية كوت.** اختار بو أربعة أو بو ستة والعب الحين. تبي تتعلّم؟ اضغط **علّمني**. تبي تعزم ربعك؟ افتح طاولة ودز لهم الرابط أو خلّهم يصوّرون الرمز. اختاروا أماكنكم قبل لا تبلّشون.
 
-**Danah** opens on Kuwait Bay in Arabic. **English** switches the whole experience. Pick Bo 4 or Bo 6, tap **Play now**, choose your name and portrait and play a free practice hand. Leave first-hand tips on for a suggested call, suit and card. You can dismiss them at any time. **Learn to play** brings them back. The sliders open Old Kout, difficulty and house rules.
+**Danah** opens on Kuwait Bay in Arabic. **English** switches the whole experience from the title screen, invitation or waiting room. The table menu also has a language switch. Danah opens in Arabic even if Diwaniya saved a browser locale, then remembers your choice. Pick Bo 4 or Bo 6, tap **Play now**, choose your name and portrait and play a free practice hand. Leave first-hand tips on for a suggested call, suit and card. You can dismiss them at any time. **Learn to play** brings them back. The sliders open Old Kout, difficulty and house rules.
 
 ![Danah · كوت](docs/evidence/danah/after/ar-desktop/home.webp)
 

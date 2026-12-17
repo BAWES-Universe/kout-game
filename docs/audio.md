@@ -1,10 +1,10 @@
 # Sound of the diwaniya
 
-Kuwaiti voices and the playing-card recording were generated with [ElevenLabs](https://elevenlabs.io) for Diwaniya. The two speakers are synthetic. Danah adds original instrumental music and sound effects made with audio synthesis. No new voice generation was needed. All audio plays locally from six MP3 files under [public/sound](../public/sound). Gameplay sends no audio or player text to a speech service.
+Kuwaiti voices and the playing-card recording were generated with [ElevenLabs](https://elevenlabs.io) for Diwaniya. The two speakers are synthetic. Danah adds original instrumental music and sound effects made with audio synthesis. Abu Saqr and Maryam recorded new synthetic calls for حاس and كلفس via ElevenLabs. [Hear all four suits](evidence/danah/watch/suits.mp3) in both voices. All audio plays locally from six MP3 files under [public/sound](../public/sound). Gameplay sends no audio or player text to a speech service.
 
 ## Listening guide
 
-Tap a portrait or open a menu on the title screen to start the music. The first gesture unlocks browser audio. The title melody gives way to a quieter arrangement as you take your seat. If a link lands you mid-deal, the game skips any cards already dealt. A soft double chime marks your turn. The position of a bid, chip or card follows that player's seat. Play with headphones to hear the pan, or on a phone speaker to check the mono mix.
+Tap a portrait or open a menu on the title screen to start the music. The first gesture unlocks browser audio. The title melody gives way to a quieter arrangement as you take your seat. If you reconnect mid-deal, the game skips any cards already dealt. A soft double chime marks your turn. The position of a bid, chip or card follows that player's seat. Play with headphones to hear the pan, or on a phone speaker to check the mono mix.
 
 | File | Length | What to listen for |
 | --- | ---: | --- |
@@ -36,7 +36,7 @@ The short gestures share the title theme's tuning. The score opens with a swipe 
 | Welcome | هلا والله |
 | Taf, Bab, 6–8, Bawan | طاف · باب · ستّة · سبعة · ثمانية · باون |
 | Forced bid | ملزوم |
-| Spades, hearts, diamonds, clubs | سبيت · هاص · ديمن · شيريا |
+| Spades, hearts, diamonds, clubs | سبيت · حاس · ديمن · كلفس |
 | Kout | كوت |
 | Reactions | كفو والله · ضحكة · نار · قهوة؟ · أشوفك · آخ · يعطيك العافية · يلا |
 
@@ -48,10 +48,12 @@ The voice files were split at quiet gaps, high-pass filtered, leveled and given 
 
 | Source | Voice ID | Generation ID | Use |
 | --- | --- | --- | --- |
-| Abu Saqr – Kuwait, Eleven v4 | `KylrHp6ZWnFm3rme6tlU` | `TdYl1pJGv5UrVizabdeU` | Calls, kafu, room |
-| Maryam – Kuwaiti Soft & Storytelling, Eleven v4 | `3AH0h1SXwwhE8vUUWuQW` | `rqLAjvTzUMbjLu7jpsoW` | Calls, kafu, room |
+| Abu Saqr – Kuwait, Eleven v4 | `KylrHp6ZWnFm3rme6tlU` | `TdYl1pJGv5UrVizabdeU` | Original calls, kafu, room |
+| Maryam – Kuwaiti Soft & Storytelling, Eleven v4 | `3AH0h1SXwwhE8vUUWuQW` | `rqLAjvTzUMbjLu7jpsoW` | Original calls, kafu, room |
 | Abu Saqr – Kuwait, Eleven v4 | `KylrHp6ZWnFm3rme6tlU` | `QQ39cgDpcB828cusdJeO` | Other seven reactions |
 | Maryam – Kuwaiti Soft & Storytelling, Eleven v4 | `3AH0h1SXwwhE8vUUWuQW` | `EyNziQE4pw9nv3qqwlws` | Other seven reactions |
+| Abu Saqr – Kuwait, Eleven v4 | `KylrHp6ZWnFm3rme6tlU` | `DHEWnC9HHLChkWOYIyfR` | Danah hearts and clubs |
+| Maryam – Kuwaiti Soft & Storytelling, Eleven v4 | `3AH0h1SXwwhE8vUUWuQW` | `IGq5ICNP84nhsmC5Jk11` | Danah hearts and clubs |
 | ElevenLabs Sound Effects v2 | — | `HwPcZ21wAwkZNgmtf2mL` | Card foley |
 
 **Release licensing.** The account's plan at generation time has not been verified. ElevenLabs free-plan output is for noncommercial use and requires attribution. Keep the elevenlabs.io credit visible. Before commercial distribution, verify the rights for those generations under the applicable [ElevenLabs terms](https://elevenlabs.io/terms-of-use), or replace the affected recordings with cleared takes. Free gameplay alone does not establish noncommercial status.

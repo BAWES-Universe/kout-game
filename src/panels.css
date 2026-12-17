@@ -110,6 +110,18 @@ dialog::backdrop {
     serif;
   padding-bottom: 0.23em;
 }
+.room-language {
+  flex: none;
+  margin-inline-start: auto;
+  min-height: 42px;
+  padding-inline: 14px;
+  color: var(--washed);
+  border: 1px solid #deb46f66;
+  border-radius: 24px;
+  background: #07182075;
+  font-weight: 600;
+  font-size: 14px;
+}
 .dialog-head .icon {
   margin-inline-start: auto;
   margin-inline-end: -7px;

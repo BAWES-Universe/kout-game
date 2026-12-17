@@ -6,10 +6,14 @@
 
 ## Watch with sound
 
+[See both phones together](watch/seats.mp4) · Hamad follows the QR link on the left and switches to English. Khalid stays in Arabic on the right. Hamad moves to Khalid’s team, the two exchange seats by consent and Khalid starts the game. Each phone shows a different hand. The audio is from Khalid’s phone.
+
+[Listen to both voices](watch/suits.mp3) calling سبيت، حاس، ديمن، كلفس. Compare the [Arabic suit picker](after/ar-phone/trump.webp) with [English](after/en-phone/trump.webp).
+
 | Session | Opening | Call | Play | Recording |
 | --- | --- | --- | --- | --- |
-| العربية · بو ستة · 390 × 844 | [البداية](watch/phone-ar-title.png) | [الطلب](watch/phone-ar-bid.png) | [اللمّة](watch/phone-ar-play.png) | [28 ثانية](watch/phone-ar.mp4) |
-| العربية · بو أربعة · 1440 × 900 | [البداية](watch/desktop-ar-title.png) | [الطلب](watch/desktop-ar-bid.png) | [اللمّة](watch/desktop-ar-play.png) | [25 ثانية](watch/desktop-ar.mp4) |
+| العربية · بو ستة · 390 × 844 | [البداية](watch/phone-ar-title.png) | [الطلب](watch/phone-ar-bid.png) | [اللمّة](watch/phone-ar-play.png) | [31 ثانية](watch/phone-ar.mp4) |
+| العربية · بو أربعة · 1440 × 900 | [البداية](watch/desktop-ar-title.png) | [الطلب](watch/desktop-ar-bid.png) | [اللمّة](watch/desktop-ar-play.png) | [26 ثانية](watch/desktop-ar.mp4) |
 | English · Bo 4 · 390 × 844 | [Title](watch/phone-title.png) | [Call](watch/phone-bid.png) | [Play](watch/phone-play.png) | [24 s](watch/phone.mp4) |
 | English · Bo 6 · 1440 × 900 | [Title](watch/desktop-title.png) | [Call](watch/desktop-bid.png) | [Play](watch/desktop-play.png) | [31 s](watch/desktop.mp4) |
 

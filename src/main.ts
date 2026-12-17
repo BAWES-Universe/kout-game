@@ -262,7 +262,8 @@ function switchLanguage() {
   language(!ar)
   audio.languageChanged()
   if (!ready && !storage.get('name')) profile.name = guest()
-  if (state) paint(state, true)
+  if (state?.lobby) panel.share(state, true)
+  else if (state) paint(state, true)
   else paintHome()
 }
 async function handle(action: string, match?: string) {
@@ -342,7 +343,7 @@ async function handle(action: string, match?: string) {
       break
     case 'language':
       switchLanguage()
-      if (dialog.open) panel.menu(state, profile)
+      if (dialog.open && !state?.lobby) panel.menu(state, profile)
       break
     case 'menu':
       panel.menu(state, profile)

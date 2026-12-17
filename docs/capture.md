@@ -38,6 +38,10 @@ Playwright records Chromium frames and taps the game’s Web Audio output after 
 
 The [comparison gallery](evidence/danah/gallery.md) gives separate instructions for capturing both releases in four layouts. Gallery and video output must stay in separate directories.
 
+## Paired phones and suit calls
+
+The evidence folder also includes a supplementary [two-phone recording](evidence/danah/watch/seats.mp4). To recreate the scene, use two fresh 390 × 844 browser contexts and follow the [seating test](../scripts/seating.mjs) with motion on. Start an Arabic Bo 6 room on the right. Open the QR link on the left, join as a guest and switch that guest to English. Take seat 3 and offer to swap with seat 1. Accept on the right and start. The two recordings use the same start time, sit side by side and keep the host’s audio. The [suit audition](evidence/danah/watch/suits.mp3) plays the four edited suit calls for each speaker in deck order.
+
 ## Finish a match
 
 Run `npm run match` against the same build to exercise taps, drags, scoring, history, replay download, restart and resume for Bo 4, Arabic Bo 6 and Old Kout. The test saves each initial commitment, calls aggressively to reach a 31-point target quickly, advances the browser clock through bot turns and verifies the downloaded JSON against that commitment. Screenshots stay in `artifacts/`.

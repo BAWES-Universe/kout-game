@@ -12,6 +12,72 @@ const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const url = 'http://127.0.0.1:' + server.httpServer.address().port
 const scratch = await mkdtemp(join(out, '.capture-'))
 
+// A fresh English phone must still open in Arabic. Keep this deterministic
+// language check outside the recordings, which use fresh random deals.
+async function checkLanguage(browser) {
+  const page = await browser.newPage({
+    locale: 'en-US',
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+  })
+  page.setDefaultTimeout(10000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  try {
+    await page.goto(url)
+    const toggle = page.locator('#lobby [data-do=language]')
+    const quick = page.locator('#lobby [data-do=quick]')
+    await page.locator('html[lang=ar][dir=rtl] #lobby [data-do=quick]').waitFor()
+    assert.match(await quick.innerText(), /\p{Script=Arabic}/u)
+    assert.equal(await toggle.innerText(), 'English')
+    // Diwaniya stored a browser-derived language with no user action.
+    await page.evaluate(() => localStorage.setItem('kout:language', 'en'))
+    await page.reload()
+    await page.locator('html[lang=ar][dir=rtl] #lobby [data-do=language]').waitFor()
+    await toggle.tap()
+    await page.locator('html[lang=en][dir=ltr] #lobby [data-do=quick]').waitFor()
+    assert.match(await quick.innerText(), /Play/i)
+    assert.equal(await toggle.innerText(), 'العربية')
+
+    // This saved trump choice has all four suits in hand. A reload also
+    // checks that the player's explicit language choice persists.
+    await page.evaluate((save) => {
+      localStorage.setItem('kout:ready', 'true')
+      localStorage.setItem('kout.solo.v1', save)
+    }, practice('trump').save)
+    await page.reload()
+    await page.locator('html[lang=en] #lobby [data-do=resume]').tap()
+    await page.locator('#actions.trump').waitFor()
+    for (const ar of [false, true]) {
+      if (ar) {
+        await page.locator('#topbar [data-do=menu]').tap()
+        await page.locator('#dialog [data-do=language]').tap()
+        await page.locator('html[lang=ar][dir=rtl] #dialog [data-do=close]').tap()
+      }
+      assert.equal(await page.locator('#actions [data-trump]').count(), 4)
+      for (const [suit, rank, en, kw] of [
+        ['S', 'Q', 'Spades', 'سبيت'],
+        ['H', 'A', 'Hearts', 'حاس'],
+        ['D', 'K', 'Diamonds', 'ديمن'],
+        ['C', '7', 'Clubs', 'كلفس'],
+      ]) {
+        const label = ar ? kw : en
+        const choice = page.locator('#actions [data-trump=' + suit + ']')
+        const card = page.locator('#hand [data-card="' + rank + suit + '"] img')
+        assert.equal(await choice.locator('small').innerText(), label)
+        assert.equal(await choice.locator('svg.suit.' + suit).getAttribute('aria-label'), label)
+        assert.equal(await card.getAttribute('alt'), rank + ' ' + label)
+      }
+    }
+    assert.deepEqual(errors, [])
+    console.log('✓ Arabic default, one-tap English, saved language and all four suits in both languages.')
+  } finally {
+    await page.close()
+  }
+}
+
 // A card's centre is often hidden under its neighbour. Find an exposed part
 // of a legal card and use the same physical click or touch as a player.
 async function play(page, mobile, target) {
@@ -163,7 +229,7 @@ async function finishGame(browser, name, mobile, ar) {
     await page.addInitScript(
       ({ lang, save }) => {
         localStorage.setItem('kout:ready', 'true')
-        localStorage.setItem('kout:language', lang)
+        localStorage.setItem('kout:ui-language', lang)
         localStorage.setItem('kout.solo.v1', save)
       },
       { lang: ar ? 'ar' : 'en', save },
@@ -194,6 +260,7 @@ async function finishGame(browser, name, mobile, ar) {
 let browser
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  await checkLanguage(browser)
   const selected = process.env.ONLY?.split(',')
   for (const [name, mobile, ar] of [
     ['phone-ar', true, true],

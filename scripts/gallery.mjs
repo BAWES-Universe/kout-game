@@ -101,12 +101,12 @@ async function gallery(browser, url, lane, player) {
       await wait('#lobby [data-do=resume]')
       await shot('resume', 1050)
     }
-    await page.evaluate((ar) => {
+    await page.evaluate(({ ar, before }) => {
       localStorage.setItem('kout:avatar', '0')
-      localStorage.setItem('kout:language', ar ? 'ar' : 'en')
+      localStorage.setItem(before ? 'kout:language' : 'kout:ui-language', ar ? 'ar' : 'en')
       localStorage.setItem('kout:ready', 'true')
       localStorage.setItem('kout:name', ar ? 'ناصر' : 'Nasser')
-    }, ar)
+    }, { ar, before })
     if (enabled('panels')) {
       await load('bid')
       await wait('[data-bid]:enabled')
@@ -226,7 +226,7 @@ async function gallery(browser, url, lane, player) {
         assert.equal(new URL(invite).origin, new URL(url).origin)
         await page.evaluate((ar) => {
           localStorage.clear()
-          localStorage.setItem('kout:language', ar ? 'ar' : 'en')
+          localStorage.setItem('kout:ui-language', ar ? 'ar' : 'en')
         }, ar)
         await page.goto(invite)
         await wait('#dialog[data-id=welcome] #name')
@@ -240,7 +240,7 @@ async function gallery(browser, url, lane, player) {
         ({ player, ar }) => {
           localStorage.clear()
           localStorage.setItem('kout:ready', 'true')
-          localStorage.setItem('kout:language', ar ? 'ar' : 'en')
+          localStorage.setItem('kout:ui-language', ar ? 'ar' : 'en')
           localStorage.setItem('kout:name', player.name)
           localStorage.setItem('kout:avatar', String(player.avatar))
           localStorage.setItem('kout-identity:' + location.origin + '/stdb/kout-diwaniya', player.token)

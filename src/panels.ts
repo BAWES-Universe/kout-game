@@ -66,7 +66,9 @@ export function display(id: string, title: string, content: string, cancel = tru
   dialog.setAttribute('aria-labelledby', 'dialog-title')
   dialog.innerHTML = `<div class="dialog-head">
     ${emblems[id] ? `<span class="panel-stamp">${icon(emblems[id])}</span>` : ''}
-    <h2 id="dialog-title">${title}</h2>${cancel ? tool('close', 'X', t('Close', 'سكّر')) : ''}</div>
+    <h2 id="dialog-title">${title}</h2>
+    ${id === 'share' ? `<button class="room-language" data-do="language" lang="${ar ? 'en' : 'ar'}">${ar ? 'English' : 'العربية'}</button>` : ''}
+    ${cancel ? tool('close', 'X', t('Close', 'سكّر')) : ''}</div>
     <div class="content">${content}</div>`
   if (!dialog.open) dialog.showModal()
   for (const [key, open] of sections) {
@@ -432,13 +434,14 @@ function waitingSeats(s: Snapshot) {
 }
 
 let sharedSeats = ''
-export function share(s: Snapshot) {
+export function share(s: Snapshot, refreshLanguage = false) {
   const code = s.code!
   const url = urlFor(code)
   const seats = waitingSeats(s)
   // Update only the live seating area. A rejoin can change a portrait even
   // when the headcount stays the same. Copy confirmations and selection stay put.
   if (
+    !refreshLanguage &&
     dialog.open &&
     dialog.dataset.id === 'share' &&
     dialog.querySelector<HTMLInputElement>('#link')?.value === url

@@ -27,7 +27,7 @@ export function guide(options: Options, ar: boolean): string {
     <strong>${mode} · ${t('First to', 'نلعب لي')} ${target}</strong>
     <p>${team} ${t('Everyone plays one card. Whoever plays the strongest card takes the hand.', 'كل واحد ينزّل ورقة، واللي ياكلهم ياخذ لمّة.')}</p>
     ${cards(players === 4 ? ['8H', 'AH', '7S', 'JH'] : ['8H', 'AH', '7S', 'JH', '4H', 'QD'], 2)}
-    <p>${t('Spades are trumps here. The 7♠ beats even the ace of hearts!', 'هني السبيت حكم. شفت شلون سبعة السبيت قصّت على إكّة الهاص؟')}</p>
+    <p>${t('Spades are trumps here. The 7♠ beats even the ace of hearts!', 'هني السبيت حكم. شفت شلون سبعة السبيت قصّت على إكّة الحاس؟')}</p>
     <button class="gold" data-do="learn">${t('Play a deal with tips', 'جرّبها معاي خطوة بخطوة')}</button>
   </div>`
 
@@ -59,15 +59,15 @@ export function guide(options: Options, ar: boolean): string {
   const play = section(t('Who takes the hand?', 'منو ياخذ اللمّة؟'), [
     t(
       'Someone led hearts? Play a heart if you have one. No hearts? Play anything, even a trump.',
-      'بلّشوا بهاص؟ نزّل هاص إذا عندك. ما عندك؟ نزّل اللي تبي، وتقدر تقصّ بالحكم.',
+      'بلّشوا بحاس؟ نزّل حاس إذا عندك. ما عندك؟ نزّل اللي تبي، وتقدر تقصّ بالحكم.',
     ),
     t(
       'The highest trump wins. No trumps? The highest card in the first suit wins. Take a hand and you go first next time.',
       'أقوى حكم ياكل. محد قصّ؟ أكبر ورقة من نفس نوع أول ورقة تاخذ اللمّة. وإذا خذيتها، إنت تبلّش اللي بعدها.',
     ),
-    t('Spades ♠ · Hearts ♥ · Diamonds ♦ · Clubs ♣', 'سبيت ♠ · هاص ♥ · ديمن ♦ · شيريا ♣'),
+    t('Spades ♠ · Hearts ♥ · Diamonds ♦ · Clubs ♣', 'سبيت ♠ · حاس ♥ · ديمن ♦ · كلفس ♣'),
     `${t('High to low', 'من الكبير للصغير')} · <bdi dir="ltr">${ranks}</bdi>`,
-    !old && players === 4 ? t('Only the black suits have sixes.', 'الستّة بس بالسبيت والشيريا.') : '',
+    !old && players === 4 ? t('Only the black suits have sixes.', 'الستّة بس بالسبيت والكلفس.') : '',
     timer
       ? t(
           `You have ${timer} seconds per turn. If time runs out, the game plays for you.`,
