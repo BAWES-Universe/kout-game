@@ -14,21 +14,28 @@ npm run visual
 If Chromium is already installed, skip the Playwright browser install and set `CHROMIUM_PATH`. For example, to capture the release with system Chromium, run
 
 ```sh
-CHROMIUM_PATH=/usr/bin/chromium EVIDENCE=docs/evidence/diwaniya npm run visual
+CHROMIUM_PATH=/usr/bin/chromium EVIDENCE=docs/evidence/danah/watch npm run visual
 ```
 
 The default output directory is `artifacts/visual`. Each run replaces the following files in the selected directory.
 
 | Prefix | Table | Viewport |
 | --- | --- | --- |
-| `desktop` | English Bo 4 | 1440 × 900 |
-| `phone` | English Bo 4, touch | 390 × 844 |
-| `phone-ar` | Arabic Bo 6, RTL, touch | 390 × 844 |
+| `desktop` | English Bo 6 | 1440 × 900 |
+| `desktop-ar` | Arabic Bo 4 | 1440 × 900 |
+| `phone` | English Bo 4 | 390 × 844 |
+| `phone-ar` | Arabic Bo 6 | 390 × 844 |
+| `bawan` | Arabic, final trick of a first-deal sweep | 390 × 844 |
+| `kout` | English, final trick of a 51–0 shutout | 1440 × 900 |
 
-For each prefix, inspect `-bid.png` and `-play.png` and watch the `.mp4` with audio. Check card indices, hand spacing, portraits, calls, active controls, trick order and collection. Review Arabic shaping and direction on the six-seat table.
+Review all six MP4s with audio. For each of the four openings, inspect the title, call and trick screenshots. Check card indices, hand spacing, portraits, active controls and collection. Check Arabic shaping and direction at both table sizes. `ONLY=phone-ar,kout` limits the run.
 
-The script starts a temporary loopback Vite preview of the existing build. Each fresh browser context starts a solo game via the UI and plays two tricks. The shuffle, bids and bot moves vary. Playwright records Chromium frames and taps the game’s Web Audio output after a real user gesture. FFmpeg aligns the two streams on the browser clock. The capture fails on missing card images, page exceptions, HTTP errors, inaccessible actions, wrong table or trick counts, absent video, silent audio or excessive duration mismatch.
+The script starts a loopback Vite preview of the production build. Each opening starts with an empty browser profile. The Arabic runs leave coaching enabled. The English runs switch languages and opt out of tips. The app deals randomly and plays through two tricks. To show rare wins on demand, [positions.mjs](../scripts/positions.mjs) reconstructs two legal local practice saves from a known seed and the actions up to the last card. The script resumes those matches and plays the last card through the UI. No scores are injected.
+
+Playwright records Chromium frames and taps the game’s Web Audio output after a real user gesture. FFmpeg aligns the two streams on the browser clock. The capture fails on missing images, page exceptions, HTTP errors, inaccessible actions, wrong counts or results, absent video, silent audio or excessive duration mismatch.
+
+The [comparison gallery](evidence/danah/gallery.md) gives separate instructions for capturing both releases in four layouts. Gallery and video output must stay in separate directories.
 
 ## Finish a match
 
-Run `npm run match` against the same build to exercise taps, drags, scoring, history and the verification download for Bo 4, Arabic Bo 6 and Old Kout. The test saves each initial commitment, bids aggressively to reach a 31-point target quickly, advances the browser clock through bot turns and verifies the downloaded JSON against that commitment. The screenshots are in `artifacts/`. For this release the result and scoreboard come from `end6.png` and `report0.png`.
+Run `npm run match` against the same build to exercise taps, drags, scoring, history, replay download, restart and resume for Bo 4, Arabic Bo 6 and Old Kout. The test saves each initial commitment, calls aggressively to reach a 31-point target quickly, advances the browser clock through bot turns and verifies the downloaded JSON against that commitment. Screenshots stay in `artifacts/`.
