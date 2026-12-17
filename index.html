@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#12100e">
+    <meta name="description" content="Kuwaiti Kout Bo 4 and Bo 6. Sit down with friends or play solo in the BAWES Universe diwaniya.">
+    <title>Kout · كوت – BAWES Universe</title>
+    <link rel="icon" href="./art/mark.svg">
+    <link rel="preload" href="./art/diwan.webp" as="image" media="(orientation: landscape)">
+    <link rel="preload" href="./art/phone.webp" as="image" media="(orientation: portrait)">
+  </head>
+  <body>
+    <main id="game">
+      <header id="topbar"></header>
+      <section id="cloth">
+        <div class="inlay"></div>
+        <div id="seal" aria-hidden="true"></div>
+        <div id="seats"></div>
+        <div id="trick"></div>
+        <div id="actions" aria-live="polite"></div>
+        <div id="hand" dir="ltr"></div>
+        <div id="tools"></div>
+      </section>
+      <div id="toast" role="status"></div>
+      <dialog id="dialog"></dialog>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
