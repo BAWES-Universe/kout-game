@@ -46,6 +46,12 @@ async function join(host, guest) {
   await guest.goto(invite)
   await guest.locator('#name').fill('فاطمة')
   await guest.locator('[data-avatar="6"]').tap()
+  for (const lang of ['en', 'ar']) {
+    await guest.locator('[data-do=link-language]').tap()
+    assert.equal(await guest.locator('html').getAttribute('lang'), lang)
+    assert.equal(await guest.locator('#name').inputValue(), 'فاطمة')
+    assert.equal(await guest.locator('[data-avatar="6"]').getAttribute('aria-pressed'), 'true')
+  }
   await guest.locator('[data-do=welcome]').tap()
   await guest.locator('html[lang=ar][dir=rtl] .seat.p0[data-seat="1"] .frame').waitFor()
   await guest.locator('.seat[data-seat="0"]').getByText('Mubarak').waitFor()

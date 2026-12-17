@@ -19,6 +19,8 @@ export interface Snapshot {
   reaction: { seat: number; id: number; at: number } | null // id 0..7, Unix ms
 }
 export interface Session {
+  readonly lesson?: boolean
+  dismissTips?(): void
   act(action: Action): void | Promise<void>
   react(id: number): void | Promise<void>
   close(): void

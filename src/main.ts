@@ -89,12 +89,13 @@ function receive(snapshot: Snapshot) {
   if (dialog.open && dialog.dataset.id === 'share' && snapshot.code) panel.share(snapshot)
   if (dialog.open && dialog.dataset.id === 'scores') panel.scores(snapshot)
 }
-function openSolo(resume = false, tips = false) {
+function openSolo(mode: 'new' | 'resume' | 'lesson' = 'new', tips = false) {
   session?.close()
   history.replaceState(null, '', location.pathname)
   dialog.close()
-  beginTable(tips)
-  session = solo(settings, profile, receive, resume)
+  const local = solo(settings, profile, receive, mode, tips)
+  beginTable(local.tips)
+  session = local
   status = 'connected'
 }
 function saveProfile() {
@@ -239,10 +240,14 @@ async function handle(action: string) {
       intent = action
       welcome(profile, intent, ready)
       break
-    case 'link-language':
+    case 'link-language': {
+      const name = dialog.querySelector<HTMLInputElement>('#name')!.value
+      const avatar = dialog.querySelector<HTMLElement>('[data-avatar][aria-pressed=true]')!.dataset.avatar
       switchLanguage()
-      welcome(profile, 'link', ready)
+      welcome({ ...profile, avatar: Number(avatar) }, 'link', ready)
+      dialog.querySelector<HTMLInputElement>('#name')!.value = name
       break
+    }
     case 'welcome': {
       firstLesson = !!dialog.querySelector<HTMLInputElement>('#with-tips')?.checked
       saveProfile()
@@ -257,24 +262,25 @@ async function handle(action: string) {
       break
     case 'resume':
       if (recent) await online(recent)
-      else openSolo(true)
+      else openSolo('resume')
       break
     case 'learn':
       settings = { ...base, players: count, difficulty: 'easy', target: 31 }
-      openSolo(false, true)
+      openSolo('lesson', true)
       break
     case 'quick':
       settings = { ...base, players: count }
-      openSolo(false, firstLesson)
+      openSolo('new', firstLesson)
       firstLesson = false
       break
     case 'again':
       if (!state) break
       settings = { ...state.view.options }
       if (state.code) await online(null, !!state.ranked)
-      else openSolo()
+      else openSolo(session?.lesson ? 'lesson' : 'new')
       break
     case 'skip-coach':
+      session?.dismissTips?.()
       setCoach(false)
       break
     case 'career':
