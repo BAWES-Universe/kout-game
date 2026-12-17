@@ -149,7 +149,7 @@ async function record(page, xp, date) {
     if (section !== 'overall') await tap(page, '#dialog .cr-board-nav [data-career=' + section + ']')
     await page.locator('.cr-board-nav [data-career=' + section + '][aria-pressed=true]').waitFor()
     if (date === day()) {
-      assert.equal(await page.locator('.cr-fives .cr-live').count(), 4)
+      assert.equal(await page.locator('#dialog .cr-fives .cr-live').count(), 4)
       if (section !== 'friends') {
         const score = await page.locator('.cr-overview bdi').last().innerText()
         assert.equal(Number(score), xp > 10 ? 10 : 0)
