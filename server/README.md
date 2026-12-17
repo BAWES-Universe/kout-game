@@ -16,6 +16,11 @@ traffic to the disposable database at `127.0.0.1:3137`. To try two seats on one
 device, open the invite in another browser profile. Tabs in the same profile
 share an identity. The latest tab to enter controls that seat.
 
+To select another local port set the same `KOUT_DEV_PORT` in both terminals.
+For example, run `KOUT_DEV_PORT=3138 bash server/verify.sh --serve` in one
+terminal, then `KOUT_DEV_PORT=3138 npm run dev` in the other. Pass the same
+setting to `npm run rooms` and `npm run career` when testing this port.
+
 The script checks the CLI version. On Linux x86-64 it can fetch the pinned
 [release](https://github.com/clockworklabs/SpacetimeDB/releases/tag/v2.18.0)
 and verify the archive digest. Other platforms need the matching `spacetime`
@@ -35,7 +40,11 @@ bindings against the checked-in SDK, starts a clean standalone server and runs
 SQL access as seated and unseated callers, full-room rejection, one hand per
 identity, a complete match and seed replay, illegal moves, reactions, variants,
 bot takeover, a scheduled bot turn, a human timeout and restoring an identity
-with its original deadline. The script stops the disposable server on exit.
+with its original deadline. The same run checks the new private tables,
+rejects forged credits, compares personal records after a replay attempt,
+and plays a full competition deal against scheduled Expert bots. Allow
+about a minute for real bot think time. The script stops the disposable
+server on exit.
 
 After intentional schema changes, regenerate bindings with the pinned CLI.
 
@@ -53,6 +62,7 @@ terminal, build with the default local endpoint and run the Playwright check.
 npx playwright install chromium
 npm run build
 npm run rooms
+npm run career
 ```
 
 Use `CHROMIUM_PATH=/usr/bin/chromium npm run rooms` to select an existing
@@ -62,6 +72,101 @@ invite on an Arabic phone in a separate browser context. It checks bot
 replacement, distinct hands, identity recovery after reload and a coffee
 reaction. Both players complete a trick through the UI and compare the cards,
 winner and shuffle commitment in their scoreboards.
+
+The [career check](../scripts/career.mjs) uses the same local endpoint. A
+touch player opens the challenge immediately after naming their character.
+A second browser cannot join that challenge. Reloading and resuming keep the
+same hand and original commitment. The player finishes a deal, opens their
+award, checks the three standings and switches language. The recorded XP and
+attempt count must survive another reload. No browser storage is injected.
+
+## Levels, records and the competition
+
+Every online match is scored inside the game transaction. The client can
+ask to sit down, play a legal action, react or edit its name and portrait.
+There is no points, result or replay submission API. A failed action rolls
+back both the move and any rewards. The match log revision rejects repeats.
+The terminal move settles the deal once, including when a bot plays last.
+Reopening the same summary may show the same award again without crediting it
+again. Starting the next deal clears that receipt.
+
+### Which games count
+
+| Table | Record and levels | Competition points |
+| --- | --- | --- |
+| Local practice | No | No |
+| Private online, including bots | Yes | No |
+| Competition | Yes | First five competition deals started each Kuwait day |
+
+For a deal to count, the player must bid or pass themselves and play at least
+seven cards themselves. Bot substitutions and timeouts do not count as manual
+actions. There is no reward for a passed-out deal. A match counts towards wins,
+losses and streaks if the player qualifies on the last deal and at least half
+the deals overall. A personal bid counts when the player is the highest bidder.
+Tricks count for the person who takes them.
+
+Each of the first twenty qualifying deals completed per Kuwait day earns 10 XP.
+Winning the deal adds 5 XP. Winning a counted match adds 10 more. Level 1 begins
+at zero and every 100 XP advances one level. Calls, wins, streaks, playing with
+others and special finishes unlock eight persistent medals. The
+[ledger](src/ledger.ts) implements the thresholds. Tests in
+[progress.test.ts](../tests/progress.test.ts) cover caps, eligibility, every
+unlock, rank ties and rollover. Capped games still count in the personal record.
+
+### Competition
+
+A competition request passes the literal `ranked` in `enter.options` with
+an empty code. The server opens or resumes one owner-only Bo 4 match to 31,
+with the standard house rules, no timer and three Expert bots. Remote clients
+cannot occupy bot seats, even with a valid link. Switching rooms or reloading
+can resume that match until the normal empty-table timeout. The reservation
+is made **before the hand is shown**. Re-entry reuses the commitment, deal
+and attempt. Letting the table expire consumes the attempt.
+
+Winning one of the first five competition deals started per Kuwait day earns
+10 points. Losing earns zero. After five, play continues for records and XP.
+Days begin at midnight in Kuwait (UTC+3). Weekly standings reset at the start
+of Sunday. A Saturday deal finished on Sunday can still improve lifetime
+points, but cannot count towards the new week.
+
+### What other players can see
+
+`member` and `competitor` are private. Opening the profile or rankings calls
+`career`, which uses the caller's SpacetimeDB identity, updates its name and
+avatar and returns its personal record and three standings. It cannot request
+another player's full record. Display names are unverified and need not be
+unique. Public rows contain only name, avatar, level, points, place and whether
+that row belongs to the caller. No seat codes, tokens, contacts or identity
+keys appear in these rows.
+
+The overall and weekly boards show the top twenty positive scores plus the
+caller's place if lower. Equal scores share a place. The friends board includes
+up to fifty recent players who also qualified in a shared private deal. It uses
+the same lifetime competition points and includes ties at zero. A friendship
+here means play history, with no address book upload or access to contacts.
+Each player sees only their own list.
+
+The authenticated browser token is the account key. It survives ordinary
+reloads in the same browser profile. First-use requests share one identity
+using Web Locks where available. Blocking site storage limits identity reuse
+to the tab session. Clearing the token loses access to this record. A local
+database restart can invalidate old development tokens.
+
+### Operational boundaries
+
+The controls protect scoring integrity under the server rules. Someone can
+still create separate anonymous accounts or automate legal moves. Cooperation
+in a private room can affect personal records. Only the isolated challenge
+contributes to competition standings. There is no paid or redeemable prize.
+The lifetime board scans the compact rows of previous competition winners
+on request. Weekly queries select only the current week by index. Measure
+procedure time and database budgets before large promotions.
+
+Danah adds two private tables and a procedure. Fields added inside existing
+room JSON are optional so a previous private room can finish. Old moves
+without attendance tracking do not count retroactively. Keep the database
+and its key on upgrade. Deploy the module before the client. Do not publish
+a disposable test database or its credentials.
 
 ## Publish to Maincloud
 
@@ -100,7 +205,7 @@ requires a running local server or a host that provides that route.
 
 ## Trust and fairness
 
-- All three tables are private. The only client view, `my_table`, looks up the
+- All five tables are private. The only client view, `my_table`, looks up the
   sender's active room and checks its seat ownership. It returns one hand,
   legal choices for that seat, public cards, scores and player metadata. A
   database operator is trusted with all hands. No room directory is exposed.

@@ -1,4 +1,5 @@
 import { DbConnection, tables } from './bindings'
+import { database, forgetToken, saveToken, uri, withIdentity } from './career'
 import type { State } from './bindings/types'
 import type { Options } from '../game/rules'
 import type { Profile, Session, Snapshot } from '../session'
@@ -13,18 +14,14 @@ export function connect(
   profile: Profile,
   onState: (snapshot: Snapshot) => void,
   onStatus: StatusHandler,
+  ranked = false,
 ): Promise<Session> {
   const invite = code?.trim().toUpperCase() ?? ''
   if (code !== null && !/^[2-9A-HJ-NP-Z]{12}$/.test(invite)) {
     return Promise.reject(new Error('Table not found'))
   }
-  const uri = import.meta.env.VITE_STDB_URI || location.origin + '/stdb'
-  const database = import.meta.env.VITE_STDB_DB || 'kout-diwaniya'
-  const key = 'kout-identity:' + uri + '/' + database
-  let token: string | undefined
-  try { token = localStorage.getItem(key) || undefined } catch {}
   onStatus('connecting')
-  return new Promise((resolve, reject) => {
+  return withIdentity(token => new Promise<Session>((resolve, reject) => {
     let room = invite
     let revision = 0
     let ready = false
@@ -62,7 +59,7 @@ export function connect(
       onState(snapshot)
     }
     const enter = (db: DbConnection) => db.reducers.enter({
-      code: room, options: JSON.stringify(options), name: profile.name, avatar: profile.avatar,
+      code: room, options: ranked ? 'ranked' : JSON.stringify(options), name: profile.name, avatar: profile.avatar,
     })
     const connection = DbConnection.builder()
       .withUri(uri)
@@ -70,7 +67,8 @@ export function connect(
       .withToken(token)
       .withAutomaticReconnect()
       .onConnect((db, _, identityToken) => {
-        try { localStorage.setItem(key, identityToken) } catch {}
+        if (closed) return
+        saveToken(identityToken)
         // Subscribe after entry so a previous table for this identity is
         // never mistaken for the response to a new table request.
         enter(db).then(() => {
@@ -90,7 +88,7 @@ export function connect(
       .onConnectError((_, error, next) => {
         if (next !== undefined && ready) return
         if ('status' in error && error.status === 401) {
-          try { localStorage.removeItem(key) } catch {}
+          forgetToken(token)
         }
         fail(error)
       })
@@ -100,5 +98,5 @@ export function connect(
         else onStatus('lost')
       })
       .build()
-  })
+  }))
 }

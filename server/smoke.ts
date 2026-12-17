@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { DbConnection, tables } from '../src/online/bindings'
 import { defaults, verify, type Action, type Options } from '../src/game/rules'
+import { kuwaitDay, weekOf } from './src/ledger'
+import { chooseAction } from '../src/game/bots'
+import type { Career } from '../src/game/progress'
 import type { Snapshot } from '../src/session'
 
 const uri = process.argv[2]
@@ -57,7 +60,7 @@ async function verifyPrivacy(peers: DbConnection[], stranger: DbConnection) {
   const allCards = snapshots.flatMap(s => s.view.hand)
   assert.equal(new Set(allCards).size, 36)
   for (const p of [...peers, stranger]) {
-    for (const table of ['room', 'presence', 'clock']) {
+    for (const table of ['room', 'presence', 'clock', 'member', 'competitor']) {
       const result = await sql(p, 'SELECT * FROM ' + table)
       assert.equal(result.ok, false)
       assert.match(await result.text(), /no such table|private/i)
@@ -127,6 +130,93 @@ async function match(peers: DbConnection[], stranger: DbConnection) {
   assert.fail('Missing match end')
 }
 
+async function career(db: DbConnection, name = 'بدر'): Promise<Career> {
+  const payload = await db.procedures.career({ name, avatar: 2 })
+  assert.doesNotMatch(payload, /"(?:seed|owners?|code|token|room|hand|log|identity)"/)
+  return JSON.parse(payload)
+}
+
+async function progression(peers: DbConnection[], stranger: DbConnection) {
+  for (const db of peers) {
+    const { view, reward, revision, code } = state(db)
+    const initial = await career(db, '<بدر>\u202E')
+    assert.equal(initial.player.name, 'بدر')
+    assert.deepEqual(initial.all, [])
+    assert.deepEqual(initial.weekly, [])
+    assert.equal(initial.player.points, 0)
+    assert.equal(initial.player.deals, view.round)
+    assert.equal(initial.player.played, 1)
+    assert.equal(initial.player.wins, Number(view.winner === view.seat % 2))
+    assert.ok(initial.player.achievements.includes('circle'))
+    assert.ok(initial.player.achievements.includes('debut'))
+    assert.equal(initial.friends.length, 4)
+    assert.equal(initial.friends.filter(p => p.me).length, 1)
+    assert.ok(reward && reward.xp >= 10 && reward.points === 0)
+    // Stale requests, submitted award claims, re-entry and changing a
+    // profile cannot mint credit or replay a settlement.
+    await assert.rejects(move(db, { type: 'next' }, revision - 1), /Turn expired/)
+    await assert.rejects(db.reducers.move({ code, revision, action: '{"type":"award","xp":9999}' }), /Illegal action/)
+    await enter(db, code)
+    const final = await career(db)
+    assert.deepEqual(final.player, initial.player)
+    assert.deepEqual(state(db).reward, reward)
+  }
+  const unknown = await career(stranger)
+  assert.equal(unknown.player.deals, 0)
+  assert.deepEqual(unknown.friends, [])
+  console.log('✓ Eligible private deals pay XP once. Personal stats and contacts stay scoped. Private play cannot mint rank.')
+}
+
+async function ranked(db: DbConnection, other: DbConnection) {
+  const start = () => db.reducers.enter({ name: 'فهد', avatar: 1, options: 'ranked', code: '' })
+  const day = kuwaitDay(Date.now())
+  const before = await career(db)
+  await start()
+  const { code, view, ranked } = state(db)
+  assert.equal(ranked, true)
+  assert.deepEqual(view.options, { ...defaults, target: 31, timer: 0, difficulty: 'hard' })
+  assert.equal(view.seat, 0)
+  await assert.rejects(enter(other, code), /Table not found/)
+  // A fresh request and an explicit code must both find the same match.
+  await start()
+  assert.equal(state(db).code, code)
+  await enter(db, code)
+  assert.equal(state(db).view.commitment, view.commitment)
+  assert.equal(state(db).players.filter(p => p.bot).length, 3)
+  const reserved = await career(db)
+  if (kuwaitDay(Date.now()) === day) assert.equal(reserved.remaining, before.remaining - 1)
+  assert.equal(reserved.active, true)
+  assert.equal(reserved.player.points, 0)
+  // A genuine full deal runs on the scheduler with three expert bots.
+  for (let step = 0; step < 50; step++) {
+    const latest = state(db)
+    if (latest.view.history.length) break
+    if (latest.view.turn === 0) await move(db, chooseAction(latest.view, 'hard'))
+    await waitFor(() => state(db).revision > latest.revision, 'server challenge move')
+  }
+  const result = state(db)
+  assert.equal(result.view.history.length, 1)
+  const after = await career(db, 'فهد')
+  const earned = result.view.history[0].team === 0 ? 10 : 0
+  assert.equal(after.player.deals, before.player.deals + 1)
+  assert.equal(after.player.points, earned)
+  assert.equal(result.reward?.points, earned)
+  if (kuwaitDay(Date.now()) === day) assert.equal(after.remaining, reserved.remaining)
+  assert.equal(after.active, result.view.phase !== 'end')
+  if (earned) {
+    assert.deepEqual(after.all, [{ name: 'فهد', avatar: 2, points: 10, level: after.player.level, rank: 1, me: true }])
+    if (weekOf(kuwaitDay(Date.now())) === weekOf(day)) assert.deepEqual(after.weekly, after.all)
+    assert.equal((await career(other)).all[0].me, false)
+  }
+  if (result.view.phase === 'round') {
+    await move(db, { type: 'next' })
+    assert.equal(state(db).reward, undefined)
+    const next = await career(db)
+    if (kuwaitDay(Date.now()) === day) assert.equal(next.remaining, after.remaining - 1)
+  }
+  console.log('✓ Closed Expert challenge, fixed rules, attempt reservation, reroll protection and server settlement verified.')
+}
+
 async function clocks(peers: DbConnection[]) {
   const [host] = peers
   await enter(host, '', { ...defaults, players: 6, difficulty: 'hard', timer: 3 })
@@ -170,6 +260,8 @@ async function clocks(peers: DbConnection[]) {
 try {
   const peers = await Promise.all(Array.from({ length: 6 }, () => connect()))
   await match(peers.slice(0, 4), peers[4])
+  await progression(peers.slice(0, 4), peers[4])
+  await ranked(peers[4], peers[5])
   await assert.rejects(enter(peers[4], '', { ...defaults, players: 6, old: true }), /Invalid settings/)
   await enter(peers[4], '', { ...defaults, old: true })
   assert.equal(state(peers[4]).view.hand.length, 8)

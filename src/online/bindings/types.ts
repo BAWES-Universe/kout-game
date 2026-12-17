@@ -17,6 +17,20 @@ export const Clock = __t.object("Clock", {
 });
 export type Clock = __Infer<typeof Clock>;
 
+export const Competitor = __t.object("Competitor", {
+  owner: __t.string(),
+  points: __t.u32(),
+  weekly: __t.u32(),
+  week: __t.u32(),
+});
+export type Competitor = __Infer<typeof Competitor>;
+
+export const Member = __t.object("Member", {
+  owner: __t.string(),
+  payload: __t.string(),
+});
+export type Member = __Infer<typeof Member>;
+
 export const MyTable = __t.object("MyTable", {});
 export type MyTable = __Infer<typeof MyTable>;
 

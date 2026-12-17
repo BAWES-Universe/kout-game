@@ -1,3 +1,4 @@
+import type { Reward } from './game/progress'
 import type { View, Action } from './game/rules'
 
 export interface Profile {
@@ -13,6 +14,8 @@ export interface Snapshot {
   players: Player[] // by seat
   deadline: number // Unix ms, 0 for no timer
   code: string | null // null for solo
+  ranked?: boolean // one owner vs three server bots
+  reward?: Reward // current deal only
   reaction: { seat: number; id: number; at: number } | null // id 0..7, Unix ms
 }
 export interface Session {

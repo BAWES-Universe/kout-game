@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from any working directory. --serve keeps a disposable dev server on 3137.
+# Run from any working directory. --serve uses KOUT_DEV_PORT or 3137.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -50,7 +50,11 @@ diff -ru src/online/bindings "$tmp/bindings"
 
 if [[ "${1:-}" == --serve ]]; then
   database=kout-diwaniya
-  port=3137
+  port="${KOUT_DEV_PORT:-3137}"
+  if [[ ! "$port" =~ ^[1-9][0-9]{0,4}$ ]] || (( port > 65535 )); then
+    echo "KOUT_DEV_PORT must be a port number between 1 and 65535" >&2
+    exit 1
+  fi
 else
   database=kout-smoke
   port=$(node -e 'const s = require("node:net").createServer().listen(0, "127.0.0.1", () => {console.log(s.address().port); s.close()})')
