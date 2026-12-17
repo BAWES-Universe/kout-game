@@ -1,6 +1,15 @@
 import {
   createElement,
   BookOpen,
+  House,
+  Sparkles,
+  ChevronsUp,
+  Medal,
+  SlidersHorizontal,
+  Play,
+  ArrowLeft,
+  RotateCcw,
+  KeyRound,
   ChartNoAxesColumn,
   ChevronDown,
   CircleHelp,
@@ -62,7 +71,7 @@ export function language(isArabic: boolean) {
   document.documentElement.dir = ar ? 'rtl' : 'ltr'
   storage.set('language', ar ? 'ar' : 'en')
 }
-language((storage.get('language') || navigator.language).startsWith('ar'))
+language(storage.get('language') !== 'en')
 export const t = (en: string, arabic: string) => (ar ? arabic : en)
 export const esc = (s: string) =>
   s
@@ -73,6 +82,15 @@ export const esc = (s: string) =>
     .replaceAll("'", '&#39;')
 const shapes = {
   BookOpen,
+  House,
+  Sparkles,
+  ChevronsUp,
+  Medal,
+  SlidersHorizontal,
+  Play,
+  ArrowLeft,
+  RotateCcw,
+  KeyRound,
   ChartNoAxesColumn,
   ChevronDown,
   CircleHelp,
@@ -132,7 +150,13 @@ export function cardName(c: string) {
 export const mode = (o: Options) =>
   o.old ? t('Old Kout', 'كوت قديم') : t('Bo ' + o.players, o.players === 4 ? 'بو أربعة' : 'بو ستة')
 export const bidName = (bid: number) =>
-  bid === 5 ? t('Bab', 'باب') : bid === 9 ? t('Bawan', 'باون') : bid === 0 ? t('Taf', 'طاف') : String(bid)
+  bid === 5
+    ? t('Five', 'باب')
+    : bid === 9
+      ? t('All nine', 'باون')
+      : bid === 0
+        ? t('Pass', 'طاف')
+        : String(bid)
 export const team = (ours: boolean) => (ours ? t('Us', 'لنا') : t('Them', 'لهم'))
 export function seatName(s: Snapshot, seat: number) {
   if (seat === s.view.seat) return t('You', 'أنت')
@@ -145,11 +169,11 @@ export function portrait(index: number) {
   return `<span class="portrait" style="background-position: ${((index % 4) * 100) / 3}% ${index > 3 ? 100 : 0}%"></span>`
 }
 export const messages = [
-  ['👏', 'Kafu!', 'كفو!'],
+  ['👏', 'Nice one!', 'كفو!'],
   ['😄', 'Haha', 'ههههه'],
   ['🔥', 'On fire!', 'نار!'],
   ['☕', 'Coffee?', 'قهوة؟'],
-  ['👀', 'Watching', 'أشوفك'],
+  ['👀', 'I see you', 'أشوفك'],
   ['💔', 'Ouch!', 'آخ!'],
   ['🤝', 'Well played', 'يعطيك العافية'],
   ['🥳', 'Let’s go!', 'يلا!'],

@@ -5,62 +5,119 @@ import '@fontsource/cinzel/latin-700.css'
 import '@fontsource/cormorant-garamond/latin-700.css'
 import './style.css'
 import './panels.css'
-import { $, ar, language, storage, t, toast } from './design'
+import { $, ar, icon, language, storage, t, toast } from './design'
 import { audio } from './audio'
 import { dragToPlay } from './touch'
 import { observe, download } from './audit'
 import { defaults, type Action, type Options, type Suit } from './game/rules'
-import { hasSave, solo } from './solo'
-import { enableEffects, locked, paint, updateClock, updateHeader } from './table'
+import { solo } from './solo'
+import { enableEffects, locked, paint, resetTable, setCoach, updateClock, updateHeader } from './table'
 import * as panel from './panels'
+import { lobby, updateVisitor, welcome } from './lobby'
+import { cachedCareer, updateCareer, showCareer, badge } from './career'
 import type { Session, Snapshot } from './session'
 
 const dialog = panel.dialog
 const initialCode = new URL(location.href).searchParams.get('room')
 const base: Options = { ...defaults, timer: 0 }
+const guestId = 100 + Math.floor(Math.random() * 900)
+const guest = () => t('Guest ', 'ضيف ') + guestId
 const profile = {
-  name: storage.get('name') || t('Guest ', 'ضيف ') + (100 + Math.floor(Math.random() * 900)),
+  name: storage.get('name') || guest(),
   avatar: Number(storage.get('avatar') || (initialCode ? 4 + Math.floor(Math.random() * 4) : 0)),
 }
-storage.set('name', profile.name)
-storage.set('avatar', String(profile.avatar))
+if (!Number.isInteger(profile.avatar) || profile.avatar < 0 || profile.avatar > 7) profile.avatar = 0
+let ready = storage.get('ready') === 'true'
+let count: 4 | 6 = storage.get('count') === '6' ? 6 : 4
+let recent = storage.get('recent')
+let intent = ''
+let retry: () => void = () => {}
+let firstLesson = false
+let fromCareer = false
 document.body.classList.toggle('quiet', storage.get('quiet') === 'true')
 let session: Session | undefined
-let state: Snapshot
+let state: Snapshot | undefined
 let settings = { ...base }
 let status: 'connecting' | 'connected' | 'lost' = 'connected'
+
+function paintHome() {
+  lobby(profile, ready, count, !!recent, cachedCareer())
+}
+function home() {
+  session?.close()
+  session = undefined
+  state = undefined
+  resetTable()
+  dialog.close()
+  history.replaceState(null, '', location.pathname)
+  document.body.classList.add('at-home')
+  audio.scene('title')
+  paintHome()
+  if (ready && storage.get('played-online')) {
+    void updateCareer(profile).then((stats) => {
+      if (!state) updateVisitor(profile, ready, stats)
+    })
+  }
+}
+function setRecent(code: string | null) {
+  recent = code
+  storage.set('recent', code || '')
+}
+function beginTable(tips: boolean) {
+  resetTable()
+  setCoach(tips)
+  state = undefined
+  document.body.classList.remove('at-home')
+  $('lobby').replaceChildren()
+  audio.scene('table')
+}
 function receive(snapshot: Snapshot) {
   if (snapshot.code && state?.code === snapshot.code) {
+    const prior = state
     snapshot.players.forEach((p, seat) => {
-      if (state.players[seat]?.bot && !p.bot && seat !== snapshot.view.seat) {
-        toast(p.name + t(' joined', ' دخل الطاولة'))
+      if (prior.players[seat]?.bot && !p.bot && seat !== snapshot.view.seat) {
+        toast(p.name + t(' joined', ' دش معانا'))
+        audio.play('join')
         audio.say('welcome', profile.avatar)
       }
     })
   }
+  if (snapshot.code && snapshot.view.phase === 'end' && recent === snapshot.code) setRecent(null)
   state = snapshot
   observe(snapshot)
   paint(snapshot)
   if (dialog.open && dialog.dataset.id === 'share' && snapshot.code) panel.share(snapshot)
   if (dialog.open && dialog.dataset.id === 'scores') panel.scores(snapshot)
 }
-function openSolo(resume: boolean) {
+function openSolo(resume = false, tips = false) {
   session?.close()
   history.replaceState(null, '', location.pathname)
   dialog.close()
+  beginTable(tips)
   session = solo(settings, profile, receive, resume)
   status = 'connected'
 }
 function saveProfile() {
+  const field = dialog.open ? dialog.querySelector<HTMLInputElement>('#name') : null
+  if (!field) return
   profile.name =
-    ($('name') as HTMLInputElement | null)?.value.trim().replace(/[\p{Cc}\p{Cf}<>]/gu, '') || profile.name
+    field.value
+      .replace(/[\p{Cc}\p{Cf}<>]/gu, '')
+      .trim()
+      .slice(0, 20) || profile.name
+  const avatar = dialog.querySelector<HTMLElement>('[data-avatar][aria-pressed=true]')
+  if (avatar) profile.avatar = Number(avatar.dataset.avatar)
+  ready = true
+  storage.set('ready', 'true')
   storage.set('name', profile.name)
   storage.set('avatar', String(profile.avatar))
+  if (!state) updateVisitor(profile, ready, cachedCareer())
 }
-async function online(code: string | null) {
+async function online(code: string | null, ranked = false) {
   saveProfile()
   panel.waiting()
   const oldSession = session
+  let started = false
   try {
     const { connect } = await import('./online')
     const current = await connect(
@@ -68,46 +125,60 @@ async function online(code: string | null) {
       settings,
       profile,
       (s) => {
-        if (session === oldSession) {
+        if (!started) {
+          started = true
           oldSession?.close()
+          beginTable(false)
+          audio.play('join')
           audio.say('welcome', profile.avatar)
         }
         receive(s)
       },
-      (statusNext) => {
-        if (statusNext === 'lost' && status === 'connected')
-          toast(t('Connection lost. Reconnecting…', 'انقطع الاتصال، قاعدين نرجع…'))
-        if (statusNext === 'connected' && status === 'lost') toast(t('Back at the table', 'رجعت للطاولة'))
-        status = statusNext
+      (next) => {
+        if (next === 'lost' && status === 'connected') toast(t('Reconnecting…', 'لحظة، نردّ نوصل…'))
+        if (next === 'connected' && status === 'lost') toast(t('Back at the table', 'ردّيت لطاولتك'))
+        status = next
       },
+      ranked,
     )
     session = current
-    history.replaceState(null, '', panel.urlFor(state.code!))
+    if (!state?.code) throw new Error('Missing room')
+    if (state.view.phase !== 'end') setRecent(state.code)
+    storage.set('played-online', 'true')
+    history.replaceState(null, '', panel.urlFor(state.code))
     dialog.close()
-    if (!code) panel.share(state)
-    else toast(t('You’re seated', 'حيّاك بالديوانية'))
-  } catch (e) {
+    if (!code && !state.ranked) panel.share(state)
+    else if (!state.ranked) toast(t('You’re in!', 'حيّاك بالديوانية'))
+  } catch (error) {
     status = 'connected'
-    if (!state) openSolo(hasSave())
-    const reason = String(e)
+    const reason = String(error)
+    const missing = reason.includes('Table not found')
+    if (missing && code === recent) {
+      setRecent(null)
+      if (!state) paintHome()
+    }
     const problem = reason.includes('Table full')
-      ? t('Every seat is taken.', 'كل المقاعد محجوزة.')
-      : reason.includes('Table not found')
-        ? t('Check the code. This table may have closed.', 'تأكد من الرمز، يمكن الطاولة سكّرت.')
+      ? t('All seats are taken.', 'الطاولة فل، ما بقى مكان.')
+      : missing
+        ? t('Check the code. This table may have closed.', 'تأكّد من الرمز، يمكن سكّروا الطاولة.')
         : t(
-            'The game server is unavailable. You can retry or play solo.',
-            'السيرفر مو متصل. جرّب مرة ثانية أو العب فردي.',
+            'We couldn’t connect. Try again or play a practice game.',
+            'ما قدرنا نتّصل. جرّب مرّة ثانية أو العب بروحك.',
           )
+    retry = () => {
+      if (code && missing) panel.join(profile, code)
+      else void online(code, ranked)
+    }
     panel.display(
       'error',
-      t('Couldn’t join', 'تعذّر الدخول'),
-      `<p>${problem}</p><button class="gold" data-do="${code ? 'join' : 'invite'}">${t('Try again', 'حاول مرة ثانية')}</button><button class="outline" data-do="solo">${t('Play solo', 'العب فردي')}</button>`,
+      t('Can’t join yet', 'ما قدرنا ندش'),
+      `<p>${problem}</p><button class="gold" data-do="retry">${t('Try again', 'جرّب مرّة ثانية')}</button><button class="outline" data-do="quick">${t('Play solo', 'العب بروحك')}</button>`,
     )
   }
 }
 function reportError() {
   audio.play('error')
-  toast(t('Move unavailable. Check whose turn it is.', 'ما تقدر تلعب الحين. تأكد دور منو.'))
+  toast(t('Wait for your turn', 'نطر دورك شوي'))
 }
 async function act(a: Action) {
   if (locked() || status !== 'connected') return
@@ -117,26 +188,128 @@ async function act(a: Action) {
     reportError()
   }
 }
-function showSetup(online: boolean) {
+function showSetup(friends: boolean) {
   saveProfile()
-  panel.setup(settings, profile, online)
+  panel.setup(settings, profile, friends)
+}
+function challenge() {
+  const previous = cachedCareer()
+  const label = (active: boolean) =>
+    active ? t('Continue challenge', 'كمّل التحدّي') : t('Take the challenge', 'قدّها!')
+  panel.display(
+    'challenge',
+    t('Ranked challenge', 'تحدّي الصدارة'),
+    `<div class="challenge">
+    ${badge(previous?.player.level || 1)}
+    <h3>${t('Bo 4 · First to 31', 'بو أربعة · لي 31')}</h3>
+    <p>${t('Team up with an expert against two more. Each win in your first five deals of the day earns 10 ranking points.', 'معاك لعيب وضدّكم لعيبين من العيار الثقيل. كل توزيعة تفوز فيها من أول خمس باليوم تعطيك 10 نقاط للصدارة.')}</p>
+    <small id="allowance">${t('New deals at midnight in Kuwait', 'تتجدّد الفرص الساعة 12 بالليل بتوقيت الكويت')}</small>
+    <button class="gold" data-do="start-ranked">${label(!!previous?.active)}</button>
+    <button class="quiet-button" data-do="leaders">${icon('Medal')}${t('Rankings', 'شوف الترتيب')}</button></div>`,
+  )
+  void updateCareer(profile).then((data) => {
+    if (!data || !dialog.open || dialog.dataset.id !== 'challenge') return
+    dialog.querySelector('[data-do=start-ranked]')!.textContent = label(data.active)
+    $('allowance').textContent = data.remaining
+      ? t(`${data.remaining} of 5 scoring deals left today`, `باقي لك ${data.remaining} من 5 فرص اليوم`)
+      : t(
+          'New deals earn XP only until midnight in Kuwait',
+          'التوزيعات اليديدة عليها خبرة بس لي الساعة 12 بالليل بتوقيت الكويت',
+        )
+  })
+}
+function switchLanguage() {
+  language(!ar)
+  audio.languageChanged()
+  if (!ready && !storage.get('name')) profile.name = guest()
+  if (state) paint(state, true)
+  else paintHome()
 }
 async function handle(action: string) {
+  if (
+    !ready &&
+    ['quick', 'learn', 'invite', 'ranked', 'new', 'identity', 'link', 'resume'].includes(action)
+  ) {
+    intent = action
+    welcome(profile, intent, false)
+    return
+  }
   switch (action) {
+    case 'identity':
+      intent = action
+      welcome(profile, intent, ready)
+      break
+    case 'link-language':
+      switchLanguage()
+      welcome(profile, 'link', ready)
+      break
+    case 'welcome': {
+      firstLesson = !!dialog.querySelector<HTMLInputElement>('#with-tips')?.checked
+      saveProfile()
+      const next = intent
+      intent = ''
+      dialog.close()
+      if (next !== 'identity') await handle(next)
+      break
+    }
+    case 'home':
+      home()
+      break
+    case 'resume':
+      if (recent) await online(recent)
+      else openSolo(true)
+      break
+    case 'learn':
+      settings = { ...base, players: count, difficulty: 'easy', target: 31 }
+      openSolo(false, true)
+      break
+    case 'quick':
+      settings = { ...base, players: count }
+      openSolo(false, firstLesson)
+      firstLesson = false
+      break
+    case 'again':
+      if (!state) break
+      settings = { ...state.view.options }
+      if (state.code) await online(null, !!state.ranked)
+      else openSolo()
+      break
+    case 'skip-coach':
+      setCoach(false)
+      break
+    case 'career':
+      showCareer(profile)
+      break
+    case 'leaders':
+      showCareer(profile, 'overall')
+      break
+    case 'ranked':
+      challenge()
+      break
+    case 'start-ranked':
+      await online(null, true)
+      break
+    case 'retry':
+      retry()
+      break
+    case 'link':
+      if (initialCode) await online(initialCode)
+      break
     case 'language':
-      language(!ar)
-      paint(state, true)
-      panel.menu(state, profile)
+      switchLanguage()
+      if (dialog.open) panel.menu(state, profile)
       break
     case 'menu':
       panel.menu(state, profile)
       break
     case 'profile':
+      fromCareer = dialog.open && dialog.dataset.id === 'career'
       panel.profilePanel(profile)
       break
     case 'save':
       saveProfile()
-      panel.menu(state, profile)
+      if (fromCareer) showCareer(profile)
+      else panel.menu(state, profile)
       break
     case 'motion':
       storage.set('quiet', String(document.body.classList.toggle('quiet')))
@@ -152,17 +325,18 @@ async function handle(action: string) {
       break
     case 'sound':
       audio.setEnabled(!audio.enabled)
-      updateHeader(state)
+      if (state) updateHeader(state)
+      else paintHome()
       if (dialog.open) panel.menu(state, profile)
       break
     case 'new':
-      settings = { ...state.view.options }
+      settings = state ? { ...state.view.options } : { ...base, players: count }
       showSetup(false)
       break
     case 'invite':
-      if (state.code && state.view.phase !== 'end') panel.share(state)
+      if (state?.code && !state.ranked && state.view.phase !== 'end') panel.share(state)
       else {
-        settings = { ...state.view.options }
+        settings = state ? { ...state.view.options } : { ...base, players: count }
         showSetup(true)
       }
       break
@@ -176,35 +350,39 @@ async function handle(action: string) {
       await online(null)
       break
     case 'enter': {
-      const code = ($('code') as HTMLInputElement).value.toUpperCase().trim()
-      if (/^[A-Z2-9]{12}$/.test(code)) await online(code)
+      const input = $('code') as HTMLInputElement
+      const code = input.value.toUpperCase().trim()
+      if (/^[2-9A-HJ-NP-Z]{12}$/.test(code)) await online(code)
       else {
-        const input = $('code') as HTMLInputElement
-        input.setCustomValidity(t('Enter a 12-character code.', 'اكتب الرمز من ١٢ خانة.'))
+        input.setCustomValidity(
+          t('Use the 12 characters on your invite.', 'اكتب الـ12 حرف ورقم اللي بالدعوة.'),
+        )
         input.reportValidity()
         input.oninput = () => input.setCustomValidity('')
       }
       break
     }
     case 'copy':
+      if (!state?.code || state.ranked) break
       try {
-        await navigator.clipboard.writeText(panel.urlFor(state.code!))
-        const button = dialog.querySelector('[data-do=copy]')!
-        button.textContent = t('Link copied!', 'تم نسخ الرابط!')
+        await navigator.clipboard.writeText(panel.urlFor(state.code))
+        const button = dialog.querySelector('[data-do=copy]')
+        if (button) button.textContent = t('Link copied!', 'نسخنا الرابط!')
       } catch {
         const input = $('link') as HTMLInputElement
-        input.select()
+        input?.select()
         document.execCommand('copy')
       }
       break
     case 'share':
-      await navigator.share({ title: 'Kout · كوت', url: panel.urlFor(state.code!) }).catch(() => {})
+      if (state?.code && !state.ranked)
+        await navigator.share({ title: t('Kout', 'كوت'), url: panel.urlFor(state.code) }).catch(() => {})
       break
     case 'scores':
-      panel.scores(state)
+      if (state) panel.scores(state)
       break
     case 'audit':
-      download(state)
+      if (state) download(state)
       break
     case 'react':
       panel.reactions()
@@ -214,7 +392,7 @@ async function handle(action: string) {
       break
     case 'solo':
       saveProfile()
-      openSolo(false)
+      openSolo()
       break
     case 'next':
       await act({ type: 'next' })
@@ -224,6 +402,7 @@ async function handle(action: string) {
       break
   }
 }
+
 dialog.addEventListener('cancel', (e) => {
   if (dialog.dataset.id === 'waiting') e.preventDefault()
 })
@@ -260,9 +439,9 @@ document.addEventListener('click', async (event) => {
     } else if (button.classList.contains('illegal')) {
       audio.play('error')
       toast(
-        state.view.trick.length
-          ? t('Follow the lead suit', 'العب من نفس النوع')
-          : t('You can’t lead that joker yet', 'ما تقدر تبدأ بهالجوكر الحين'),
+        state?.view.trick.length
+          ? t('Play the same suit', 'نزّل من نفس النوع')
+          : t('You can’t lead that joker yet', 'مو الحين، خلّه عندك'),
       )
     } else if (!locked()) {
       button.classList.toggle('lifted')
@@ -270,7 +449,21 @@ document.addEventListener('click', async (event) => {
     }
     return
   }
-  audio.play('ui')
+  if (d.mode) {
+    count = d.mode === '6' ? 6 : 4
+    storage.set('count', String(count))
+    audio.play('chip')
+    document
+      .querySelectorAll<HTMLElement>('[data-mode]')
+      .forEach((el) => el.setAttribute('aria-pressed', String(el === button)))
+    return
+  }
+  if (d.avatar) audio.play('portrait')
+  else if (d.do === 'scores') audio.play('score')
+  else if (d.do === 'invite' || d.do === 'share' || d.do === 'create') audio.play('invite')
+  else if (d.do === 'ranked') audio.play('ranked')
+  else if (d.do === 'menu' || d.do === 'new' || d.do === 'identity' || d.do === 'quick') audio.play('open')
+  else if (d.do !== 'career' && d.do !== 'leaders') audio.play('ui')
   if (d.bid) await act({ type: 'bid', bid: +d.bid })
   if (d.trump) await act({ type: 'trump', suit: d.trump as Suit })
   if (d.do) await handle(d.do)
@@ -279,7 +472,6 @@ document.addEventListener('click', async (event) => {
     showSetup(dialog.dataset.id === 'invite')
   }
   if (d.avatar) {
-    profile.avatar = Number(d.avatar)
     document.querySelectorAll('.profiles button').forEach((el) => {
       el.classList.toggle('selected', el === button)
       el.setAttribute('aria-pressed', String(el === button))
@@ -296,5 +488,22 @@ document.addEventListener('click', async (event) => {
 })
 dragToPlay($('hand'), (card) => void act({ type: 'play', card }))
 setInterval(updateClock, 250)
-if (initialCode) void online(initialCode)
-else openSolo(hasSave())
+
+dialog.addEventListener('keydown', (e) => {
+  if (
+    dialog.dataset.id === 'welcome' &&
+    e.key === 'Enter' &&
+    !e.isComposing &&
+    e.target instanceof HTMLInputElement
+  ) {
+    e.preventDefault()
+    dialog.querySelector<HTMLButtonElement>('[data-do=welcome]')?.click()
+  }
+})
+audio.scene('title')
+paintHome()
+if (initialCode) void handle('link')
+else if (ready && storage.get('played-online'))
+  void updateCareer(profile).then((stats) => {
+    if (!state) updateVisitor(profile, ready, stats)
+  })
