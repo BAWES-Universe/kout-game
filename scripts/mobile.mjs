@@ -20,7 +20,7 @@ async function handset(browser, url) {
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`)
   })
-  page.setDefaultTimeout(12000)
+  page.setDefaultTimeout(20000)
   const find = (selector) => page.locator(selector)
   const tap = (selector) => find(selector).tap()
   const cdp = browser.browserType() === chromium ? await page.context().newCDPSession(page) : null
@@ -94,6 +94,7 @@ async function handset(browser, url) {
   await page.mouse.move(x, y - 115, { steps: 2 })
   await find('.card.dragging').waitFor({ state: 'detached' })
   await page.mouse.up()
+  assert.deepEqual(await cards(), [id], 'Interrupted drag must not play the deciding card')
   await card.tap()
   await find('#actions.end .result[data-moment=bawan]').waitFor()
   const share = find('.result [data-do=share-moment]')

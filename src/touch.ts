@@ -51,18 +51,27 @@ export function dragToPlay(hand: HTMLElement, play: (card: string) => void) {
   })
   // A gesture interrupted by a notification, tab switch or Safari navigation
   // must never drop a card when the player returns.
-  window.addEventListener('pagehide', release)
+  function interrupt() {
+    // WebKit may still dispatch a synthetic click after capture moves away.
+    // Only a fresh pointerdown or a keyboard action can start another play.
+    if (held) blockClick = true
+    release()
+  }
+  window.addEventListener('pagehide', interrupt)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) release()
+    if (document.hidden) interrupt()
   })
   hand.addEventListener('pointercancel', (e) => {
-    if (e.pointerId === pointer) release()
+    if (e.pointerId === pointer) interrupt()
   })
   hand.addEventListener('lostpointercapture', (e) => {
-    if (e.pointerId === pointer) release()
+    if (e.pointerId === pointer) interrupt()
+  })
+  hand.addEventListener('keydown', () => {
+    blockClick = false
   })
   hand.addEventListener('click', (e) => {
-    if (blockClick && e.detail) {
+    if (blockClick) {
       e.stopPropagation()
       blockClick = false
     }
