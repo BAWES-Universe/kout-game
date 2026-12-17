@@ -493,7 +493,7 @@ export function rules(s?: Snapshot) {
     t('How to play', 'شلون نلعب؟'),
     `
     ${guide(s?.view.options ?? { ...defaults, timer: 0 }, ar)}
-    <p class="credit">${t('Voices and card sounds made with', 'الأصوات وصوت الورق من')} <a href="https://elevenlabs.io" rel="noreferrer" target="_blank">ElevenLabs</a></p>`,
+`,
   )
 }
 export function reactions() {

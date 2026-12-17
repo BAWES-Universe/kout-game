@@ -1369,16 +1369,6 @@ img {
 .played.taken {
   z-index: 1;
 }
-.credits,
-.credit {
-  font-size: 13px;
-  text-align: center;
-  margin: 25px 0 0;
-  color: #b5bcb1;
-}
-.credit a {
-  color: #ffe1a6;
-}
 .phase-round .rack,
 .phase-end .rack {
   visibility: hidden;

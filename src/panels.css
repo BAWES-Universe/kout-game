@@ -1097,11 +1097,6 @@ dialog[data-id='join'] .invite-pass {
     0 0 0 2px #ffdc81,
     0 0 15px #ffcd6566;
 }
-dialog .credit {
-  text-align: center;
-  font-size: 0.8em;
-  margin: 18px 0 1px;
-}
 .reactions {
   display: grid;
   grid-template-columns: 1fr 1fr;
