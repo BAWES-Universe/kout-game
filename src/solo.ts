@@ -1,34 +1,48 @@
 import { botPlayers, chooseAction } from './game/bots'
 import {
-  act, createGame, view, type Action, type Game, type Options,
+  act, createGame, replay, view, type Action, type Game, type Options,
 } from './game/rules'
 import type { Profile, Session, Snapshot } from './session'
 
 const saveKey = 'kout.solo.v1'
+const lessonKey = 'kout.lesson.v1'
 
-function saveGame({ phase, seed, log, options }: Game) {
+function saveGame({ phase, seed, log, options, commitment }: Game, key: string, tips: boolean) {
   try {
-    if (phase === 'end') localStorage.removeItem(saveKey)
-    else localStorage.setItem(saveKey, JSON.stringify({ seed, options, log }))
+    if (phase === 'end') localStorage.removeItem(key)
+    else localStorage.setItem(key, JSON.stringify({ seed, options, log, tips, commitment }))
+    // Continue always prioritizes an existing match. Once the player returns
+    // to it, don't bring back an abandoned lesson when the match ends.
+    if (key === saveKey) localStorage.removeItem(lessonKey)
   } catch {
     // Storage is optional in private tabs and third-party frames.
   }
 }
 
-function loadGame(): Game | undefined {
+function loadGame(key: string) {
   try {
-    const data = JSON.parse(localStorage.getItem(saveKey) ?? 'null')
+    const data = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (!data || !Array.isArray(data.log)) return
-    let game = createGame(data.options, data.seed)
-    for (const move of data.log) game = act(game, game.turn, move)
-    if (game.phase !== 'end') return game
+    const game = replay(data.options, data.seed, data.log, data.commitment)
+    if (game.phase === 'end') {
+      // Diwaniya saved only unfinished matches, without a commitment. If
+      // replay now ends with cards left, Continue should show that result.
+      // The first scheduled snapshot consumes the save, never a lobby probe.
+      if (key !== saveKey || data.commitment !== undefined || !game.hands[0].length) return
+      return { game, key, tips: false }
+    }
+    return { game, key, tips: data.tips === true && game.round === 1 && game.phase !== 'round' }
   } catch {
     // Discard malformed or incompatible saves. Never trust stored hands.
   }
 }
 
+function savedMatch() {
+  return loadGame(saveKey) ?? loadGame(lessonKey)
+}
+
 export function hasSave() {
-  return !!loadGame()
+  return !!savedMatch()
 }
 
 function newSeed() {
@@ -41,9 +55,13 @@ export function solo(
   options: Options,
   profile: Profile,
   onState: (state: Snapshot) => void,
-  resume = false,
-): Session {
-  let game = (resume ? loadGame() : undefined) ?? createGame(options, newSeed())
+  mode: 'new' | 'resume' | 'lesson' = 'new',
+  tips = false,
+): Session & { tips: boolean } {
+  const saved = mode === 'resume' ? savedMatch() : undefined
+  const key = saved?.key ?? (mode === 'lesson' ? lessonKey : saveKey)
+  let game = saved?.game ?? createGame(options, newSeed())
+  let coaching = saved?.tips ?? tips
   const players = botPlayers(game.options, profile.avatar)
   players[0] = { ...profile, connected: true, bot: false }
   let deadline = 0
@@ -77,7 +95,8 @@ export function solo(
         }, pause + think)
       }
     }
-    saveGame(game)
+    if (game.phase === 'round' || game.phase === 'end') coaching = false
+    saveGame(game, key, coaching)
     emit()
   }
 
@@ -103,6 +122,13 @@ export function solo(
   })
 
   return {
+    lesson: key === lessonKey,
+    get tips() { return coaching },
+    dismissTips() {
+      if (closed || !coaching) return
+      coaching = false
+      saveGame(game, key, false)
+    },
     act(action) {
       if (closed || (game.turn !== 0 && game.phase !== 'round')) return
       advance(action)

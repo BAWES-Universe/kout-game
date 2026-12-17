@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>كوت  ·  Danah  /  Diwaniya</title>
+<style>
+  :root {color-scheme:dark;--paper:#f9f0d9;--gold:#eac084;--line:#39504e;--dim:#adc3bc;--ink:#122624}
+  *{box-sizing:border-box}
+  body{margin:0;padding:16px clamp(14px,2.6vw,60px) 36px;font:500 16px/1.5 system-ui,sans-serif;color:var(--paper);background:#0a1818}
+  main{max-width:1660px;margin:auto}
+  header,nav,.choices,figcaption,.toggles,footer{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  header,nav,footer,figcaption{justify-content:space-between}
+  header{padding-bottom:14px;border-bottom:1px solid var(--line)}
+  nav{margin-block:18px 10px}
+  h1{font:600 29px/1.4 Georgia,serif;margin:0;color:var(--gold)}
+  header small{color:var(--dim);font-size:13px;letter-spacing:.12em}
+  .choices{gap:4px}
+  button,select{color:inherit;background:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:42px;font:inherit;cursor:pointer;padding:5px 14px}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  button:hover,select:hover{border-color:var(--gold)}
+  button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#0b1e20}
+  #step{appearance:auto;width:min(290px,60vw);background:#203936}
+  #images{display:grid;margin:0 auto;gap:20px;align-items:start;justify-content:center;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #images.phone{grid-template-columns:repeat(2,minmax(0,clamp(280px,33vh,430px)))}
+  #images.single{grid-template-columns:minmax(0,1050px)}
+  #images.single.phone{grid-template-columns:minmax(0,clamp(300px,33vh,430px))}
+  figure{margin:0}
+  figcaption{color:var(--gold);margin-bottom:8px}
+  figcaption small,footer,output,#note{font-size:13px;color:var(--dim)}
+  #note{margin:4px 0 14px;min-height:20px}
+  img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px}
+  a{color:inherit;display:block}
+  footer{margin:20px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+  @media(max-width:670px){
+    nav .choices{display:grid;grid-template-columns:auto 1fr auto;width:100%}
+    #step{width:100%;min-width:0}
+    header{gap:12px}h1{font-size:23px}.toggles{gap:8px}
+    header small,output{display:none}button,select{padding-inline:10px;font-size:14px}
+    #images,#images.phone{grid-template-columns:1fr}
+    #images.phone{max-width:390px}
+    #new{grid-row:1}
+  }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1 id="heading">كوت</h1>
+  <small dir="ltr">BAWES UNIVERSE</small>
+  <div class="toggles">
+    <div class="choices" dir="ltr"><button data-locale="en" lang="en">English</button><button data-locale="ar" lang="ar">العربية</button></div>
+    <div class="choices"><button data-size="phone"></button><button data-size="desktop"></button></div>
+  </div>
+</header>
+<nav>
+  <div class="choices">
+    <button id="prev"></button>
+    <select id="step"></select>
+    <button id="next"></button>
+  </div>
+  <output id="count" dir="ltr"></output>
+</nav>
+<div id="note" aria-live="polite"></div>
+<section id="images">
+  <figure id="old"><figcaption><b></b><small></small></figcaption><a target="_blank" rel="noreferrer"><img alt=""></a></figure>
+  <figure id="new"><figcaption><b></b><small></small></figcaption><a target="_blank" rel="noreferrer"><img alt=""></a></figure>
+</section>
+<footer><span id="tip"></span><a href="gallery.md" id="guide"></a></footer>
+</main>
+<script>
+// An absent fourth value denotes the same screen in both releases.
+// A named fourth value is the nearest prior experience, not a replacement image.
+const screens = [
+  ['home','Title screen','الرئيسية','bid'],
+  ['welcome','Choose a player','اسمك وصورتك','profile'],
+  ['teach-bid','First call with tips','أول طلب مع التلميحات','bid'],
+  ['teach-trump','Pick trump with tips','الحكم مع التلميحات','trump'],
+  ['teach-play','First card with tips','أول ورقة مع التلميحات','follow'],
+  ['resume','Continue a game','كمّل لعبتك','bid'],
+  ['settings','Home settings','إعدادات الرئيسية','menu'],
+  ['menu','Table menu','قائمة الطاولة'],
+  ['profile','Edit name and portrait','تغيير الاسم والصورة'],
+  ['guide','How to play','شلون نلعب؟'],
+  ['jokers','Joker example','الجيكر والميكر'],
+  ['points','How to score','شلون نحسب؟'],
+  ['setup','Game options','خيارات اللعبة'],
+  ['options','House rules','قوانين الديوانية'],
+  ['ace-rule','Lead after the ace','الحكم والإكّة'],
+  ['invite','Private table','طاولة الربع'],
+  ['share','Share a link','دز الدعوة'],
+  ['qr-teams','Pick a side and scan the code','اختار فريقك وصوّر الرمز','share'],
+  ['swap','Swap seats','بدّل مكانك',null],
+  ['locked','Table already started','بلّشوا اللعب','no-table'],
+  ['invitee','Arrive from a link','من رابط الدعوة','join'],
+  ['join','Enter a code','دش برمز'],
+  ['no-table','Table unavailable','الطاولة مو موجودة'],
+  ['bid','Bo 4 call','طلب بو أربعة'],
+  ['trump','Choose trump','اختيار الحكم'],
+  ['follow','Follow suit','نزّل من نفس النوع'],
+  ['trick','Who took it?','منو خذا اللمّة؟'],
+  ['six','Bo 6 call','طلب بو ستة'],
+  ['six-play','Bo 6 in play','لعب بو ستة'],
+  ['old','Old Kout','كوت قديم'],
+  ['reactions','Table talk','تفاعلات الطاولة'],
+  ['reaction','Coffee for the table','قهوة للربع'],
+  ['five-live','One more for five','باقي لمّة ونجيب الباب'],
+  ['five','Five made · +5','يبنا الباب · لنا ٥'],
+  ['double-live','One away from breaking five','باقي لمّة وينكسر الباب'],
+  ['double','Five broken · +10','انكسر الباب · لهم ١٠'],
+  ['made','Made six','يبنا الستة'],
+  ['missed','Missed six','انكسرت الستة'],
+  ['win','Match won','فزنا'],
+  ['loss','Match lost','خسرنا'],
+  ['kout','51–0 shutout','كوت عليهم'],
+  ['bawan','All nine on the first deal','باون بأول توزيعة'],
+  ['scores','Past deals','الحسبة'],
+  ['history','Hands taken','اللمّات'],
+  ['verification','Replay receipt','شيّك عالخلطة'],
+  ['challenge','Ranked challenge','تحدّي الترتيب',null],
+  ['ranked','Ranked table','طاولة التحدّي',null],
+  ['reward','Points and XP','النقاط والخبرة',null],
+  ['career','Player stats','ملفّي',null],
+  ['tiers','Rank journey','المستويات',null],
+  ['awards','Badges','أوسمتي',null],
+  ['player-card','Shareable player card','بطاقة اللاعب',null],
+  ['overall','All-time board','ترتيب الكل',null],
+  ['weekly','Weekly board','ترتيب هالأسبوع',null],
+  ['friends','Friends board','ترتيب ربعي',null],
+]
+const $=id=>document.getElementById(id)
+const step=$('step')
+let locale='ar', size='phone', i=0
+const t=(en,ar)=>locale==='ar'?ar:en
+function show(){
+  const [id,en,ar,prev=id]=screens[i]
+  const heading=t(en,ar)
+  document.documentElement.lang=locale
+  document.documentElement.dir=t('ltr','rtl')
+  $('heading').textContent=t('Kout · Danah','كوت · دانة')
+  $('prev').textContent=t('Prev','السابق')
+  $('next').textContent=t('Next','التالي')
+  $('tip').textContent=t('Select a capture to see it at full size. Use the arrow keys to move between scenes.','اضغط على الصورة عشان تكبّرها. بالأسهم تتنقّل بين الصور.')
+  $('guide').textContent=t('Capture notes and links','تفاصيل التصوير والروابط')
+  $('count').textContent=String(i+1).padStart(2,'0')+'  /  '+screens.length
+  step.setAttribute('aria-label', t('Screen','الشاشة'))
+  step.replaceChildren(...screens.map(([key,en,ar])=>new Option(t(en,ar),key)))
+  step.value=id
+  const oldScreen=screens.find(s=>s[0]===prev)
+  $('note').textContent=!prev?t('New in Danah. Diwaniya had no corresponding screen.','شاشة يديدة في دانة. ما كان لها مقابل بالديوانية.'):id!==prev?
+    t('New in Danah. Closest earlier screen shown alongside.','شاشة يديدة في دانة. حطينا معاها أقرب شاشة من الديوانية.'):
+    t('Same screen in both versions.','نفس الشاشة بالنسختين.')
+  $('images').className=size+(!prev?' single':'')
+  $('old').hidden=!prev
+  for(const btn of document.querySelectorAll('[data-locale]'))btn.setAttribute('aria-pressed',String(btn.dataset.locale===locale))
+  for(const btn of document.querySelectorAll('[data-size]')){
+    btn.setAttribute('aria-pressed',String(btn.dataset.size===size))
+    btn.textContent=btn.dataset.size==='phone'?t('Phone','تلفون'):t('Desktop','كمبيوتر')
+  }
+  function frame(node,rev,key,title,description) {
+    const ext=key==='player-card'?'png':'webp'
+    const url=rev+'/'+locale+'-'+size+'/'+key+'.'+ext
+    node.querySelector('b').textContent=title
+    node.querySelector('small').textContent=description
+    node.querySelector('a').href=url
+    const img=node.querySelector('img')
+    img.alt=title+' · '+description
+    img.src=url
+  }
+  if(prev)frame($('old'),'before',prev,t('Diwaniya','الديوانية'),t(oldScreen[1],oldScreen[2]))
+  frame($('new'),'after',id,t('Danah','دانة'),heading)
+}
+function navigate(index=i){
+  location.hash=[locale,size,screens[(index+screens.length)%screens.length][0]].join('/')
+}
+function init(){
+  const [lang,device,key]=location.hash.slice(1).split('/')
+  locale=lang==='en'?'en':'ar'
+  size=device==='desktop'?'desktop':'phone'
+  i=Math.max(0,screens.findIndex(s=>s[0]===key))
+  show()
+}
+for(const btn of document.querySelectorAll('[data-locale]'))btn.onclick=()=>{locale=btn.dataset.locale;navigate()}
+for(const btn of document.querySelectorAll('[data-size]'))btn.onclick=()=>{size=btn.dataset.size;navigate()}
+step.onchange=()=>navigate(step.selectedIndex)
+$('prev').onclick=()=>navigate(i-1)
+$('next').onclick=()=>navigate(i+1)
+window.onhashchange=init
+window.onkeydown=e=>{
+  if(e.target===step||e.altKey||e.metaKey||e.ctrlKey)return
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    e.preventDefault()
+    navigate(i+(e.key==='ArrowRight'?1:-1)*t(1,-1))
+  }
+}
+init()
+</script>
+</body>
+</html>

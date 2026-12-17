@@ -276,43 +276,51 @@ function joker(color: string) {
   const accent = color === ink ? blue : wine
   const light = color === ink ? '#388585' : '#ea3944'
   const dark = color === ink ? '#11141c' : '#761327'
-  const lettering = repeat(5, i => group(`translate(24 ${26 + i * 25}) scale(.52 .46)`, path(letters['JOKER'[i]], color)))
+  const lettering = repeat(5, i => group(`translate(21 ${26 + i * 25}) scale(.52 .46)`, path(letters['JOKER'[i]], color)))
   // Different finials and directions also distinguish the jokers without color.
-  const badge = group('translate(24 157) scale(.55)', color === ink
+  const badge = group('translate(21 157) scale(.55)', color === ink
     ? path(star, ink) + circle(0, 0, 9, gold)
     : path('M0-25L21 0L0 25L-21 0Z', ruby) + path('M0-12L9 0L0 12L-9 0Z', gold))
-  const rim = path('M100 24L162 107V170L100 256L38 172V109Z', '#f9e7be', gold, 2)
-    + path('M100 30L157 109V169L100 249L43 171V110Z', cream, color, 1.6)
-    + path('M100 46L152 115V166L100 237L48 166V115Z', gold)
-    + path('M100 56L148 119V161L100 227L52 161V119Z', color)
-    + twice('star', group('translate(100 24) scale(.54)', path(star, gold) + circle(0, 0, 9, color)))
-  const bell = (x: number, y: number) => circle(x, y, 7, gold, ink, 1.8)
-    + circle(x-2, y-2, 2, cream)
-    + path(`M${x-4} ${y+3}l8-2l-2 3l-4 1Z`, ink)
-  const hat =
-    path('M71 114Q37 98 51 60Q53 84 81 72Q86 40 139 42Q110 51 116 72Q162 37 174 90Q167 73 142 100L131 118Q102 101 71 119Z', color, ink, 2.6)
-    + path('M57 92Q73 97 95 73L83 92L68 103ZM85 71Q98 50 121 48Q103 56 101 84ZM117 83Q143 57 164 72Q148 66 128 96Z', light)
-    + path('M68 104Q47 88 51 61M72 98Q80 55 122 46M107 89Q132 53 164 71', 'none', gilt, 2.1)
-    + path('M82 74Q94 72 108 87L117 71Q114 88 123 95L105 89Z', dark, ink, 1.4)
-    + path('M64 108Q93 75 138 95L138 107Q93 87 65 122Z', gold, ink, 2)
-    + group('translate(72 108) rotate(-12)', repeat(5, i => circle(i * 15, [0, -6, -7.5, -5, 0][i], 3, color, ink, 1)))
-    + bell(51, 60) + bell(139, 42) + bell(174, 90)
-  const frill = path('M79 147L43 131L56 172L28 199L77 196L82 227L110 201L138 206L135 176L157 153L117 150Z', color, ink, 2.5)
-    + path('M78 155L49 139L69 174L38 194L84 183L85 217L106 184L133 199L127 164L149 156L102 158Z', light, gilt, 2)
-    + path('M76 176L91 194L110 174L123 187L121 156L141 140L114 138L82 142L53 127L72 155L51 160Z', cream, ink, 2)
-    + path('M84 151L66 141L81 159L66 162L88 170L93 183L107 162L117 175L117 152L129 144L106 155Z', gold, ink, 1.7)
-    + bell(43, 131) + bell(28, 199) + bell(82, 227) + bell(138, 206) + bell(157, 153)
-  const face = group('rotate(-9 100 136)',
-    path('M68 110Q100 79 132 109L128 136Q122 157 101 169Q79 163 71 138Z', '#fff5df', ink, 2.5)
-    + path('M74 134Q85 154 104 163Q76 163 74 134M119 100L127 104L124 130L117 144L115 133Z', '#e5b98c')
-    + path('M76 134L67 110Q85 112 100 121Q118 111 133 109L125 135L113 131L100 137L89 131Z', color, ink, 2.2)
-    + path('M78 117L96 124Q84 134 78 117ZM123 117L105 124Q117 134 123 117Z', cream, gilt, 1)
-    + path('M76 108Q88 99 95 116Q87 109 76 108M123 107Q110 100 106 116Q112 109 123 107', ink)
-    + path('M99 125L93 136L101 139L106 136', '#fcdfac', ink, 1.6)
-    + path('M80 135Q101 151 120 134Q104 167 80 135Z', accent, ink, 1.8)
-    + path('M86 141Q102 150 114 141Q101 155 86 141Z', cream)
-    + path('M98 158L105 158L102 163Z', accent))
-  const jester = frill + face + hat
-  return twice('index', lettering + badge) + rim
-    + (color === ink ? group('rotate(18 100 140) translate(196 5.6) scale(-.96 .96)', jester) : jester)
+  // The two birds share a die. A pearl for the red jīkar and a
+  // compass star for the black mīkar, opposite profiles even in greyscale.
+  const high = color === ruby
+  const pearl = circle(0, 0, 11, gold, ink, 1.5) + circle(0, 0, 8.5, '#eed7ac')
+    + circle(-1, -1, 7, cream) + circle(-3, -3, 3.7, '#fff')
+  const plaque = path('M100 13L158 68V183L100 267L42 185V68Z', cream, gold, 2)
+    + path('M100 20L153 71V182L100 258L47 182V71Z', color, ink, 1.7)
+    + path('M100 29L147 75V180L100 247L53 180V75Z', dark, gold, 1.7)
+    + group('translate(100 114)', repeat(24,i=>group('rotate('+i*15+')',path('M-2-30L0-47L2-30Z',gilt))))
+    + twice('wind',group('translate(100 24) scale(.68)', path(star,gold,ink,2)+circle(0,0,10,dark)
+      +path('M0-7L5 0L0 7L-5 0Z',cream)))
+  const feathers = path('M45 144L143 111L148 150L127 178L135 209L119 201L98 235L73 202L63 210L66 187L40 200L49 171L27 173Z', color,ink,2.7)
+    + path('M43 180L106 102L53 161L31 167L48 151L23 147L70 108L65 159ZM62 200L67 154L79 144L77 176ZM83 191L96 159L92 200L101 218L73 187ZM119 188L126 161L129 198Z',light,ink,1.8)
+    + path('M37 168L59 148L51 158ZM49 187L76 144L57 184ZM70 191L84 139L78 181ZM90 197L94 169L96 194L103 220ZM107 207L113 179L120 181Z',gold)
+  const head = path('M29 148Q53 134 51 91Q51 57 90 52L80 45Q121 38 144 70L162 68L153 85Q180 99 169 131L156 121L140 128Q117 139 129 179L116 170L104 196L83 165L58 179L64 158L42 166L56 146Z',cream,ink,3)
+    + path('M33 145Q55 126 52 91Q54 58 93 53L84 46Q123 43 144 72L157 71L151 84L137 93L122 98L129 110L107 98Q88 92 81 118L73 129L81 104L64 126L67 115L56 140Z',color,ink,2)
+    + path('M54 99Q67 62 105 65L91 57Q116 55 137 73L97 74L69 97L81 79L67 88Z',light)
+    + path('M62 83Q84 54 120 63L104 54Q121 55 139 75M56 113Q71 83 100 73', 'none',gilt,2.2)
+    + path('M85 93L76 89L89 87L79 78L121 85L145 74L137 89L122 95L127 120L111 151L107 126L91 110L82 117Z',ink)
+    + path('M86 101L100 111L106 132L98 121L93 125ZM119 145L126 127L146 123L133 134L125 158L123 147L111 172L109 158Z',gold)
+    + path('M66 139L84 112L77 139L87 130L81 151L99 145L96 156L101 171L89 161L69 164L77 150L59 152ZM102 153L105 142L110 165Z',color)
+    + path('M53 142L74 116L62 139ZM80 163L89 142L87 154ZM94 169L99 163L106 184Z',gilt)
+  const eye = circle(111,92,14,gold,ink,2.4)
+    + circle(111,92,10.3,'#e3942c',cream,1.5)
+    + circle(112,91,8,ink)
+    + circle(116,88,3.5,'white') + circle(109,96,1.3,cream)
+    + path('M75 69Q95 74 112 81L145 71L127 85L113 86L103 82Z',gold,ink,2)
+    + path('M90 76L110 81L130 78L110 84Z',cream)
+  const beak = path('M133 89Q152 76 164 91Q180 109 167 134Q160 113 136 115L122 111Q136 106 133 89Z',gold,ink,2.5)
+    + path('M128 111L144 108L151 99Q166 105 167 129Q158 115 139 115Z',ink)
+    + path('M139 91Q154 86 163 96L151 91L137 98Z',cream)
+    + path('M142 98Q149 92 151 98L141 103Z',ink)
+    + path('M135 114L155 117L148 123L123 122Z',gilt,ink,1.7)
+  const band = group('rotate(9 100 185)',
+    path('M57 167Q94 189 143 165L141 181Q100 204 57 183Z',gold,ink,2.6)
+    + path('M60 172Q97 192 140 170L137 179Q100 198 61 181Z',accent,ink,1.2)
+    + repeat(7,i=>group(`translate(${67+i*11} ${185-(i-3)**2})`,path('M0-4L4 0L0 4L-4 0Z',cream)))
+    + group('translate(100 189)', path(star,gold,ink,2.4)+circle(0,0,15,color,ink,1.5)
+      + (high ? pearl : group('scale(.54)',path(star,gold)+circle(0,0,8,cream)))))
+  const falcon = group('translate(17 9) scale(.83 .93)', feathers + head + eye + beak + band)
+  return twice('index',lettering+badge) + plaque
+    + (high ? falcon : group('translate(200 0) scale(-1 1)',falcon))
 }

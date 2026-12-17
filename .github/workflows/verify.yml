@@ -54,7 +54,7 @@ jobs:
           npx playwright install --with-deps chromium
           if ! command -v ffmpeg; then sudo apt-get install -y ffmpeg; fi
       - run: npm run build
-      - name: Join a private game from two separate browsers
+      - name: Verify private seating, QR codes, locked tables and ranked play
         run: |
           bash server/verify.sh --serve > "$RUNNER_TEMP/rooms.log" 2>&1 &
           pid=$!
@@ -66,6 +66,8 @@ jobs:
           done
           grep -q '^Ready on' "$RUNNER_TEMP/rooms.log" || { tail -n 20 "$RUNNER_TEMP/rooms.log"; exit 1; }
           npm run rooms
+          npm run career
+          EVIDENCE=artifacts/visual npm run seating
       - name: Finish three games, export and verify each replay
         run: npm run match
       - name: Play and record English and Arabic tables
@@ -73,7 +75,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: diwaniya-${{ github.run_id }}
+          name: danah-${{ github.run_id }}
           path: artifacts/visual/
           retention-days: 14
           if-no-files-found: warn

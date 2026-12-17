@@ -3,6 +3,7 @@ import { preview } from 'vite'
 import assert from 'node:assert/strict'
 import { readFile, mkdir } from 'node:fs/promises'
 import { verify } from '../src/game/rules.ts'
+import { practice } from './positions.mjs'
 // Exercise real input, settlement and the replay download. Only time is
 // accelerated here. Use capture.mjs for real-time motion and sound.
 await mkdir('artifacts', { recursive: true })
@@ -24,7 +25,10 @@ try {
     })
     await p.clock.install({ time: new Date('2026-05-01T18:00:00Z') })
     await p.goto(url)
-    await p.click('#topbar [data-do=new]')
+    assert.equal(await p.locator('html').getAttribute('lang'), 'ar')
+    if (n !== 6) await p.click('#lobby [data-do=language]')
+    await p.click('#lobby [data-do=new]')
+    await p.click('[data-do=welcome]')
     await p.click('[data-players="' + n + '"]')
     await p.selectOption('[data-key="target"]', '31')
     await p.selectOption('[data-key="difficulty"]', 'hard')
@@ -99,11 +103,55 @@ try {
     assert.equal(v.options.old, n === 0)
     assert.equal(v.options.players, n || 4)
     assert.equal(v.phase, 'end')
-    assert.equal(cards, rounds * (n ? 9 : 8))
+    const size = n ? 9 : 8
+    assert.equal(v.history.length, rounds)
+    let played = 0
+    for (const deal of v.history) {
+      const us = deal.maker % 2
+      const count = deal.won[0] + deal.won[1]
+      assert(count >= 1 && count <= size)
+      if (deal.made) {
+        assert.equal(deal.won[us], deal.bid)
+        assert(deal.won[1 - us] <= size - deal.bid)
+      } else {
+        assert.equal(deal.won[1 - us], size - deal.bid + 1)
+        assert(deal.won[us] < deal.bid)
+      }
+      played += count
+    }
+    assert.equal(cards, played)
+    assert.equal(v.tricks.length + v.hand.length, size)
     console.log({ n, cards, rounds, steps, score: v.scores, verified: true })
+    await p.click('#dialog [data-do=close]')
+    await p.click('#actions [data-do=again]')
+    await p.locator('#hand .card').first().waitFor()
+    assert.equal(await p.locator('#hand .card').count(), n ? 9 : 8)
+    await p.click('#topbar [data-do=home]')
+    await p.click('#lobby [data-do=resume]')
+    await p.locator('#hand .card').first().waitFor()
+    assert.equal(await p.locator('#hand .card').count(), n ? 9 : 8)
     assert.ok(errors.length === 0)
     await p.close()
   }
+  // The very first set of cards can decide a nine-call. Play the losing
+  // opener through the UI and check the saved deal ends with eight cards left.
+  const p = await b.newPage({ reducedMotion: 'reduce' })
+  const { save, card } = practice('broken')
+  await p.goto(url)
+  await p.evaluate((value) => {
+    localStorage.setItem('kout:ready', 'true')
+    localStorage.setItem('kout.solo.v1', value)
+  }, save)
+  await p.reload()
+  await p.click('#lobby [data-do=resume]')
+  await p.locator('#hand .card').nth(8).waitFor()
+  await p.locator('.card.playable[data-card="' + card + '"]').press('Enter')
+  await p.locator('#actions.round .result.lost').waitFor()
+  const log = await p.evaluate(() => JSON.parse(localStorage.getItem('kout.solo.v1')).log)
+  assert.equal(log.filter((a) => a.type === 'play').length, 4)
+  await p.click('#actions [data-do=next]')
+  await p.locator('#hand .card').nth(8).waitFor()
+  await p.close()
 } finally {
   await b.close()
   await host.close()

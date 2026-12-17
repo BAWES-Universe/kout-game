@@ -1,0 +1,104 @@
+// Disposable SpacetimeDB only. Earn the data shown on the profile screens by
+// playing real games. The test has no direct access to the private tables.
+import assert from 'node:assert/strict'
+import { setTimeout as delay } from 'node:timers/promises'
+import { DbConnection, tables } from '../src/online/bindings/index.ts'
+import { defaults, verify } from '../src/game/rules.ts'
+import { chooseAction } from '../src/game/bots.ts'
+
+const profiles = ['ناصر', 'Fahad', 'نورة', 'Abdullah', 'دانة', 'Salem', 'مريم', 'Jassim']
+const connect = (uri) =>
+  new Promise((resolve, reject) => {
+    DbConnection.builder()
+      .withUri(uri)
+      .withDatabaseName('kout-diwaniya')
+      .onConnectError((_, error) => reject(error))
+      .onConnect((db) => {
+        db.subscriptionBuilder()
+          .onApplied(() => resolve(db))
+          .onError((e) => reject(e.event))
+          .subscribe(tables.myTable)
+      })
+      .build()
+  })
+
+function snapshot(db) {
+  const [row] = db.db.myTable.iter()
+  return { ...JSON.parse(row.payload), code: row.code, revision: row.revision }
+}
+
+async function play(group, ranked = false, attempts = 0) {
+  const host = group[0].db
+  const options = ranked ? 'ranked' : JSON.stringify({ ...defaults, timer: 0, target: 31 })
+  for (const { db, profile } of group) {
+    await db.reducers.enter({ ...profile, options, code: host === db ? '' : snapshot(host).code })
+  }
+  if (!ranked) {
+    const joinDeadline = Date.now() + 10000
+    while (snapshot(host).players.some(p => p.bot)) {
+      assert(Date.now() < joinDeadline, 'Waiting for the host to see every guest')
+      await delay(10)
+    }
+    const { code, revision } = snapshot(host)
+    await host.reducers.move({ code, revision, action: JSON.stringify({ type: 'start' }) })
+  }
+  const commitment = snapshot(host).view.commitment
+  const deadline = Date.now() + 300000
+  while (Date.now() < deadline) {
+    const { revision, view } = snapshot(host)
+    if (view.phase === 'end') {
+      assert(verify(view, commitment))
+      // A challenge may wrap up unusually early. Resume from a real settled
+      // round so the gallery can show its reward and continue to another deal.
+      if (ranked) {
+        assert(attempts < 2, 'No third-round reward after three challenges')
+        return play(group, true, attempts + 1)
+      }
+      return
+    }
+    if (ranked && view.phase === 'round' && view.round === 3) return
+    const seat = view.phase === 'round' ? 0 : view.turn
+    const player = group[seat]
+    // Wait for this seat to receive its actions before choosing a call.
+    const state = player && snapshot(player.db)
+    if (state?.revision !== revision || !state.view?.legal.length) {
+      await delay(player ? 5 : 60)
+      continue
+    }
+    const action = chooseAction(state.view, ranked ? 'hard' : 'normal')
+    await player.db.reducers.move({ code: state.code, revision, action: JSON.stringify(action) })
+  }
+  assert.fail('Timed out building the local player history')
+}
+
+export async function players(uri) {
+  assert.match(uri, /^http:\/\/127\.0\.0\.1:\d+$/)
+  const peers = []
+  try {
+    for (const [avatar, name] of profiles.entries()) {
+      peers.push({ db: await connect(uri), profile: { name, avatar } })
+    }
+    await Promise.all([play(peers.slice(0, 4)), play(peers.slice(4))])
+    console.log('Played two private matches with eight distinct players')
+    await Promise.all(peers.map((peer) => play([peer], true)))
+    const results = []
+    for (const { db, profile } of peers) {
+      const { player } = JSON.parse(await db.procedures.career(profile))
+      assert(player.played && player.deals && player.xp)
+      console.log(
+        'Local player',
+        player.name,
+        player.played,
+        'games',
+        player.xp,
+        'XP',
+        player.points,
+        'points',
+      )
+      results.push({ ...profile, token: db.token, points: player.points })
+    }
+    return results.sort((a, b) => b.points - a.points)
+  } finally {
+    for (const { db } of peers) db.disconnect()
+  }
+}

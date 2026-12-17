@@ -102,7 +102,7 @@ for (const settings of [
   { players: 6, old: false, jokerLead: 'all' },
   { players: 4, old: true, jokerLead: 'bid' },
 ] as const) {
-  test(`every level plays a legal full deal in Bo ${settings.players} ${settings.old ? 'old' : settings.jokerLead}`, () => {
+  test(`every level plays legally to the decisive trick in Bo ${settings.players} ${settings.old ? 'old' : settings.jokerLead}`, () => {
     for (const difficulty of levels) {
       let game = createGame({ ...defaults, ...settings, difficulty }, 'legal-' + difficulty)
       while (!game.history.length) {
@@ -111,32 +111,83 @@ for (const settings of [
         assert.ok(v.legal.some(candidate => JSON.stringify(candidate) === JSON.stringify(action)))
         game = act(game, game.turn, action)
       }
-      assert.equal(game.tricks.length, settings.old ? 8 : 9)
+      const total = settings.old ? 8 : 9
+      const result = game.history[0]
+      const threshold = result.made ? result.bid : total - result.bid + 1
+      assert.equal(game.won[result.team], threshold)
+      assert.equal(game.tricks.length, game.won[0] + game.won[1])
+      assert.deepEqual(game.trick, [])
+      assert.ok(game.hands.every(hand => hand.length === total - game.tricks.length))
     }
   })
 }
 
-test('solo timers, reactions, resume and cleanup share one durable deal', async t => {
+function mockStorage(t: import('node:test').TestContext) {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-  let data: string | null = null
+  const data = new Map<string, string>()
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
-      getItem: () => data,
-      setItem: (_: string, payload: string) => { data = payload },
-      removeItem: () => { data = null },
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, payload: string) => { data.set(key, payload) },
+      removeItem: (key: string) => { data.delete(key) },
     },
   })
   t.after(() => {
     if (original) Object.defineProperty(globalThis, 'localStorage', original)
     else Reflect.deleteProperty(globalThis, 'localStorage')
   })
+}
+
+test('a lesson cannot replace a saved match and a resumed player can dismiss tips permanently', async t => {
+  mockStorage(t)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const profile = { name: 'مريم', avatar: 6 }
+  let current!: Snapshot
+  function receive(s: Snapshot) { current = s }
+  const match = solo(defaults, profile, receive, 'new', true)
+  await Promise.resolve()
+  const before = current.view
+  match.close()
+  const lesson = solo({ ...defaults, players: 6 }, profile, receive, 'lesson', true)
+  await Promise.resolve()
+  assert.equal(current.view.options.players, 6)
+  assert.notEqual(current.view.commitment, before.commitment)
+  lesson.dismissTips!()
+  lesson.close()
+  const resumed = solo(defaults, profile, receive, 'resume')
+  await Promise.resolve()
+  assert.deepEqual(current.view, before)
+  assert.equal(resumed.tips, true)
+  resumed.dismissTips!()
+  resumed.close()
+  const quiet = solo(defaults, profile, receive, 'resume')
+  await Promise.resolve()
+  assert.deepEqual(current.view, before)
+  assert.equal(quiet.tips, false)
+  quiet.close()
+  localStorage.removeItem('kout.solo.v1')
+  assert.equal(hasSave(), false)
+  const firstLesson = solo(defaults, profile, receive, 'lesson', true)
+  await Promise.resolve()
+  const guided = current.view
+  firstLesson.close()
+  const back = solo(defaults, profile, receive, 'resume')
+  await Promise.resolve()
+  assert.deepEqual(current.view, guided)
+  assert.equal(back.tips, true)
+  assert.equal(back.lesson, true)
+  back.close()
+})
+
+test('solo timers, reactions, resume and cleanup share one durable deal', async t => {
+  mockStorage(t)
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 })
   const states: Snapshot[] = []
   const current = () => states.at(-1)!
   const profile = { name: 'M', avatar: 2 }
   const options: Options = { ...defaults, players: 6, timer: 1, bawan: 'never' }
-  const session = solo(options, profile, state => states.push(state))
+  const session = solo(options, profile, state => states.push(state), 'new', true)
   await Promise.resolve()
   assert.equal(hasSave(), true)
   assert.equal(current().view.hand.length, 9)
@@ -153,15 +204,16 @@ test('solo timers, reactions, resume and cleanup share one durable deal', async 
   session.close()
   session.react(1)
   assert.equal(states.length, n)
-  const resumed = solo(defaults, profile, state => states.push(state), true)
+  const resumed = solo(defaults, profile, state => states.push(state), 'resume')
   await Promise.resolve()
   assert.deepEqual(current().view, snapshot)
+  assert.equal(resumed.tips, false)
   resumed.act({ type: 'next' })
   assert.equal(current().view.round, 2)
   resumed.close()
   const after = states.length
   t.mock.timers.tick(10_000)
   assert.equal(states.length, after)
-  data = '{"badSave":true}'
+  localStorage.setItem('kout.solo.v1', '{"badSave":true}')
   assert.equal(hasSave(), false)
 })

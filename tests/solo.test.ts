@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+import test, { type TestContext } from 'node:test'
+import { observe, verified } from '../src/audit'
+import { createGame, defaults, replay, type Action, type Options } from '../src/game/rules'
+import type { Snapshot } from '../src/session'
+import { hasSave, solo } from '../src/solo'
+
+const key = 'kout.solo.v1'
+const profile = { name: 'Noura', avatar: 2 }
+const seed = '0'.repeat(64)
+const options: Options = { ...defaults, timer: 0, target: 31, bawan: 'never' }
+
+function storage(t: TestContext) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const items = new Map<string, string>()
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k: string) => items.get(k) ?? null,
+      setItem: (k: string, value: string) => items.set(k, value),
+      removeItem: (k: string) => items.delete(k),
+    },
+  })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  return items
+}
+
+const bids = (...values: number[]): Action[] => values.map((bid) => ({ type: 'bid', bid }))
+const cards = (plays: string): Action[] => plays.split(' ').map((card) => ({ type: 'play', card }))
+
+// Seat 1 calls nine twice. Each call breaks on the first hand, but
+// Diwaniya played out the entire first deal before awarding the 18.
+const opening: Action[] = [...bids(0, 9, 0, 0), { type: 'trump', suit: 'S' }, ...cards('10S 7S 8S JR')]
+const second: Action[] = [
+  { type: 'next' },
+  ...bids(9, 0, 0, 0),
+  { type: 'trump', suit: 'S' },
+  ...cards('9S JB 6S QS'),
+]
+const legacy = [
+  ...opening,
+  ...cards(
+    '10D AD KD 8D JC 8C 6C 9S 9D JD 7D QD AC QH 10C QC 7C JS 9C KC JH 7H 8H AH JB AS QS 6S KS 10H 9H KH',
+  ),
+  ...second,
+]
+
+test('Continue shows a newly decided Diwaniya result exactly once without claiming prior observations', async (t) => {
+  const items = storage(t)
+  items.set(key, JSON.stringify({ seed, options, log: legacy }))
+  const seen: Snapshot[] = []
+  const resume = () => solo(defaults, profile, (snapshot) => seen.push(snapshot), 'resume')
+  assert.equal(hasSave(), true)
+  resume().close()
+  await Promise.resolve()
+  assert.equal(seen.length, 0)
+  assert.equal(hasSave(), true)
+
+  const session = resume()
+  t.after(() => session.close())
+  await Promise.resolve()
+  assert.equal(seen.length, 1)
+  const snapshot = seen[0]
+  assert.equal(snapshot.view.phase, 'end')
+  assert.deepEqual(snapshot.view.scores, [36, 0])
+  assert.equal(snapshot.view.hand.length, 8)
+  assert.deepEqual(snapshot.view.legal, [])
+  assert.equal(snapshot.deadline, 0)
+  observe(snapshot)
+  assert.equal(verified(snapshot), false)
+  assert.equal(items.has(key), false)
+  assert.equal(hasSave(), false)
+})
+
+test('Continue rejects already finished games and invalid saves, and preserves current in-progress saves', (t) => {
+  const items = storage(t)
+  const { commitment } = createGame(options, seed)
+  const log = [...opening, ...second]
+  const playedOut = [
+    ...legacy,
+    ...cards(
+      'KD 10D QD 7D KC JC JR 6C 7H AS QH 9H 8C 9C AC 7C KS JS 8S 7S 8D 10H AD JD QC AH 10C 8H 9D JH 10S KH',
+    ),
+  ]
+  assert.equal(replay(options, seed, log, commitment).phase, 'end')
+  assert.equal(replay(options, seed, playedOut).phase, 'end')
+  for (const save of [
+    { seed, options, log, commitment },
+    { seed, options, log: playedOut },
+    { seed, options, log: legacy, commitment: 'bad' },
+    { seed, options, log: [...legacy, { type: 'play', card: 'invalid' }] },
+  ]) {
+    items.set(key, JSON.stringify(save))
+    assert.equal(hasSave(), false)
+  }
+  items.set(key, JSON.stringify({ seed, options, log: log.slice(0, -1), commitment }))
+  assert.equal(hasSave(), true)
+  items.set(key, JSON.stringify({ seed, options, log: [...legacy, ...cards('KD')] }))
+  assert.equal(hasSave(), true)
+})

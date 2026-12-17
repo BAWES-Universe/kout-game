@@ -6,6 +6,8 @@ import { sha256 } from '@noble/hashes/sha256'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils'
 import { act, createGame, parseOptions, view, type Action, type Game } from '../../src/game/rules'
 import { botPlayers, chooseAction } from '../../src/game/bots'
+import { accountAt, challenge, credit, kuwaitDay, qualifies, reserve, standings, weekOf, type Account, type Participation } from './ledger'
+import { dailyDeals, type Career, type Entry, type Reward } from '../../src/game/progress'
 import type { Profile, Snapshot } from '../../src/session'
 
 // Hands, the unrevealed seed, ownership and the wake-up queue never replicate.
@@ -24,7 +26,19 @@ const clock = table({ public: false }, {
   scheduledAt: t.scheduleAt(),
   code: t.string(),
 })
-const db = schema({ room, presence, clock }, { env: { KOUT_DEAL_KEY: t.string() } })
+const member = table({ public: false }, {
+  owner: t.string().primaryKey(),
+  payload: t.string(),
+})
+// Only players with a ranked win need a row in the leaderboards. Board reads
+// skip private game data and all accounts with no competitive points.
+const competitor = table({ public: false }, {
+  owner: t.string().primaryKey(),
+  points: t.u32(),
+  weekly: t.u32(),
+  week: t.u32().index('btree'),
+})
+const db = schema({ room, presence, clock, member, competitor }, { env: { KOUT_DEAL_KEY: t.string() } })
 export default db
 
 type Ctx = ReducerCtx<InferSchema<typeof db>>
@@ -32,12 +46,24 @@ type Room = Pick<Snapshot, 'players' | 'reaction' | 'deadline'> & {
   code: string
   owners: (string | null)[]
   game: Game
+  // Absent on pre-Danah rooms. Existing private matches remain playable.
+  ranked?: boolean
+  lobby?: boolean
+  seatingRevision?: number
+  host?: number
+  swap?: { from: number; to: number }
+  reservedWeek?: number | null
+  activity?: Participation[]
+  rewards?: Record<number, Reward>
   alarm: string | null
   turnLimit: number // preserved across a disconnect while others are seated
 }
 const now = (ctx: Ctx) => Number(ctx.timestamp.microsSinceUnixEpoch / 1000n)
 const occupied = (r: Room) => r.players.some(p => !p.bot && p.connected)
-const playing = (r: Room) => r.game.phase !== 'end' && r.game.phase !== 'round'
+// A lobby has no plays yet. Bind a seat action to the roster and offer the
+// player actually saw, even if a new occupant requests the same two seats.
+const revisionOf = (r: Room) => r.lobby ? r.seatingRevision ?? 0 : r.game.log.length
+const playing = (r: Room) => !r.lobby && r.game.phase !== 'end' && r.game.phase !== 'round'
 
 const state = t.row('State', {
   code: t.string().primaryKey(),
@@ -57,14 +83,87 @@ export const myTable = db.view({ public: true }, t.array(state), ctx => {
   const seat = r.owners.indexOf(owner)
   if (seat === -1) return []
   const snapshot: Snapshot = {
-    view: view(r.game, seat),
+    view: r.lobby ? {
+      ...view(r.game, seat), hand: [], legal: [], counts: r.players.map(() => 0),
+      turn: -1, dealer: -1, commitment: '',
+    } : view(r.game, seat),
+    lobby: !!r.lobby,
+    host: r.host,
+    swap: r.swap,
     players: r.players,
     reaction: r.reaction,
     deadline: r.players[r.game.turn].bot || !r.game.options.timer ? 0 : r.deadline,
     code: r.code,
+    ranked: !!r.ranked,
+    reward: r.rewards?.[seat],
   }
-  return [{ code: r.code, revision: r.game.log.length, payload: JSON.stringify(snapshot) }]
+  return [{ code: r.code, revision: revisionOf(r), payload: JSON.stringify(snapshot) }]
 })
+
+function profileOf(args: Profile): Profile {
+  if (args.avatar > 7 || args.name.length > 80) throw new SenderError('Invalid profile')
+  const clean = args.name.replace(/[\p{Cc}\p{Cf}<>]/gu, '').trim()
+  return { name: Array.from(clean).slice(0, 20).join('') || 'ضيف', avatar: args.avatar }
+}
+
+function account(ctx: Ctx, owner: string, profile: Profile): Account {
+  const row = ctx.db.member.owner.find(owner)
+  return accountAt(profile, kuwaitDay(now(ctx)), row ? JSON.parse(row.payload) : undefined)
+}
+
+function save(ctx: Ctx, owner: string, a: Account) {
+  const row = { owner, payload: JSON.stringify(a) }
+  if (ctx.db.member.owner.find(owner)) ctx.db.member.owner.update(row)
+  else ctx.db.member.insert(row)
+}
+
+function remember(ctx: Ctx, owner: string, profile: Profile) {
+  const a = account(ctx, owner, profile)
+  a.stats.name = profile.name
+  a.stats.avatar = profile.avatar
+  save(ctx, owner, a)
+  return a
+}
+
+// Read-only for scores. This single-request procedure updates only the
+// authenticated caller's display name and avatar. It does not claim a seat.
+// No automatic re-subscriptions or full leaderboard fan-out on every move.
+export const career = db.procedure({ name: t.string(), avatar: t.u8() }, t.string(), (proc, args) =>
+  proc.withTx(ctx => {
+    const owner = ctx.sender.toHexString()
+    const profile = profileOf(args)
+    const a = remember(ctx, owner, profile)
+    const week = weekOf(a.day)
+    const cache = new Map([[owner, a.stats]])
+    function player(id: string) {
+      if (!cache.has(id)) cache.set(id, account(ctx, id, profile).stats)
+      return cache.get(id)!
+    }
+    function project(rows: ReturnType<typeof standings>): Entry[] {
+      return rows.map(({ owner: id, rank, points }) => {
+        const { name, avatar, level } = player(id)
+        return { name, avatar, level, rank, points, me: id === owner }
+      })
+    }
+    function* currentWeek() {
+      for (const score of ctx.db.competitor.week.filter(week)) {
+        yield { owner: score.owner, points: score.weekly }
+      }
+    }
+    const contacts = a.friends.length ? [owner, ...a.friends] : []
+    const board: Career = {
+      player: a.stats,
+      all: project(standings(ctx.db.competitor.iter(), owner, a.stats.points)),
+      weekly: project(standings(currentWeek(), owner, a.stats.weekly)),
+      friends: contacts.length ? project(standings(
+        contacts.map(id => ({ owner: id, points: player(id).points })), owner, a.stats.points, contacts.length, true,
+      )) : [],
+      remaining: dailyDeals - a.starts,
+      active: a.active,
+    }
+    return JSON.stringify(board)
+  })
+)
 
 function load(ctx: Ctx, code: string): Room {
   const row = ctx.db.room.code.find(code)
@@ -73,6 +172,7 @@ function load(ctx: Ctx, code: string): Room {
 }
 
 function persist(ctx: Ctx, r: Room) {
+  if (r.lobby) r.seatingRevision = (revisionOf(r) + 1) >>> 0
   ctx.db.room.code.update({ code: r.code, payload: JSON.stringify(r) })
 }
 
@@ -105,11 +205,12 @@ function schedule(ctx: Ctx, r: Room, sameTurn = false) {
   persist(ctx, r)
 }
 
-function create(ctx: Ctx, options: string, host: Profile): Room {
+function create(ctx: Ctx, options: string, host: Profile, a: Account): Room {
   if (options.length > 512) throw new SenderError('Invalid settings')
+  const ranked = options === 'ranked'
   let opts
   try {
-    opts = parseOptions(JSON.parse(options))
+    opts = ranked ? challenge : parseOptions(JSON.parse(options))
   } catch {
     throw new SenderError('Invalid settings')
   }
@@ -121,13 +222,30 @@ function create(ctx: Ctx, options: string, host: Profile): Room {
   const context = [ctx.databaseIdentity.toHexString(), ctx.sender.toHexString(), String(ctx.timestamp.microsSinceUnixEpoch)]
   const derive = (purpose: string) => hmac(sha256, key, JSON.stringify(['kout-v1', purpose, ...context]))
   const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
-  const code = Array.from(derive('invite').slice(0, 12), b => alphabet[b & 31]).join('')
+  // Ranked identifiers are private. Only friends' tables need a short code.
+  // Pick another candidate if a live room already has it, in this transaction.
+  const length = ranked ? 12 : 5
+  let code = ''
+  for (let i = 0; i < 16; i++) {
+    const bytes = derive('invite/' + i)
+    const next = Array.from(bytes.subarray(0, length), b => alphabet[b & 31]).join('')
+    if (!ctx.db.room.code.find(next)) {
+      code = next
+      break
+    }
+  }
+  if (!code) throw new SenderError('Table unavailable')
   const r: Room = {
-    code,
+    code, ranked, lobby: !ranked, host: 0,
     game: createGame(opts, bytesToHex(derive('seed'))),
     players: botPlayers(opts, host.avatar),
     owners: Array(opts.players).fill(null),
     reaction: null, deadline: 0, turnLimit: 0, alarm: null,
+  }
+  if (ranked) {
+    a.active = code
+    r.reservedWeek = reserve(a)
+    save(ctx, ctx.sender.toHexString(), a)
   }
   ctx.db.room.insert({ code, payload: JSON.stringify(r) })
   return r
@@ -137,6 +255,7 @@ function detach(ctx: Ctx, owner: string, code: string) {
   const r = load(ctx, code)
   const seat = r.owners.indexOf(owner)
   r.players[seat].connected = false
+  if (r.swap && [r.swap.from, r.swap.to].includes(seat)) delete r.swap
   ctx.db.presence.owner.delete(owner)
   if (!occupied(r) || seat === r.game.turn) schedule(ctx, r, true)
   else persist(ctx, r)
@@ -149,17 +268,25 @@ export const enter = db.reducer({
     throw new SenderError('Invalid table or profile')
   }
   const owner = ctx.sender.toHexString()
-  const profile: Profile = {
-    name: Array.from(args.name.replace(/[\p{Cc}\p{Cf}<>]/gu, '').trim()).slice(0, 20).join('') || 'ضيف',
-    avatar: args.avatar,
+  const profile = profileOf(args)
+  const a = remember(ctx, owner, profile)
+  // Require the same challenge the player confirmed, including no active
+  // challenge for a fresh start. A stale tab must never take the other seat.
+  if (args.options === 'ranked' && args.code !== (a.active ?? '')) {
+    throw new SenderError('Challenge closed')
   }
+  const code = args.code
   const active = ctx.db.presence.owner.find(owner)
-  if (active && active.code !== args.code) detach(ctx, owner, active.code)
-  const r = args.code ? load(ctx, args.code) : create(ctx, args.options, profile)
+  if (active && active.code !== code) detach(ctx, owner, active.code)
+  const r = code ? load(ctx, code) : create(ctx, args.options, profile, a)
   const rejoining = r.owners.indexOf(owner)
+  // A challenge is permanently closed to other identities, even with its link.
+  if (code && r.ranked && rejoining < 0) throw new SenderError('Table not found')
+  if (!r.lobby && rejoining < 0 && code) throw new SenderError('Table started')
   const seat = rejoining >= 0 ? rejoining : r.owners.indexOf(null)
   if (seat < 0) throw new SenderError('Table full')
   const paused = !occupied(r)
+  if (r.lobby && r.host === -1) r.host = seat
   const needsClock = paused || (seat === r.game.turn && (r.players[seat].bot || !r.players[seat].connected))
   r.owners[seat] = owner
   r.players[seat] = { ...profile, connected: true, bot: false }
@@ -188,11 +315,56 @@ function ownSeat(ctx: Ctx, code: string) {
   return { r, seat }
 }
 
-function advance(ctx: Ctx, r: Room, seat: number, action: Action) {
+function settleProgress(ctx: Ctx, r: Room) {
+  const game = r.game
+  const eligible = r.owners.filter((id, seat): id is string => !!id && qualifies(r.activity?.[seat], game))
+  r.rewards = {}
+  r.owners.forEach((owner, seat) => {
+    if (!owner) return
+    const ended = r.ranked && game.phase === 'end'
+    const earns = eligible.includes(owner)
+    if (!ended && !earns) return
+    const a = account(ctx, owner, r.players[seat])
+    if (ended && a.active === r.code) a.active = null
+    if (earns) {
+      const contacts = eligible.filter(id => id !== owner)
+      const attempts = ++r.activity![seat].counted
+      const reward = credit(a, game, seat, attempts, contacts, r.ranked ? r.reservedWeek ?? null : null)
+      r.rewards![seat] = reward
+      if (reward.points) {
+        const { points, weekly } = a.stats
+        const score = { owner, points, weekly, week: weekOf(a.day) }
+        if (ctx.db.competitor.owner.find(owner)) ctx.db.competitor.owner.update(score)
+        else ctx.db.competitor.insert(score)
+      }
+    }
+    save(ctx, owner, a)
+  })
+}
+
+function advance(ctx: Ctx, r: Room, seat: number, action: Action, manual = false) {
   const previous = r.game
   const game = act(previous, seat, action)
   r.game = game
-  if (action.type === 'next') r.reaction = null
+  const activity = r.activity ??= r.players.map(() => ({ bid: false, plays: 0, counted: 0 }))
+  if (action.type === 'next') {
+    r.reaction = null
+    delete r.rewards
+    for (const p of activity) {
+      p.bid = false
+      p.plays = 0
+    }
+    if (r.ranked) {
+      const owner = r.owners[0]!
+      const a = account(ctx, owner, r.players[0])
+      r.reservedWeek = reserve(a)
+      save(ctx, owner, a)
+    }
+  } else if (manual) {
+    if (action.type === 'bid') activity[seat].bid = true
+    if (action.type === 'play') activity[seat].plays++
+  }
+  if (game.history.length > previous.history.length) settleProgress(ctx, r)
   if (game.phase === 'play' && game.tricks.length > previous.tricks.length
     && !r.players[game.turn].bot && (!r.reaction || now(ctx) - r.reaction.at > 6000)) {
     // A bot applauds a human partner's first trick or the deciding trick.
@@ -205,16 +377,58 @@ function advance(ctx: Ctx, r: Room, seat: number, action: Action) {
   }
 }
 
+// The waiting room has no turn timer, card projection or play log. Seats are
+// held by identities. Switching two people requires both to agree.
+function arrange(ctx: Ctx, r: Room, seat: number, action: { type: string; seat?: number }) {
+  if (action.type === 'start' && seat === r.host && !r.swap) {
+    r.lobby = false
+    delete r.swap
+  } else if (action.type === 'leave') {
+    ctx.db.presence.owner.delete(r.owners[seat]!)
+    r.owners[seat] = null
+    r.players[seat] = botPlayers(r.game.options, r.players[0].avatar)[seat]
+    if (seat === r.host) {
+      const successor = r.players.findIndex(p => !p.bot && p.connected)
+      r.host = successor >= 0 ? successor : r.owners.findIndex(id => !!id)
+    }
+    if (r.swap && [r.swap.from, r.swap.to].includes(seat)) delete r.swap
+  } else if (action.type === 'decline' && r.swap && [r.host, r.swap.from, r.swap.to].includes(seat)) {
+    delete r.swap
+  } else if (action.type === 'sit' && typeof action.seat === 'number') {
+    const to = action.seat
+    if (!Number.isInteger(to) || to === seat || to < 0 || to >= r.owners.length) {
+      throw new SenderError('Invalid seat')
+    }
+    const accepted = r.swap && r.swap.to === seat && r.swap.from === to
+    if (r.swap && !accepted) throw new SenderError('Swap pending')
+    if (r.owners[to] && !accepted) {
+      if (!r.players[to].connected) throw new SenderError('Seat reserved')
+      r.swap = { from: seat, to }
+    } else {
+      ;[r.owners[to], r.owners[seat]] = [r.owners[seat], r.owners[to]]
+      ;[r.players[to], r.players[seat]] = [r.players[seat], r.players[to]]
+      if (r.host === seat) r.host = to
+      else if (r.host === to) r.host = seat
+      delete r.swap
+    }
+  } else {
+    throw new SenderError('Illegal action')
+  }
+  schedule(ctx, r)
+}
+
 export const move = db.reducer({
   code: t.string(), revision: t.u32(), action: t.string(),
 }, (ctx, args) => {
   const { r, seat } = ownSeat(ctx, args.code)
-  if (args.revision !== r.game.log.length || (r.deadline && now(ctx) >= r.deadline)) {
+  if (args.revision !== revisionOf(r) || (r.deadline && now(ctx) >= r.deadline)) {
     throw new SenderError('Turn expired')
   }
   if (args.action.length > 80) throw new SenderError('Illegal action')
   try {
-    advance(ctx, r, seat, JSON.parse(args.action))
+    const action = JSON.parse(args.action)
+    if (r.lobby) return arrange(ctx, r, seat, action)
+    advance(ctx, r, seat, action, true)
   } catch {
     throw new SenderError('Illegal action')
   }
@@ -223,6 +437,7 @@ export const move = db.reducer({
 
 export const react = db.reducer({ code: t.string(), id: t.u8() }, (ctx, args) => {
   const { r, seat } = ownSeat(ctx, args.code)
+  if (r.lobby) throw new SenderError('Table not started')
   if (args.id > 7) throw new SenderError('Invalid reaction')
   if (r.reaction?.seat === seat && now(ctx) - r.reaction.at < 900) return
   r.reaction = { seat, id: args.id, at: now(ctx) }
@@ -234,6 +449,14 @@ export const wake = db.reducer({ onSchedule: clock }, { job: clock.rowType }, (c
   const r = load(ctx, job.code)
   if (r.alarm !== job.id.toString()) return
   if (!occupied(r)) {
+    if (r.ranked) {
+      const owner = r.owners[0]!
+      const a = account(ctx, owner, r.players[0])
+      if (a.active === r.code) {
+        a.active = null
+        save(ctx, owner, a)
+      }
+    }
     ctx.db.room.code.delete(r.code)
     return
   }

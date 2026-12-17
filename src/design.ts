@@ -1,6 +1,15 @@
 import {
   createElement,
   BookOpen,
+  House,
+  Sparkles,
+  ChevronsUp,
+  Medal,
+  SlidersHorizontal,
+  Play,
+  ArrowLeft,
+  RotateCcw,
+  KeyRound,
   ChartNoAxesColumn,
   ChevronDown,
   CircleHelp,
@@ -55,14 +64,17 @@ export const storage = {
     }
   },
 }
-export let ar = false
+// Diwaniya persisted the browser locale even when no one chose a language.
+// Remember only explicit choices made with the Arabic-first interface.
+const languageKey = 'ui-language'
+export let ar = true
 export function language(isArabic: boolean) {
   ar = isArabic
   document.documentElement.lang = ar ? 'ar' : 'en'
   document.documentElement.dir = ar ? 'rtl' : 'ltr'
-  storage.set('language', ar ? 'ar' : 'en')
+  storage.set(languageKey, ar ? 'ar' : 'en')
 }
-language((storage.get('language') || navigator.language).startsWith('ar'))
+if (storage.get(languageKey) === 'en') language(false)
 export const t = (en: string, arabic: string) => (ar ? arabic : en)
 export const esc = (s: string) =>
   s
@@ -73,6 +85,15 @@ export const esc = (s: string) =>
     .replaceAll("'", '&#39;')
 const shapes = {
   BookOpen,
+  House,
+  Sparkles,
+  ChevronsUp,
+  Medal,
+  SlidersHorizontal,
+  Play,
+  ArrowLeft,
+  RotateCcw,
+  KeyRound,
   ChartNoAxesColumn,
   ChevronDown,
   CircleHelp,
@@ -120,7 +141,7 @@ export function pip(s: Suit) {
   return `<svg class="suit ${s}" viewBox="-22 -22 44 44" aria-label="${suitName(s)}"><path fill="currentColor" d="${suitPath[s]}"/></svg>`
 }
 export function suitName(s: Suit) {
-  return { S: t('Spades', 'سبيت'), H: t('Hearts', 'هاص'), D: t('Diamonds', 'ديمن'), C: t('Clubs', 'شيريا') }[
+  return { S: t('Spades', 'سبيت'), H: t('Hearts', 'حاس'), D: t('Diamonds', 'ديمن'), C: t('Clubs', 'كلفس') }[
     s
   ]
 }
@@ -132,7 +153,13 @@ export function cardName(c: string) {
 export const mode = (o: Options) =>
   o.old ? t('Old Kout', 'كوت قديم') : t('Bo ' + o.players, o.players === 4 ? 'بو أربعة' : 'بو ستة')
 export const bidName = (bid: number) =>
-  bid === 5 ? t('Bab', 'باب') : bid === 9 ? t('Bawan', 'باون') : bid === 0 ? t('Taf', 'طاف') : String(bid)
+  bid === 5
+    ? t('Five', 'باب')
+    : bid === 9
+      ? t('All nine', 'باون')
+      : bid === 0
+        ? t('Pass', 'طاف')
+        : String(bid)
 export const team = (ours: boolean) => (ours ? t('Us', 'لنا') : t('Them', 'لهم'))
 export function seatName(s: Snapshot, seat: number) {
   if (seat === s.view.seat) return t('You', 'أنت')
@@ -145,11 +172,11 @@ export function portrait(index: number) {
   return `<span class="portrait" style="background-position: ${((index % 4) * 100) / 3}% ${index > 3 ? 100 : 0}%"></span>`
 }
 export const messages = [
-  ['👏', 'Kafu!', 'كفو!'],
+  ['👏', 'Nice one!', 'كفو!'],
   ['😄', 'Haha', 'ههههه'],
   ['🔥', 'On fire!', 'نار!'],
   ['☕', 'Coffee?', 'قهوة؟'],
-  ['👀', 'Watching', 'أشوفك'],
+  ['👀', 'I see you', 'أشوفك'],
   ['💔', 'Ouch!', 'آخ!'],
   ['🤝', 'Well played', 'يعطيك العافية'],
   ['🥳', 'Let’s go!', 'يلا!'],
