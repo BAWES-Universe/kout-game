@@ -1,0 +1,21 @@
+name: verify
+on:
+  pull_request:
+  push:
+    branches: [feat/integration, main]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify
+        run: |
+          if [ -f package.json ]; then
+            npm ci
+            npm run verify
+          else
+            echo "No package.json yet; nothing to verify."
+          fi
