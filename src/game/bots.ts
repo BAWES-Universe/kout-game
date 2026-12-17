@@ -122,24 +122,30 @@ function bid(v: View, difficulty: Options['difficulty']): number {
   return best
 }
 
-// Follow with the cheapest sufficient card. Leave a winning partner alone,
-// discard low when beaten and prefer a sure winner with opponents still to act.
-function tactic(v: PlayContext, legal: Card[]): Card {
-  if (legal.length === 1) return legal[0]
+// Keep obvious discards out of both Easy's random choices and Expert's
+// simulations. Neither should spend a winner simply to change who leads.
+function tactic(v: PlayContext, legal: Card[]): { card: Card; conserve?: boolean } {
+  if (legal.length === 1) return { card: legal[0] }
   const trump = v.trump!
   let low = legal[0]
   for (const card of legal) if (value(card, trump) < value(low, trump)) low = card
   const led = lead(v.trick, trump)
   if (led) {
     const winningSeat = winner(v.trick, trump)
-    if (sameTeam(winningSeat, v.seat)) return low
     const winning = v.trick.find(p => p.seat === winningSeat)!
     const beats = legal.filter(c => (suit(c) === led || trumpCard(c, trump))
       && value(c, trump) > value(winning.card, trump))
-    if (!beats.length) return low
+    if (sameTeam(winningSeat, v.seat) || !beats.length) {
+      // Discard by rank, keeping equal-rank Hokom. Don't cut a partner's
+      // winner just because our trump has a smaller number.
+      for (const card of legal) {
+        if (rank(card) < rank(low) && !beats.includes(card)) low = card
+      }
+      return { card: low, conserve: true }
+    }
     const cheapest = beats.reduce((a, b) => value(a, trump) < value(b, trump) ? a : b)
-    if (v.trick.length === v.options.players - 1) return cheapest
-    return beats.find(c => suit(c) === led && rank(c) === 14) ?? cheapest
+    if (v.trick.length === v.options.players - 1) return { card: cheapest }
+    return { card: beats.find(c => suit(c) === led && rank(c) === 14) ?? cheapest }
   }
 
   // Lead established winners. Prefer drawing out trumps for the declaring side.
@@ -166,7 +172,7 @@ function tactic(v: PlayContext, legal: Card[]): Card {
       result = c
     }
   }
-  return result
+  return { card: result }
 }
 
 // Reconstruct *possible* hands using only public evidence. A joker can always
@@ -236,7 +242,7 @@ function simulate(v: View, world: Card[][], opening?: Card) {
     state.seat = seat
     state.hand = hand
     const legal = first ? [first] : legalCards(state)
-    const moves = exact ? legal : [tactic(state, legal)]
+    const moves = exact ? legal : [tactic(state, legal).card]
     const ours = sameTeam(seat, v.seat)
     let best = ours ? -1 : 10
     for (const card of moves) {
@@ -299,7 +305,8 @@ export function chooseAction(v: View, difficulty: Options['difficulty']): Action
   if (v.phase === 'bid') return { type: 'bid', bid: bid(v, difficulty) }
   if (v.phase === 'trump') return { type: 'trump', suit: bestSuit(v) }
   const legal = v.legal.flatMap(a => a.type === 'play' ? [a.card] : [])
-  const preferred = tactic(v, legal)
+  const { card: preferred, conserve } = tactic(v, legal)
+  if (conserve) return { type: 'play', card: preferred }
   const random = sampler(v)
   if (difficulty === 'easy' && random() < .55) return { type: 'play', card: legal[Math.floor(random() * legal.length)] }
   return { type: 'play', card: difficulty === 'hard' ? plan(v, legal, preferred) : preferred }

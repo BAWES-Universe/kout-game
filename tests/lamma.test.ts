@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { chooseAction } from '../src/game/bots'
+import { view, winner } from '../src/game/rules'
+import { position, positions } from './lamma'
+
+const levels = ['easy', 'normal', 'hard'] as const
+
+for (const [name, setup] of Object.entries(positions)) {
+  test('save the joker or ace when playing low is enough · ' + name, () => {
+    const game = position(setup)
+    const seat = view(game, game.turn)
+    const best = winner(seat.trick, setup.trump)
+    const partner = best % 2 === seat.seat % 2
+    assert.equal(seat.trick.find((p) => p.seat === best)?.card, partner ? 'JB' : 'JR')
+    assert.ok(
+      seat.legal.some((a) => a.type === 'play' && (partner ? a.card === 'JR' : a.card.startsWith('A'))),
+    )
+    for (const level of levels) {
+      assert.deepEqual(chooseAction(seat, level), { type: 'play', card: setup.low }, level)
+    }
+  })
+}
+
+test('when void in clubs under red, even a small Hokom is cheaper than throwing an ace', () => {
+  const game = position({ seed: 88, bids: [5, 0, 0, 0], trump: 'S', plays: '10C JR' })
+  const seat = view(game, game.turn)
+  assert.ok(seat.legal.some((a) => a.type === 'play' && a.card === 'AD'))
+  for (const level of levels) {
+    assert.deepEqual(chooseAction(seat, level), { type: 'play', card: '6S' })
+  }
+})
+
+test('a black joker lead calls for Hokom, with the ace above black and red above the ace', () => {
+  const opening = { bids: [9, 0, 0, 0], trump: 'S' } as const
+  const beat = position({ ...opening, seed: 7, plays: 'JB' })
+  const save = position({ ...opening, seed: 17, plays: 'JB KS' })
+  const forced = position({ ...opening, seed: 87, plays: 'JB 8S' })
+  assert.deepEqual(view(forced, forced.turn).legal, [{ type: 'play', card: 'JR' }])
+  assert.equal(forced.hands[forced.turn].length, 9)
+  for (const level of levels) {
+    assert.deepEqual(chooseAction(view(beat, beat.turn), level), { type: 'play', card: 'AS' })
+    assert.deepEqual(chooseAction(view(save, save.turn), level), { type: 'play', card: '8S' })
+    assert.deepEqual(chooseAction(view(forced, forced.turn), level), { type: 'play', card: 'JR' })
+  }
+})
