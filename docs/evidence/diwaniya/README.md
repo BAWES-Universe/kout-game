@@ -12,6 +12,10 @@ All three sessions used the production Vite bundle in Chromium. The recordings s
 
 The [deck proof](deck.png) arranges all 54 faces and the common back in a separate inspection layout. The [capture guide](../../capture.md) explains how to record another hand. [Audio credits](../../audio.md) identify the performers, editing and license check.
 
+## Complete matches
+
+The [Arabic Bo 6 result](phone-ar-result.png) shows the caller’s four tricks against a bid of nine. The other team earns 18 points. The [Old Kout scoreboard](old-scoreboard.png) shows the four-deal history and the verified shuffle receipt. These separate tests use a 31-point target and an accelerated browser clock. The videos above play in real time.
+
 ## Checks
 
 - [Local server and two-browser results](server.txt) cover the private view, authoritative actions, reconnects, deadlines and an Arabic touch client joining an English desktop client.

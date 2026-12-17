@@ -283,10 +283,22 @@ function actionPanel(s: Snapshot, best: number) {
               : r.made
                 ? t('Contract made', 'تم الطلب')
                 : t('Contract broken', 'انكسر الطلب')
+    const ours = v.seat % 2
+    const score = (
+      side: number,
+    ) => `<div class="${side === ours ? 'us' : 'them'}"><i class="gem"></i>${team(side === ours)}
+      <b>${v.scores[side]}</b>${r.team === side ? `<strong dir="ltr">+${r.points}</strong>` : ''}</div>`
+    const contract =
+      r.maker < 0
+        ? ''
+        : `<p>${r.maker % 2 === ours ? t('Our bid', 'طلبنا') : t('Their bid', 'طلبهم')} ·
+      <bdi dir="ltr">${r.won[r.maker % 2]} / ${r.bid}</bdi> ${t('tricks', 'لمّات')} ${pip(r.trump!)}</p>`
     html = `<div class="result">
+      ${end || (r.bid === 9 && r.made) ? `<div class="medal">${icon(v.reason === 'kout' ? 'Crown' : 'Trophy')}</div>` : ''}
       <small>${end ? t('Game over', 'انتهت اللعبة') : t('Round ', 'توزيعة ') + v.round}</small>
       <h1>${title}</h1>
-      ${r.team >= 0 ? `<p>${team(won)} <b>+${r.points}</b> &nbsp; · &nbsp; ${r.won[r.maker % 2]} / ${r.bid} ${t('tricks', 'لمات')}</p>` : ''}
+      ${contract}
+      <div class="result-score">${score(ours)}${score(1 - ours)}</div>
       <button class="gold" data-do="${end ? 'new' : 'next'}">${end ? t('New game', 'لعبة جديدة') : t('Next deal', 'التوزيعة التالية')}${icon('ArrowRight')}</button>
       <button class="quiet-button" data-do="scores">${t('View scoreboard', 'شوف النشرة')}</button>
     </div>`

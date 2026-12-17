@@ -12,7 +12,8 @@
     "verify": "npm run typecheck && npm run lint && npm test && npm run build",
     "visual": "node scripts/capture.mjs",
     "server:test": "bash server/verify.sh",
-    "rooms": "node scripts/rooms.mjs"
+    "rooms": "node scripts/rooms.mjs",
+    "match": "tsx scripts/match.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",

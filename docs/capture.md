@@ -28,3 +28,7 @@ The default output directory is `artifacts/visual`. Each run replaces the follow
 For each prefix, inspect `-bid.png` and `-play.png` and watch the `.mp4` with audio. Check card indices, hand spacing, portraits, calls, active controls, trick order and collection. Review Arabic shaping and direction on the six-seat table.
 
 The script starts a temporary loopback Vite preview of the existing build. Each fresh browser context starts a solo game via the UI and plays two tricks. The shuffle, bids and bot moves vary. Playwright records Chromium frames and taps the game’s Web Audio output after a real user gesture. FFmpeg aligns the two streams on the browser clock. The capture fails on missing card images, page exceptions, HTTP errors, inaccessible actions, wrong table or trick counts, absent video, silent audio or excessive duration mismatch.
+
+## Finish a match
+
+Run `npm run match` against the same build to exercise taps, drags, scoring, history and the verification download for Bo 4, Arabic Bo 6 and Old Kout. The test saves each initial commitment, bids aggressively to reach a 31-point target quickly, advances the browser clock through bot turns and verifies the downloaded JSON against that commitment. The screenshots are in `artifacts/`. For this release the result and scoreboard come from `end6.png` and `report0.png`.

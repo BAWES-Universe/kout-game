@@ -39,11 +39,12 @@ npm run verify
 npm run server:test
 npx playwright install --with-deps chromium
 npm run visual
+npm run match
 # In another terminal start the local database with --serve, then run
 npm run rooms
 ```
 
-The [capture guide](docs/capture.md) includes FFmpeg setup and system Chromium support. [Diwaniya evidence](docs/evidence/diwaniya/) contains actual browser captures with sound, the deck proof and verification notes. CI checks a fresh build, private SQL and WebSocket access, a six-identity server exercise, two browsers at one table and three audiovisual runs.
+The [capture guide](docs/capture.md) includes FFmpeg setup and system Chromium support. [Diwaniya evidence](docs/evidence/diwaniya/) contains actual browser captures with sound, the deck proof and verification notes. CI checks a fresh build, private SQL and WebSocket access, a six-identity server exercise, two browsers at one table, three complete matches with replay downloads and three audiovisual runs.
 
 ## Review and deployment
 

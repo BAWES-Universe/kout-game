@@ -66,6 +66,8 @@ jobs:
           done
           grep -q '^Ready on' "$RUNNER_TEMP/rooms.log" || { tail -n 20 "$RUNNER_TEMP/rooms.log"; exit 1; }
           npm run rooms
+      - name: Finish three games, export and verify each replay
+        run: npm run match
       - name: Play and record English and Arabic tables
         run: npm run visual
       - uses: actions/upload-artifact@v4

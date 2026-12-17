@@ -8,7 +8,7 @@ const proxy = {
 }
 export default defineConfig({
   base: './',
-  build: { license: { fileName: "credits.md" } },
+  build: { license: { fileName: 'credits.md' } },
   server: { proxy },
   preview: { proxy },
 })
