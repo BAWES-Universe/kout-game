@@ -410,13 +410,17 @@ async function hamam(peers: DbConnection[]) {
       assert.deepEqual(s.hamam, { count: expected.hamam.count, yours: expected.hamam.seats.includes(seat) })
       assert.equal(s.deadline, 0)
       assert.equal(s.revision, 0)
-      assert.deepEqual(s.view.hand, [])
+      assert.deepEqual(s.view.hand, expected.hands[seat])
       assert.deepEqual(s.view.legal, [])
-      assert.deepEqual(s.view.counts, Array(6).fill(0))
+      assert.deepEqual(s.view.counts, Array(6).fill(9))
+      for (const card of expected.hands.flat()) {
+        if (!s.view.hand.includes(card)) assert.ok(!JSON.stringify(s).includes(JSON.stringify(card)))
+      }
       assert.doesNotMatch(JSON.stringify(s), /"(?:hands|seats|seed|log|owners)"/)
     }
     const opener = peers[expected.turn]
     await assert.rejects(move(opener, { type: 'bid', bid: 5 }), /Turn expired/)
+    await opener.reducers.react({ code, id: 3 })
     await recover(opener, code)
     await waitFor(() => peers.every(p => !state(p).hamam), 'synchronized redeal')
     for (const [seat, db] of peers.entries()) {
@@ -424,6 +428,7 @@ async function hamam(peers: DbConnection[]) {
       assert.equal(s.revision, 0)
       assert.equal(s.view.round, 1)
       assert.equal(s.view.turn, expected.turn)
+      assert.equal(s.reaction?.id, 3)
       assert.equal(s.view.commitment, expected.commitment)
       assert.deepEqual(s.view.hand, expected.hands[seat])
       assert.ok(!isHamam(s.view.hand))
@@ -435,7 +440,7 @@ async function hamam(peers: DbConnection[]) {
     }
     await move(opener, { type: 'bid', bid: 5 })
     assert.equal(state(opener).revision, 1)
-    console.log('✓ Six clients saw only the Hamam call before bidding. Fresh hands match replay. Full clock, no credit.')
+    console.log('✓ Six clients received only their own accepted cards. Hamam blocked bidding and kept reactions. Full clock, no credit.')
     return
   }
   assert.fail('No Hamam in 400 Bo 6 deals')

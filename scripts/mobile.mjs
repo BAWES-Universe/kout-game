@@ -28,7 +28,7 @@ async function handset(browser, url) {
   async function resume(name, tips = false) {
     const { save, card } = practice(name)
     await page.evaluate(
-      (data) => localStorage.setItem('kout.solo.v1', data),
+      (data) => localStorage.setItem('kout.solo.v3', data),
       JSON.stringify({ ...JSON.parse(save), tips }),
     )
     await page.reload()
@@ -52,7 +52,7 @@ async function handset(browser, url) {
   // Resume during three back-to-back void deals in reduced motion.
   const { options, seed, commitment } = createGame({ ...defaults, players: 6 }, '1d'.padStart(64, '0'))
   await page.evaluate(
-    data => localStorage.setItem('kout.solo.v1', data),
+    data => localStorage.setItem('kout.solo.v3', data),
     JSON.stringify({ options, seed, commitment, log: [], announcing: true }),
   )
   await page.reload()

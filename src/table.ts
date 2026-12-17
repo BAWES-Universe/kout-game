@@ -338,7 +338,8 @@ function tools(s: Snapshot) {
 
 function react(s: Snapshot) {
   const r = s.reaction
-  if (!r || r.at === previous?.reaction?.at || Date.now() - r.at > 3500) return
+  // A reaction received during the sweep hasn't had a seat to render on yet.
+  if (!r || (!previous?.hamam && r.at === previous?.reaction?.at) || Date.now() - r.at > 3500) return
   const el = document.querySelector<HTMLElement>(`.p${relative(s.view, r.seat)} .talk`)!
   el.innerHTML = `<div>${phrase(r.id)}</div>`
   audio.play('reaction')

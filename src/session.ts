@@ -36,12 +36,14 @@ export interface Session {
 
 export const HAMAM_MS = 2450
 
-/** A short shared interlude. No cards or bids leave the dealer until it ends. */
+/** The verifier in an older tab fingerprints the first hand in any snapshot.
+ * Send only the owner's accepted hand, unchanged when the clock starts.
+ * Discarded hands stay private and no player can bid during the sweep. */
 export function dealView(game: Game, seat: number, announcing: boolean): Pick<Snapshot, 'view' | 'hamam'> {
   const v = view(game, seat)
   if (!announcing || !game.hamam?.count) return { view: v }
   return {
-    view: { ...v, hand: [], counts: v.counts.map(() => 0), legal: [] },
+    view: { ...v, legal: [] },
     hamam: { count: game.hamam.count, yours: game.hamam.seats.includes(seat) },
   }
 }

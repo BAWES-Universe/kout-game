@@ -2,8 +2,10 @@ import { botPlayers, chooseAction } from './game/bots'
 import { act, createGame, replay, view, type Action, type Game, type Options } from './game/rules'
 import { dealView, HAMAM_MS, type Profile, type Session, type Snapshot } from './session'
 
-const saveKey = 'kout.solo.v1'
-const lessonKey = 'kout.lesson.v1'
+// A still-open older tab must not overwrite a match it cannot replay.
+const saveKey = 'kout.solo.v3'
+const lessonKey = 'kout.lesson.v3'
+const priorKey = (key: string) => (key === saveKey ? 'kout.solo.v1' : 'kout.lesson.v1')
 
 function saveGame(
   { phase, seed, log, options, commitment }: Game,
@@ -14,9 +16,14 @@ function saveGame(
   try {
     if (phase === 'end') localStorage.removeItem(key)
     else localStorage.setItem(key, JSON.stringify({ seed, options, log, tips, commitment, announcing }))
+    // Retire the older slot only after a successful write or finish.
+    localStorage.removeItem(priorKey(key))
     // Continue always prioritizes an existing match. Once the player returns
     // to it, don't bring back an abandoned lesson when the match ends.
-    if (key === saveKey) localStorage.removeItem(lessonKey)
+    if (key === saveKey) {
+      localStorage.removeItem(lessonKey)
+      localStorage.removeItem(priorKey(lessonKey))
+    }
   } catch {
     // Storage is optional in private tabs and third-party frames.
   }
@@ -24,7 +31,7 @@ function saveGame(
 
 function loadGame(key: string) {
   try {
-    const data = JSON.parse(localStorage.getItem(key) ?? 'null')
+    const data = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(priorKey(key)) ?? 'null')
     if (!data || !Array.isArray(data.log)) return
     const game = replay(data.options, data.seed, data.log, data.commitment)
     if (game.phase === 'end') {

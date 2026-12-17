@@ -54,7 +54,7 @@ for (const [options, hex, count, seats] of [
       assert.ok(hand.some((c) => !/^\d/.test(c)))
       const banner = dealView(g, i, true)
       assert.deepEqual(banner.hamam, { count, yours: seats.some((s) => s === i) })
-      assert.deepEqual(banner.view.hand, [])
+      assert.deepEqual(banner.view.hand, hand)
       assert.deepEqual(banner.view.legal, [])
       assert.doesNotMatch(JSON.stringify(banner), /"(?:seats|hands|seed|log)"/)
       assert.deepEqual(dealView(g, i, false), { view: view(g, i) })
@@ -118,11 +118,15 @@ test('two voids retain first-deal Bawan, one credited result and one auditable o
     deadline: 0,
     reaction: null,
   })
+  // Simulate a previous build, which sees the card view but has no Hamam UI.
+  const olderTab = { ...frame(true), hamam: undefined, code: 'OLDER' }
+  observe(olderTab)
+  observe({ ...frame(false), code: 'OLDER' })
   observe(frame(true))
   observe(frame(false))
-  const sealed = frame(true)
+  const announced = frame(true)
   const code = 'AUDIT'
-  observe({ ...sealed, code, view: { ...sealed.view, commitment: 'different' } })
+  observe({ ...announced, code, view: { ...announced.view, commitment: 'different' } })
   observe({ ...frame(false), code })
   for (const bid of [9, 0, 0, 0, 0, 0]) g = act(g, g.turn, { type: 'bid', bid })
   g = act(g, g.turn, { type: 'trump', suit: 'S' })
@@ -142,6 +146,7 @@ test('two voids retain first-deal Bawan, one credited result and one auditable o
   assert.deepEqual(g.scores, [0, 36])
   assert.equal(g.history.length, 1)
   assert.ok(verified(frame(false)))
+  assert.ok(verified({ ...frame(false), code: 'OLDER' }))
   assert.equal(verified({ ...frame(false), code }), false)
   let seen = 0
   assert.ok(

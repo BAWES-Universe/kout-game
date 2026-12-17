@@ -32,6 +32,8 @@ This follows the early finish recorded for [Tonj](https://tonj.online/en/kout) i
 
 During play the [browser](../src/audit.ts) saves a receipt with the first commitment and a fingerprint of each hand you see. It uses tab storage if allowed and memory otherwise. The automatic check compares those fingerprints with replayed deals. It can reconstruct your opening cards even if you reconnect mid-deal. A tab that first sees the game after it ended has no prior commitment to check.
 
+For Hamam matches and matches resumed across this release, use the v3 verifier or newer. An older browser tab needs a refresh after the website updates.
+
 For a separate check keep the 64-character commitment you first received. The end-of-match download contains the seed and the sequence of accepted actions. It excludes player names, identities, reactions and the invitation code. Save that file as `match.json`, set the environment variable `FIRST_HASH` to your original commitment and run from the checkout after `npm ci`.
 
 ```sh

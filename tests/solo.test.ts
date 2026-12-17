@@ -129,7 +129,7 @@ for (const [players, hex] of [
     assert.deepEqual(current().hamam, { count: players === 4 ? 1 : 2, yours: players === 4 })
     assert.equal(current().deadline, 0)
     assert.deepEqual(current().view.legal, [])
-    assert.deepEqual(current().view.hand, [])
+    assert.deepEqual(current().view.hand, g.hands[0])
     first.act({ type: 'bid', bid: 5 })
     t.mock.timers.tick(HAMAM_MS - 1)
     assert.equal(seen.length, 1)
@@ -154,3 +154,32 @@ for (const [players, hex] of [
     third.close()
   })
 }
+
+test('an older tab cannot overwrite current practice and lesson saves', async (t) => {
+  const items = storage(t)
+  const oldMatch = JSON.stringify({ seed, options, log: opening })
+  const current = createGame(options, 'first-v3')
+  items.set(key, JSON.stringify({ seed: current.seed, options, log: [], commitment: current.commitment }))
+  const resume = () => solo(defaults, profile, () => {}, 'resume')
+  assert.ok(hasSave())
+  assert.ok(items.has(key), 'probing for Continue must not migrate storage')
+  const session = resume()
+  await Promise.resolve()
+  session.close()
+  assert.equal(items.has(key), false)
+  const saved = items.get('kout.solo.v3')!
+  assert.equal(JSON.parse(saved).commitment, current.commitment)
+  const lesson = solo(options, profile, () => {}, 'lesson')
+  await Promise.resolve()
+  lesson.close()
+  const practice = items.get('kout.lesson.v3')!
+  assert.ok(practice)
+  items.set(key, oldMatch)
+  items.delete('kout.lesson.v1')
+  assert.equal(items.get('kout.lesson.v3'), practice)
+  const seen: Snapshot[] = []
+  const back = solo(defaults, profile, (s) => seen.push(s), 'resume')
+  await Promise.resolve()
+  assert.equal(seen[0].view.commitment, current.commitment)
+  back.close()
+})

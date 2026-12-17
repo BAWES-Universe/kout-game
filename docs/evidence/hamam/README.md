@@ -21,7 +21,9 @@ The opening score stays at 0–0 and the same dealer keeps the deck. Turn the so
 
 ## Reproduce
 
-Use Node 22 and FFmpeg. The [recorder](../../../scripts/hamam.mjs) opens Play now in production builds with the same local random bytes on both sides. The solo seeds are hexadecimal `1f54` and `cd` padded on the left to 64 characters with zeroes. The script checks the language, absence of cards and controls during Hamam, accepted cards, sound and timing. MP4s include the browser’s stereo mix. Stills are at 390 × 844 and 1440 × 900. Phone captures use Chromium emulation. The separate mobile suite covers reduced motion in Chromium and WebKit.
+Use Node 22, FFmpeg and a checkout containing both `8a14411` (comparison build) and `f70028e` (upgrade rehearsal). The [server test](../../../server/README.md) fetches its pinned CLI on Linux x86-64. Elsewhere install SpacetimeDB 2.18.0 on `PATH` first.
+
+The [recorder](../../../scripts/hamam.mjs) opens Play now in production builds with the same local random bytes on both sides. The solo seeds are hexadecimal `1f54` and `cd` padded on the left to 64 characters with zeroes. The script checks the language, absence of cards and controls during Hamam, accepted cards, sound and timing. MP4s include the browser’s stereo mix. Stills are at 390 × 844 and 1440 × 900. Phone captures use Chromium emulation. The separate mobile suite covers reduced motion in Chromium and WebKit.
 
 ```sh
 npm ci
