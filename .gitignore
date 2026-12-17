@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env*
+!.env.example
+*.log
+artifacts/
+.playwright/
+.DS_Store

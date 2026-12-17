@@ -1,0 +1,171 @@
+import {
+  createElement,
+  BookOpen,
+  ChartNoAxesColumn,
+  ChevronDown,
+  CircleHelp,
+  Clock3,
+  Copy,
+  Crown,
+  Dices,
+  Globe,
+  Handshake,
+  History,
+  Menu,
+  MessageCircleMore,
+  Plus,
+  Settings,
+  Share2,
+  ShieldCheck,
+  Smile,
+  Trophy,
+  UserRoundPlus,
+  Users,
+  Volume2,
+  VolumeX,
+  X,
+  ChevronRight,
+  Music,
+  Mic,
+  WifiOff,
+  ArrowRight,
+  Check,
+  Spade,
+  Pencil,
+  WandSparkles,
+} from 'lucide'
+import type { Options, Suit } from './game/rules'
+import { suitPath } from './cards'
+import type { Snapshot } from './session'
+
+export const $ = (id: string) => document.getElementById(id)!
+export const storage = {
+  get(key: string) {
+    try {
+      return localStorage.getItem('kout:' + key)
+    } catch {
+      return null
+    }
+  },
+  set(key: string, value: string) {
+    try {
+      localStorage.setItem('kout:' + key, value)
+    } catch {
+      /* Session only. */
+    }
+  },
+}
+export let ar = false
+export function language(isArabic: boolean) {
+  ar = isArabic
+  document.documentElement.lang = ar ? 'ar' : 'en'
+  document.documentElement.dir = ar ? 'rtl' : 'ltr'
+  storage.set('language', ar ? 'ar' : 'en')
+}
+language((storage.get('language') || navigator.language).startsWith('ar'))
+export const t = (en: string, arabic: string) => (ar ? arabic : en)
+export const esc = (s: string) =>
+  s
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+const shapes = {
+  BookOpen,
+  ChartNoAxesColumn,
+  ChevronDown,
+  CircleHelp,
+  Clock3,
+  Copy,
+  Crown,
+  Dices,
+  Globe,
+  Handshake,
+  History,
+  Menu,
+  MessageCircleMore,
+  Plus,
+  Settings,
+  Share2,
+  ShieldCheck,
+  Smile,
+  Trophy,
+  UserRoundPlus,
+  Users,
+  Volume2,
+  VolumeX,
+  X,
+  ChevronRight,
+  Music,
+  Mic,
+  WifiOff,
+  ArrowRight,
+  Check,
+  Spade,
+  Pencil,
+  WandSparkles,
+}
+export type Icon = keyof typeof shapes
+const icons = new Map<Icon, string>()
+export function icon(id: Icon) {
+  if (!icons.has(id))
+    icons.set(id, createElement(shapes[id], { 'aria-hidden': 'true', 'stroke-width': 1.8 }).outerHTML)
+  return icons.get(id)!
+}
+export function tool(action: string, symbol: Icon, label: string) {
+  return `<button class="icon" data-do="${action}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`
+}
+export function pip(s: Suit) {
+  return `<svg class="suit ${s}" viewBox="-22 -22 44 44" aria-label="${suitName(s)}"><path fill="currentColor" d="${suitPath[s]}"/></svg>`
+}
+export function suitName(s: Suit) {
+  return { S: t('Spades', 'سبيت'), H: t('Hearts', 'هاص'), D: t('Diamonds', 'ديمن'), C: t('Clubs', 'شيريا') }[
+    s
+  ]
+}
+export function cardName(c: string) {
+  if (c === 'JR') return t('Red joker', 'الجيكر')
+  if (c === 'JB') return t('Black joker', 'الميكر')
+  return c.slice(0, -1) + ' ' + suitName(c.slice(-1) as Suit)
+}
+export const mode = (o: Options) =>
+  o.old ? t('Old Kout', 'كوت قديم') : t('Bo ' + o.players, o.players === 4 ? 'بو أربعة' : 'بو ستة')
+export const bidName = (bid: number) =>
+  bid === 5 ? t('Bab', 'باب') : bid === 9 ? t('Bawan', 'باون') : bid === 0 ? t('Taf', 'طاف') : String(bid)
+export const team = (ours: boolean) => (ours ? t('Us', 'لنا') : t('Them', 'لهم'))
+export function seatName(s: Snapshot, seat: number) {
+  if (seat === s.view.seat) return t('You', 'أنت')
+  const p = s.players[seat]
+  return p.bot && ar
+    ? ['بدر', 'فهد', 'نورة', 'عبدالله', 'دانة', 'سالم', 'مريم', 'جاسم'][p.avatar]
+    : esc(p.name)
+}
+export function portrait(index: number) {
+  return `<span class="portrait" style="background-position: ${((index % 4) * 100) / 3}% ${index > 3 ? 100 : 0}%"></span>`
+}
+export const messages = [
+  ['👏', 'Kafu!', 'كفو!'],
+  ['😄', 'Haha', 'ههههه'],
+  ['🔥', 'On fire!', 'نار!'],
+  ['☕', 'Coffee?', 'قهوة؟'],
+  ['👀', 'Watching', 'أشوفك'],
+  ['💔', 'Ouch!', 'آخ!'],
+  ['🤝', 'Well played', 'يعطيك العافية'],
+  ['🥳', 'Let’s go!', 'يلا!'],
+]
+export function phrase(i: number) {
+  const [emoji, en, arabic] = messages[i]
+  return `<span>${emoji}</span> ${t(en, arabic)}`
+}
+export const brand = `<span class="logo" dir="ltr"><b lang="ar" dir="rtl">كوت</b><span>Kout</span></span>`
+export function reduced() {
+  return document.body.classList.contains('quiet') || matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+let pop: number
+export function toast(message: string) {
+  clearTimeout(pop)
+  $('toast').textContent = message
+  $('toast').classList.add('shown')
+  pop = window.setTimeout(() => $('toast').classList.remove('shown'), 3200)
+}

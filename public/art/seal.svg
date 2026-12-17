@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-200 -200 400 400" fill="none" stroke="#e8cd86">
+<defs>
+<path id="point" d="M-30-150L0-193 30-150 0-123Z M-12-157L0-176 12-157 0-137Z M-60-145L0-129 60-145"/>
+<g id="side"><use href="#point"/><use href="#point" transform="rotate(22.5)"/><use href="#point" transform="rotate(45)"/><use href="#point" transform="rotate(67.5)"/></g>
+</defs>
+<g stroke-width="1.2"><use href="#side"/><use href="#side" transform="rotate(90)"/><use href="#side" transform="rotate(180)"/><use href="#side" transform="rotate(270)"/>
+<circle r="119"/><circle r="115"/><circle r="154"/><circle r="160"/></g>
+<g fill="#e8cd86" stroke="none">
+<path d="M-20-91L-13 46H-28ZM23-73L29 46H16ZM-52-56L-48 45H-56Z"/>
+<circle cx="-20" cy="-14" r="22"/><circle cx="-20" cy="-54" r="11"/><circle cx="23" cy="1" r="18"/>
+<path d="M-90 39 Q0 47 90 39 Q0 57-90 39 M-50 58Q-25 52 0 58T50 58Q25 68 0 63T-50 58 M-20 75L0 71 20 75 0 79Z"/>
+</g></svg>
