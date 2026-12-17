@@ -93,7 +93,7 @@ try {
     }
     assert.ok(steps < 340)
     await p.screenshot({ path: 'artifacts/end' + n + '.png' })
-    await p.click('#topbar [data-do=scores]')
+    await p.click('.result [data-do=scores]')
     await p.locator('#dialog details:has(code) summary').click()
     await p.screenshot({ path: 'artifacts/report' + n + '.png' })
     const [f] = await Promise.all([p.waitForEvent('download'), p.click('[data-do=audit]')])

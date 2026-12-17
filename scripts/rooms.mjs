@@ -76,6 +76,13 @@ async function join(host, guest) {
   await guest.locator('.seat.p0[data-seat="1"] .frame').waitFor()
   assert.deepEqual(await hand(guest), guestHand)
   assert.deepEqual(await hand(host), hostHand)
+  // A persisted pageshow replaces a frozen socket with a new one using
+  // exactly the same identity, without accepting a new seat or dealing.
+  const socket = guest.waitForEvent('websocket')
+  await guest.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })))
+  await socket
+  await guest.locator('#dialog').waitFor({ state: 'hidden' })
+  assert.deepEqual(await hand(guest), guestHand)
   await guest.locator('[data-do=react]').tap()
   await guest.locator('[data-react="3"]').tap()
   await Promise.all(
@@ -104,7 +111,8 @@ async function playCard(page, phone) {
       for (const offset of [0.2, 0.3, 0.1, 0.5, 0.7]) {
         const x = box.left + offset * box.width
         const y = box.top + 0.5 * box.height
-        if (card.contains(document.elementFromPoint(x, y))) return { x, y, id: card.dataset.card }
+        if (card.contains(document.elementFromPoint(x, y)))
+          return { x, y, id: card.dataset.card, face: card.querySelector('img').src }
       }
     }
   })
@@ -112,18 +120,19 @@ async function playCard(page, phone) {
   if (phone) await page.touchscreen.tap(point.x, point.y)
   else await page.mouse.click(point.x, point.y)
   await page.locator('#hand [data-card="' + point.id + '"]').waitFor({ state: 'detached' })
-  return point.id
+  return point.face
 }
 
 async function scorecard(page) {
-  await page.locator('#topbar [data-do=scores]').click()
+  await page.locator(':is(#topbar, .result) [data-do=scores]:visible').click()
   const history = page.locator('#dialog details:has(ol)')
   await history.locator('summary').click()
   const cards = history.locator('li:first-child img')
   await cards.nth(3).waitFor()
   const trick = await cards.evaluateAll((imgs) =>
     imgs.map((img) => ({
-      card: img.alt,
+      // Alt text follows the player's language. The card face must be identical.
+      card: img.src,
       won: img.classList.contains('took'),
     })),
   )

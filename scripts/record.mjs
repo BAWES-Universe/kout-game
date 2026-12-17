@@ -49,7 +49,7 @@ export async function record(page, scratch, output) {
     if (frames.length && time - frames.at(-1).time < 1000 / fps - 2) return
     frames.push({ time, image: Buffer.from(data, 'base64') })
   })
-  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 88 })
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 91 })
   const audioStart = await page.evaluate(() => window.startAudioCapture())
   return async videoStart => {
     const { until, base64 } = await page.evaluate(() => window.stopAudioCapture())
@@ -58,14 +58,21 @@ export async function record(page, scratch, output) {
     assert(usable.length > 30, 'Missing live game footage')
     const sound = join(scratch, 'mix.webm')
     await writeFile(sound, Buffer.from(base64, 'base64'))
+    // Keep the four-language/device reel small enough to review on a phone.
+    // Compact copies preserve 30 fps and the phone viewport. Desktop shrinks
+    // to 1152×720, with full resolution stills kept in the comparison gallery.
+    const compact = process.env.REEL === 'compact'
     const ffmpeg = spawn('ffmpeg', [
       '-hide_banner', '-loglevel', 'error', '-y',
       '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-threads', '2', '-i', 'pipe:0',
       '-ss', String((videoStart - audioStart) / 1000), '-i', sound,
-      '-c:v', 'libx264', '-threads', '4', '-pix_fmt', 'yuv420p', '-crf', '18',
+      '-c:v', 'libx264', '-threads', '4', '-pix_fmt', 'yuv420p',
+      ...(compact
+        ? ['-vf', "scale=w='min(1152,iw)':h=-2:flags=lanczos", '-crf', '26', '-preset', 'fast']
+        : ['-crf', '18', '-preset', 'veryfast']),
       // Headless Chromium can emit sparse Opus timestamps when CPU-bound.
       // Follow those timestamps instead of concatenating the decoded samples.
-      '-af', 'aresample=async=1000:first_pts=0', '-c:a', 'aac', '-b:a', '160k',
+      '-af', 'aresample=async=1000:first_pts=0', '-c:a', 'aac', '-b:a', compact ? '96k' : '160k',
       '-movflags', '+faststart', output,
     ], { stdio: ['pipe', 'ignore', 'inherit'] })
     const finished = once(ffmpeg, 'close')

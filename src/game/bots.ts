@@ -4,11 +4,21 @@ import {
   type Action, type Card, type Options, type PlayContext, type Suit, type View,
 } from './rules'
 
-const names = ['Bader', 'Fahad', 'Noura', 'Abdullah', 'Dana', 'Salem', 'Mariam', 'Jassim']
+// Portrait order is shared by the table, the lobby and saved rooms.
+export const botNames = [
+  ['Bader', 'بدر'],
+  ['Fahad', 'فهد'],
+  ['Noura', 'نورة'],
+  ['Bu Rashid', 'بو راشد'],
+  ['Danah', 'دانة'],
+  ['Salem', 'سالم'],
+  ['Um Bader', 'أم بدر'],
+  ['Jassim', 'جاسم'],
+] as const
 
 export function botProfile(seat: number, humanAvatar: number): Profile {
   const avatar = seat === humanAvatar ? 0 : seat
-  return { name: names[avatar], avatar }
+  return { name: botNames[avatar][0], avatar }
 }
 
 export function botPlayers(options: Options, humanAvatar = 0): Player[] {

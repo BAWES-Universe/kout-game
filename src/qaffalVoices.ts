@@ -1,0 +1,16 @@
+export const qaffalVoices: Record<string, [number, number]> = {
+  mkout: [0.075, 1.0875],
+  mbawan: [1.2525, 0.8271],
+  mcomeback: [2.1696, 0.9934],
+  mloss: [3.253, 1.5043],
+  mwin: [4.8473, 1.1783],
+  mbig: [6.1156, 1.0247],
+  mbreak: [7.2303, 1.3236],
+  fkout: [8.6439, 1.181],
+  fbawan: [9.915, 0.8909],
+  fcomeback: [10.8959, 0.9665],
+  floss: [11.9524, 1.452],
+  fwin: [13.4944, 1.865],
+  fbig: [15.4495, 1.0496],
+  fbreak: [16.589, 1.3083],
+}

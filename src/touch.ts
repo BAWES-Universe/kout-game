@@ -49,6 +49,15 @@ export function dragToPlay(hand: HTMLElement, play: (card: string) => void) {
     release()
     if (commit) play(card.dataset.card!)
   })
+  // A gesture interrupted by a notification, tab switch or Safari navigation
+  // must never drop a card when the player returns.
+  window.addEventListener('pagehide', release)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) release()
+  })
+  hand.addEventListener('pointercancel', (e) => {
+    if (e.pointerId === pointer) release()
+  })
   hand.addEventListener('lostpointercapture', (e) => {
     if (e.pointerId === pointer) release()
   })

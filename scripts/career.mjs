@@ -170,7 +170,7 @@ try {
   const xp = await play(page)
   await record(page, xp, date)
   const finished = await page.locator('#actions.end .result').isVisible()
-  await tap(page, finished ? '#actions.end [data-do=home]' : '#topbar [data-do=home]')
+  await tap(page, '.result [data-do=home]')
   await tap(page, '#lobby [data-do=language]')
   await page.reload()
   await page.locator('html[lang=en][dir=ltr] #lobby').waitFor()

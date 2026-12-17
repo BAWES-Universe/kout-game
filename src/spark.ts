@@ -6,7 +6,7 @@ export async function init() {
   const app = new Application()
   await app.init({
     resizeTo: window,
-    resolution: Math.min(2, devicePixelRatio),
+    resolution: Math.min(1.65, devicePixelRatio, Math.sqrt(1_400_000 / (innerWidth * innerHeight))),
     autoDensity: true,
     antialias: true,
     backgroundAlpha: 0,
@@ -21,7 +21,7 @@ export async function init() {
   const palette = [0xffd979, 0xffefc1, 0xd99234, 0xffbb54, 0xeee9a6]
   let frame = 0
   return (rect: DOMRect, count: number) => {
-    if (reduced()) return
+    if (document.hidden || reduced()) return
     cancelAnimationFrame(frame)
     const start = performance.now()
     const scale = Math.min(innerHeight, innerWidth) / 850
@@ -50,7 +50,7 @@ export async function init() {
         particles.circle(x, y, s * 2).fill({ color: p.color, alpha: 0.09 })
       }
       app.render()
-      if (t < 2) frame = requestAnimationFrame(draw)
+      if (t < 0.92) frame = requestAnimationFrame(draw)
     }
     frame = requestAnimationFrame(draw)
   }
