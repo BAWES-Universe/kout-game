@@ -40,7 +40,7 @@ async function join(host, guest) {
   const invite = await host.locator('#link').inputValue()
   const code = await host.locator('.room-code').innerText()
   assert.equal(new URL(invite).searchParams.get('room'), code)
-  assert.match(code, /^[2-9A-HJ-NP-Z]{12}$/)
+  assert.match(code, /^[2-9A-HJ-NP-Z]{5}$/)
   await host.locator('#dialog .invite-qr').waitFor()
   await host.locator('#dialog [data-do=start-table]').waitFor()
   assert.equal(await host.locator('#hand [data-card]').count(), 0)

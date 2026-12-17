@@ -222,7 +222,19 @@ function create(ctx: Ctx, options: string, host: Profile, a: Account): Room {
   const context = [ctx.databaseIdentity.toHexString(), ctx.sender.toHexString(), String(ctx.timestamp.microsSinceUnixEpoch)]
   const derive = (purpose: string) => hmac(sha256, key, JSON.stringify(['kout-v1', purpose, ...context]))
   const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
-  const code = Array.from(derive('invite').slice(0, 12), b => alphabet[b & 31]).join('')
+  // Ranked identifiers are private. Only friends' tables need a short code.
+  // Pick another candidate if a live room already has it, in this transaction.
+  const length = ranked ? 12 : 5
+  let code = ''
+  for (let i = 0; i < 16; i++) {
+    const bytes = derive('invite/' + i)
+    const next = Array.from(bytes.subarray(0, length), b => alphabet[b & 31]).join('')
+    if (!ctx.db.room.code.find(next)) {
+      code = next
+      break
+    }
+  }
+  if (!code) throw new SenderError('Table unavailable')
   const r: Room = {
     code, ranked, lobby: !ranked, host: 0,
     game: createGame(opts, bytesToHex(derive('seed'))),

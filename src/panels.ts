@@ -464,7 +464,7 @@ export function share(s: Snapshot, refreshLanguage = false) {
     t('Private table', 'طاولتكم'),
     `<div class="invite-ticket">
       ${inviteQR(url)}
-      <div class="invite-code">${dhow}<span>${t('Scan or enter this code', 'صوّر الرمز أو حط هالكود')}</span><h3 dir="ltr" class="room-code">${esc(code)}</h3></div>
+      <div class="invite-code">${dhow}<span>${t('Scan or enter this code', 'صوّر الرمز أو حط هالكود')}</span><h3 lang="en" dir="ltr" class="room-code">${esc(code)}</h3></div>
     </div>
     <div class="invite-tools">
       <input dir="ltr" aria-label="${t('Table link', 'رابط الطاولة')}" readonly value="${esc(url)}" id="link">
@@ -482,8 +482,8 @@ export function join(profile: Profile, code = '') {
     `
     ${profileEditor(profile, true)}
     <div class="invite-pass">${dhow}
-      <label for="code">${t('Enter your table code', 'حط رمز الطاولة')}</label>
-      <input dir="ltr" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" id="code" placeholder="••••••••••••" maxlength="12" value="${esc(code)}">
+      <label for="code">${t('Enter the 5-character code', 'حط رمز الطاولة من خمس خانات')}</label>
+      <input dir="ltr" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" id="code" placeholder="•••••" minlength="5" maxlength="5" value="${code.length === 5 ? esc(code) : ''}">
     </div>
     <button class="gold" data-do="enter">${icon('Users')}${t('Take a seat', 'يلا ندش')}</button>`,
   )

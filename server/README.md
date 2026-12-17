@@ -244,8 +244,11 @@ requires a running local server or a host that provides that route.
   for each action. A seating change invalidates a delayed acceptance, even
   when an identical offer comes from a new player in the same chair.
   Starting the game switches to the play log revision, initially zero.
-- The invitation is a 60-bit bearer capability. Share a link or its locally
-  generated QR code only with the intended group. Once the host starts,
+- The invitation uses five characters from a 32-symbol alphabet. The server
+  skips codes already in use. Anyone who knows or guesses the code can join
+  an open seat before the host starts. The link and QR carry the same code.
+  Older links still let the original players reconnect. Ranked games have
+  private identifiers and never take guests. Once the host starts,
   every seat stays locked for the entire match, including between deals.
   No new identity can occupy a bot seat. Anonymous identities
   prevent a login wall but cannot stop one person using several browser

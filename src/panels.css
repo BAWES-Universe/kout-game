@@ -828,8 +828,12 @@ dialog code {
   margin: 0;
   user-select: all;
   font-family: 'DM Sans Variable', sans-serif;
-  font-size: clamp(16px, 4.7vw, 23px);
-  letter-spacing: 0.05em;
+  font-size: clamp(23px, 7vw, 34px);
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: 0.13em;
+  padding-inline-start: 0.13em;
+  color: var(--washed);
 }
 .invite-tools,
 .waiting-actions,
@@ -1050,9 +1054,10 @@ dialog #code {
   text-transform: uppercase;
   text-align: center;
   font-family: 'DM Sans Variable', sans-serif;
-  font-size: 18px;
-  letter-spacing: 0.13em;
-  font-weight: 600;
+  font-size: clamp(23px, 7vw, 30px);
+  letter-spacing: 0.2em;
+  font-weight: 700;
+  color: var(--washed);
 }
 dialog[data-id='join'] .invite-pass {
   margin-bottom: 16px;

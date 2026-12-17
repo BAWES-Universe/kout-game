@@ -152,7 +152,7 @@ async function gallery(browser, url, lane, player) {
       await find('[data-key=jokerLead]').evaluate((d) => d.scrollIntoView({ block: 'center' }))
       await shot('ace-rule')
       await tap('#dialog [data-do=join]')
-      await find('#code').fill('ZZZZZZZZZZZZ')
+      await find('#code').fill(before ? 'ZZZZZZZZZZZZ' : 'ZZZZZ')
       await tap('#dialog [data-do=enter]')
       await wait('#dialog[data-id=error]')
       await shot('no-table')

@@ -17,7 +17,8 @@ export function connect(
   ranked = false,
 ): Promise<Session> {
   const invite = code?.trim().toUpperCase() ?? ''
-  if (code !== null && !/^[2-9A-HJ-NP-Z]{12}$/.test(invite)) {
+  // Friends share five characters. Keep existing seats and ranked resumes reachable.
+  if (code !== null && !/^(?:[2-9A-HJ-NP-Z]{5}|[2-9A-HJ-NP-Z]{12})$/.test(invite)) {
     return Promise.reject(new Error('Table not found'))
   }
   onStatus('connecting')

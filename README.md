@@ -6,7 +6,7 @@
 
 ![Danah · كوت](docs/evidence/danah/after/ar-desktop/home.webp)
 
-- **Friends** opens one private table. Send a link or scan its QR code. Tap a bot to move to that seat, or tap a friend to offer a swap. When the host starts, bots fill the remaining seats. Teams stay locked until the match ends. Return with the same browser to reclaim your seat.
+- **Friends** opens one private table. Send a link, scan the QR or type the five-character code. Tap a bot to move to that seat, or tap a friend to offer a swap. When the host starts, bots fill the remaining seats. Teams stay locked until the match ends. Return with the same browser to reclaim your seat.
 - **Ranked** starts or resumes a fixed Bo 4 challenge to 31 against Expert bots. Win any of the first five challenge deals started each Kuwait day to score ten points apiece.
 - **Rankings** compares lifetime, weekly and friends’ points. Tap your portrait to see your record, crew title and badges or share a player card. [Progression and privacy](docs/progression.md) explain what earns credit. The anonymous browser identity is the key to your online record. Clearing it loses access.
 - **Practice** is local and does not require a database. Online progression requires a live server. No coins, entry fees, ads or sign-up.

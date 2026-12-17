@@ -403,11 +403,12 @@ async function handle(action: string, match?: string) {
       break
     case 'enter': {
       const input = $('code') as HTMLInputElement
-      const code = input.value.toUpperCase().trim()
-      if (/^[2-9A-HJ-NP-Z]{12}$/.test(code)) await online(code)
+      // Arabic and Persian digits share their low nibble with the decimal value.
+      const code = input.value.trim().replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) & 15))
+      if (/^[2-9A-HJ-NP-Z]{5}$/i.test(code)) await online(code.toUpperCase())
       else {
         input.setCustomValidity(
-          t('Use the 12 characters on your invite.', 'اكتب الـ12 حرف ورقم اللي بالدعوة.'),
+          t('Enter the 5 letters or numbers on your invite.', 'حط رمز الطاولة اللي بالدعوة، خمس خانات.'),
         )
         input.reportValidity()
         input.oninput = () => input.setCustomValidity('')
