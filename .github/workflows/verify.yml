@@ -66,6 +66,7 @@ jobs:
           done
           grep -q '^Ready on' "$RUNNER_TEMP/rooms.log" || { tail -n 20 "$RUNNER_TEMP/rooms.log"; exit 1; }
           npm run rooms
+          npm run career
       - name: Finish three games, export and verify each replay
         run: npm run match
       - name: Play and record English and Arabic tables
@@ -73,7 +74,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: diwaniya-${{ github.run_id }}
+          name: danah-${{ github.run_id }}
           path: artifacts/visual/
           retention-days: 14
           if-no-files-found: warn

@@ -1,7 +1,7 @@
 {
   "name": "kout",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,8 +10,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests",
     "verify": "npm run typecheck && npm run lint && npm test && npm run build",
-    "visual": "node scripts/capture.mjs",
+    "visual": "tsx scripts/capture.mjs",
     "server:test": "bash server/verify.sh",
+    "career": "node scripts/career.mjs",
     "rooms": "node scripts/rooms.mjs",
     "match": "tsx scripts/match.mjs"
   },

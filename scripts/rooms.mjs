@@ -29,7 +29,10 @@ async function hand(page) {
 
 async function join(host, guest) {
   await host.goto(url)
-  await host.locator('#topbar [data-do=invite]').click()
+  await host.locator('html[dir=rtl] #lobby [data-do=language]').click()
+  await host.locator('html[lang=en] #lobby [data-do=invite]').click()
+  await host.locator('#name').fill('Mubarak')
+  await host.locator('[data-do=welcome]').click()
   await host.locator('[data-players="4"]').click()
   await host.locator('#name').fill('Mubarak')
   await host.locator('[data-do=create]').click()
@@ -41,6 +44,9 @@ async function join(host, guest) {
   await host.locator('.seat.p1 .frame[title$="Bot"]').waitFor()
 
   await guest.goto(invite)
+  await guest.locator('#name').fill('فاطمة')
+  await guest.locator('[data-avatar="6"]').tap()
+  await guest.locator('[data-do=welcome]').tap()
   await guest.locator('html[lang=ar][dir=rtl] .seat.p0[data-seat="1"] .frame').waitFor()
   await guest.locator('.seat[data-seat="0"]').getByText('Mubarak').waitFor()
   await host.getByText('2 / 4 seats taken').waitFor()
