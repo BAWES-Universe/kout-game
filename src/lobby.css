@@ -175,6 +175,8 @@ body:not(.at-home) #lobby {
   font-size: var(--fo);
 }
 .lobby-deck h1 {
+  /* The pearl glint extends over the format switch when motion is off. */
+  pointer-events: none;
   height: min(28dvh, 18vw, 286px);
   min-height: 0;
   aspect-ratio: 1.5;

@@ -51,6 +51,12 @@ async function opening(page) {
 async function challenge(browser, page) {
   await page.goto(url)
   await page.locator('html[lang=ar][dir=rtl] #lobby').waitFor()
+  // The wordmark's glint must never intercept the format switch in reduced motion.
+  for (const mode of [6, 4]) {
+    const selector = `#lobby [data-mode="${mode}"]`
+    await tap(page, selector)
+    assert.equal(await page.locator(selector).getAttribute('aria-pressed'), 'true')
+  }
   await tap(page, '#lobby [data-do=ranked]')
   await identify(page, 'نورة')
   // Start immediately while the challenge panel is fetching a new profile.
