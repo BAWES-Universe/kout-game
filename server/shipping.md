@@ -172,6 +172,11 @@ with the current reader. Keep the downloaded match for independent checks.
 
 Optional joker replies widen the legal moves reported by the server.
 Keep that rule in any follow-up build or rollback. A previous client
-can fail to verify a receipt containing a newly legal discard. Refresh
-after Pages updates and verify with the current reader. The database
-schema, action format, commitments and deal key are unchanged.
+can report a shuffle mismatch for a receipt containing a newly legal
+discard. After Pages updates, load the current client before starting a
+match. For a match already in progress, keep the first hash and download
+the final replay before leaving the tab. Use the [independent check](../docs/rules.md#check-a-match-independently)
+with that hash. If session storage was blocked, refreshing destroys the
+old tab’s in-memory observations. An independent replay checks the deal
+against the hash but cannot recover that tab’s hand fingerprints.
+The database schema, action format, commitments and deal key are unchanged.
