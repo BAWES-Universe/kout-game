@@ -1,6 +1,6 @@
 import type { Player, Profile } from '../session'
 import {
-  deck, isJoker, lead, legalCards, playOf, rank, suit, suits, winner,
+  deck, handTarget, isJoker, lead, legalCards, playOf, rank, suit, suits, winner,
   type Action, type Card, type Options, type PlayContext, type Suit, type View,
 } from './rules'
 
@@ -129,7 +129,7 @@ function bid(v: View, difficulty: Options['difficulty']): number {
 
 // Keep obvious discards out of both Easy's random choices and Expert's
 // simulations. Neither should spend a winner simply to change who leads.
-function tactic(v: PlayContext, legal: Card[]): { card: Card; fixed?: boolean } {
+function tactic(v: PlayContext, legal: Card[], oneToGo = false): { card: Card; fixed?: boolean } {
   if (legal.length === 1) return { card: legal[0] }
   const trump = v.trump!
   let low = legal[0]
@@ -149,11 +149,15 @@ function tactic(v: PlayContext, legal: Card[]): { card: Card; fixed?: boolean } 
       const cash = beats.filter(isJoker)
       const plain = v.hand.filter(c => !isJoker(c))
       if (cash.length && plain.length && (plain.length === 1 || plain.every(c => suit(c) === trump))) {
-        let card = cash[0]
-        if (cash.length === 2) {
-          const safeBlack = v.trick.length === v.options.players - 1 ||
-            v.hand.includes('A' + trump) || v.tricks.some(t => t.some(p => p.card === 'A' + trump))
-          card = safeBlack ? 'JB' : 'JR'
+        const ace = 'A' + trump
+        const safeBlack = v.trick.length === v.options.players - 1 ||
+          v.hand.includes(ace) || v.tricks.some(t => t.some(p => p.card === ace))
+        const card = cash.length === 2 ? (safeBlack ? 'JB' : 'JR') : cash[0]
+        if (card === 'JB' && !safeBlack) {
+          // One more closes the deal. If they cut our ace with theirs,
+          // the black joker can win on the reply instead of being wasted.
+          if (oneToGo && beats.includes('A' + led)) return { card: 'A' + led, fixed: true }
+          return { card }
         }
         return { card, fixed: plain.length === 1 }
       }
@@ -304,7 +308,7 @@ function simulate(v: View, world: Card[][], opening?: Card) {
 function plan(v: View, legal: Card[], preferred: Card) {
   const count = Math.min(48, Math.floor(144 / legal.length))
   const worlds = samples(v, count)
-  const required = sameTeam(v.seat, v.maker) ? v.bid : (v.options.old ? 9 : 10) - v.bid
+  const required = handTarget(v, v.seat % 2)
   let best = -Infinity
   let choice = preferred
   for (const card of legal) {
@@ -337,7 +341,8 @@ export function chooseAction(v: View, difficulty: Options['difficulty']): Action
   if (legal.every(isJoker) && playOf(v, legal[0]).dead) {
     return { type: 'play', card: legal.includes('JB') ? 'JB' : 'JR' }
   }
-  const { card: preferred, fixed } = tactic(v, legal)
+  const team = v.seat % 2
+  const { card: preferred, fixed } = tactic(v, legal, v.won[team] + 1 === handTarget(v, team))
   if (fixed) return { type: 'play', card: preferred }
   const random = sampler(v)
   if (difficulty === 'easy' && random() < .55) return { type: 'play', card: legal[Math.floor(random() * legal.length)] }

@@ -21,7 +21,7 @@ The videos include the live stereo game mix. The phone captures use Chromium emu
 
 - **Bo 4** uses seed `yk-18`. With both jokers in hand on 8, both are dimmed. Selecting red explains who may open. Bawan still allows either card.
 - **Bo 6** uses seed `yk-495`. Watch the [warning](after/ar-phone/last-card.webp), [first stamp](after/ar-phone/red.webp), [second stamp](after/ar-phone/both.webp) and [winning queen](after/ar-phone/winner.webp). Both builds start from the same sequence of legal plays at 4–4. Each uses its own original commitment.
-- The [bot tests](../../../tests/yikhees.test.ts) play through four late decisions from shuffled deals. All three difficulty levels can win the last two hands in those positions by taking the eighth with a joker. Playing the ordinary card first leaves the joker dead on the ninth.
+- The [bot tests](../../../tests/yikhees.test.ts) play through four late decisions from shuffled deals. All three difficulty levels can win the last two hands in those positions by taking the eighth with a joker. Playing the ordinary card first leaves the joker dead on the ninth. Two further positions show when to keep the black joker. If one more win closes the deal and the Hokom ace is still out, the bots play a winning side ace and save the black joker for a reply.
 - The [multiplayer checks](../../../server/smoke.ts) compare each private client view to local play on a disposable SpacetimeDB instance. They exercise an older client asking for the previous rule, rejected moves at eight, a live Bawan opening and a forced last joker in each mode.
 
 ## Reproduce

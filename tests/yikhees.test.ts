@@ -111,6 +111,24 @@ for (const players of [4, 6] as const) {
     }
   })
 
+  test(`Bo ${players} · keep the maker behind a winning ace when the Hokom ace can still cut`, () => {
+    // Our team needs one more. We can take it now or after the cut.
+    // The red joker is gone. The next opponent holds the unseen Hokom ace.
+    const line =
+      players === 4
+        ? 'QC 8C 6C JC QH JH 8H 7C 9D QD 10D 8D 9S 8S 10S KS 9H 10H 7H 7S 10C KH AC KC JS QS JR 6S KD JD'
+        : '6D KD QD 10D 7D 4D 8H 5H 7H 3H QH JH 2C KC 8C 9C JC 7C QS 6S 4S JS 2S 9S 6H 10H JR 10S 9H 5C 4H KS 3D 7S 2H AH 6C 4C 3C 5D QC AC 8D JD'
+    let g = deal(players, players === 4 ? 793 : 36677, 5)
+    for (const card of line.split(' ')) g = play(g, card)
+    const seat = view(g, g.turn)
+    assert.deepEqual(seat.hand, ['JB', 'AD'])
+    assert.equal(finish(play(play(g, 'JB'), 'AS')).won[seat.seat % 2], 4)
+    assert.equal(finish(play(play(g, 'AD'), 'AS')).won[seat.seat % 2], 5)
+    for (const level of levels) {
+      assert.deepEqual(chooseAction(seat, level), { type: 'play', card: 'AD' })
+    }
+  })
+
   test(`Bo ${players} · keep red if both are stranded and never waste a reply on a dead lead`, () => {
     const g = deal(players, players === 4 ? 44 : 236, 5, players * 7)
     assert.deepEqual(g.hands[g.turn].slice().sort(), ['JB', 'JR'])
