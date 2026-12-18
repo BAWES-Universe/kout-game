@@ -6,6 +6,8 @@ Prepared 2026-12-17 (Kuwait, UTC+3) by Kout Game. Read-only research; nothing wa
 
 **Current table rule · يخيس** — The team chose a stricter diwaniya rule after this study. In new games only the team that called Bawan (9) may open with either joker. The other opening conventions below describe historical matches and other tables. See [the game rules](rules.md).
 
+**Current table rule · الردّ بالجيكر والميكر** — In Bo 4 and Bo 6, either joker can answer any live card. Only cards bearing the led suit obligate a player to follow it. When Hokom is led and you have no cards of that suit, you can discard freely and keep either or both jokers. See the [two playable examples](evidence/optional-jokers/README.md).
+
 ## 0. TL;DR
 
 - **Rules default:** Kuwaiti **Kout Bo (with jokers)**, both **bo 4** and **bo 6**, target **101**, with the standard win conditions (101; 51 vs 0 = *kout*; *bawan* made on the first deal). House-rule toggles for target 31/51/71, malzoom penalty and "old Kout" (no jokers).
@@ -52,7 +54,7 @@ Jawaker (S2–S4, the biggest platform) and Tonj/Qahwa (S5/S6) agree on the core
 
 ### 1.5 Play
 - Follow suit if able; otherwise anything, including trump or a joker (S1, S2).
-- **Jokers count as trump** and may be played onto any trick, even while holding the led suit (S2, S6).
+- **Jokers rank as trump** and may answer any live card, even while holding the led suit (S2, S6). Our rule separates ranking from the obligation to follow. A plain discard on Hokom proves the absence of that suit. It leaves both jokers possible. Playing a joker reveals nothing about whether its owner still has cards in the led suit.
 - **Historical joker leads.** The previous standard allowed a joker when (S1, S2, S5, S6):
   - the bidding team bid **9** (either joker) or **8** (red joker only), for a member of that team; or
   - the **A, K, Q and J of trump** have already been played in earlier tricks.

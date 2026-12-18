@@ -4,10 +4,12 @@ import { dealView, HAMAM_MS, type Profile, type Session, type Snapshot } from '.
 
 // A still-open older tab must not overwrite a match it cannot replay.
 // Storage generations are independent of the commitment version.
-const saveKey = 'kout.solo.v4'
-const lessonKey = 'kout.lesson.v4'
+const saveKey = 'kout.solo.v5'
+const lessonKey = 'kout.lesson.v5'
 const priorKeys = (key: string) =>
-  key === saveKey ? ['kout.solo.v3', 'kout.solo.v1'] : ['kout.lesson.v3', 'kout.lesson.v1']
+  key === saveKey
+    ? ['kout.solo.v4', 'kout.solo.v3', 'kout.solo.v1']
+    : ['kout.lesson.v4', 'kout.lesson.v3', 'kout.lesson.v1']
 
 function retire(key: string) {
   for (const prior of priorKeys(key)) localStorage.removeItem(prior)
@@ -37,10 +39,10 @@ function saveGame(
 
 function loadGame(key: string) {
   try {
-    const [previous, original] = priorKeys(key)
-    const data = JSON.parse(
-      localStorage.getItem(key) ?? localStorage.getItem(previous) ?? localStorage.getItem(original) ?? 'null',
-    )
+    let raw = localStorage.getItem(key)
+    for (const prior of priorKeys(key)) raw ??= localStorage.getItem(prior)
+    if (!raw) return
+    const data = JSON.parse(raw)
     if (!data || !Array.isArray(data.log)) return
     const game = replay(data.options, data.seed, data.log, data.commitment)
     if (game.phase === 'end') {

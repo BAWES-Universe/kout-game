@@ -35,12 +35,13 @@ test('a black joker lead calls for Hokom, with the ace above black and red above
   const opening = { bids: [9, 0, 0, 0], trump: 'S' } as const
   const beat = position({ ...opening, seed: 7, plays: 'JB' })
   const save = position({ ...opening, seed: 17, plays: 'JB KS' })
-  const forced = position({ ...opening, seed: 87, plays: 'JB 8S' })
-  assert.deepEqual(view(forced, forced.turn).legal, [{ type: 'play', card: 'JR' }])
-  assert.equal(forced.hands[forced.turn].length, 9)
+  const voidSeat = position({ ...opening, seed: 87, plays: 'JB 8S' })
+  const free = view(voidSeat, voidSeat.turn)
+  assert.equal(free.legal.length, 9)
+  assert.ok(free.legal.some((a) => a.type === 'play' && a.card === 'JR'))
   for (const level of levels) {
     assert.deepEqual(chooseAction(view(beat, beat.turn), level), { type: 'play', card: 'AS' })
     assert.deepEqual(chooseAction(view(save, save.turn), level), { type: 'play', card: '8S' })
-    assert.deepEqual(chooseAction(view(forced, forced.turn), level), { type: 'play', card: 'JR' })
+    assert.deepEqual(chooseAction(free, level), { type: 'play', card: '8C' })
   }
 })

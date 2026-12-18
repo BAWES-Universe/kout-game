@@ -140,7 +140,7 @@ try {
   await p.goto(url)
   await p.evaluate((value) => {
     localStorage.setItem('kout:ready', 'true')
-    localStorage.setItem('kout.solo.v4', value)
+    localStorage.setItem('kout.solo.v5', value)
   }, save)
   await p.reload()
   await p.click('#lobby [data-do=resume]')
@@ -150,7 +150,7 @@ try {
   await p.locator('#actions.round .result.lost').waitFor()
   assert.equal(await p.locator('.result .them.earned strong').textContent(), '+18')
   assert.equal(await p.locator('.settlement bdi').textContent(), '9 × 2 = 18')
-  const log = await p.evaluate(() => JSON.parse(localStorage.getItem('kout.solo.v4')).log)
+  const log = await p.evaluate(() => JSON.parse(localStorage.getItem('kout.solo.v5')).log)
   assert.equal(log.filter((a) => a.type === 'play').length, 4)
   await p.click('#actions [data-do=next]')
   await p.locator('#hand .card').nth(8).waitFor()

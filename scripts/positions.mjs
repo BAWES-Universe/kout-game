@@ -21,12 +21,12 @@ const scenarios = {
   loss: [1],
   bawan: [25],
   broken: [1],
-  kout: [6074],
+  kout: [7544],
 }
 
 // Check the rendered scene against the outcome we selected, not just the
 // presence of a generic result. The old Kout seed now plays to target,
-// so use a fresh 51–0 deal for builds with the Bawan-only lead rule.
+// so use a fresh 51–0 deal for builds with optional joker replies.
 export const moments = {
   made: 'made',
   missed: 'miss',

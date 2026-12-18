@@ -3,6 +3,7 @@ import test from 'node:test'
 import { auditResult, download, observe, verified } from '../src/audit'
 import { act, createGame, defaults, view, type View } from '../src/game/rules'
 import type { Snapshot } from '../src/session'
+import { partnerAce } from './optional'
 
 function snapshot(code: string | null, v: View): Snapshot {
   return { code, view: v, players: [], deadline: 0, reaction: null }
@@ -60,3 +61,32 @@ test('a browser that lacks the opening rule cannot certify the receipt or claim 
   assert.equal(auditResult(snapshot('newer', final)), 'verified')
   assert.equal(auditResult(snapshot('newer', { ...unknown.view, commitment: 'changed' })), 'mismatch')
 })
+
+for (const players of [4, 6] as const) {
+  test(`Bo ${players} · in-memory fair play checks include a saved joker and detect a changed hand`, t => {
+    const prior = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      configurable: true,
+      get() { throw new Error('Storage unavailable') },
+    })
+    t.after(() => {
+      if (prior) Object.defineProperty(globalThis, 'sessionStorage', prior)
+      else Reflect.deleteProperty(globalThis, 'sessionStorage')
+    })
+    const code = 'joker-' + players
+    const start = partnerAce(players)
+    const before = view(start, 0)
+    const card = players === 4 ? '7C' : '8C'
+    observe(snapshot(code, before))
+    observe(snapshot(code + '-changed', { ...before, hand: before.hand.map(c => c === card ? 'AS' : c) }))
+    let game = act(start, 0, { type: 'play', card })
+    while (game.phase !== 'end') {
+      observe(snapshot(code, view(game, 0)))
+      game = act(game, game.turn, view(game, game.turn).legal[0])
+    }
+    const final = view(game, 0)
+    assert.equal(auditResult(snapshot(code, final)), 'verified')
+    assert.equal(auditResult(snapshot(code + '-changed', final)), 'mismatch')
+    assert.equal(auditResult(snapshot(code + '-unseen', final)), 'missing')
+  })
+}
