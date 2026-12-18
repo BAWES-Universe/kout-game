@@ -166,7 +166,7 @@ test('a lesson cannot replace a saved match and a resumed player can dismiss tip
   assert.deepEqual(current.view, before)
   assert.equal(quiet.tips, false)
   quiet.close()
-  localStorage.removeItem('kout.solo.v3')
+  localStorage.removeItem('kout.solo.v4')
   assert.equal(hasSave(), false)
   const firstLesson = solo(defaults, profile, receive, 'lesson', true)
   await Promise.resolve()
@@ -215,6 +215,6 @@ test('solo timers, reactions, resume and cleanup share one durable deal', async 
   const after = states.length
   t.mock.timers.tick(10_000)
   assert.equal(states.length, after)
-  localStorage.setItem('kout.solo.v3', '{"badSave":true}')
+  localStorage.setItem('kout.solo.v4', '{"badSave":true}')
   assert.equal(hasSave(), false)
 })

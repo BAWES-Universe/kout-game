@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { download, observe, verified } from '../src/audit'
+import { auditResult, download, observe, verified } from '../src/audit'
 import { act, createGame, defaults, view, type View } from '../src/game/rules'
 import type { Snapshot } from '../src/session'
 
@@ -45,4 +45,18 @@ test('reveal cannot establish a commitment, change a hand or replace the origina
   assert.equal(verified(snapshot('other', final)), false)
   // Guarded before any access to the browser's download API.
   download(snapshot('other', first))
+})
+
+test('a browser that lacks the opening rule cannot certify the receipt or claim a bad shuffle', () => {
+  const { views, final } = match('newer')
+  const unknown = snapshot('newer', {
+    ...final,
+    options: { ...final.options, jokerLead: 'future' as View['options']['jokerLead'] },
+  })
+  assert.equal(auditResult(unknown), 'missing')
+  observe(snapshot('newer', views[0]))
+  assert.equal(auditResult(unknown), 'refresh')
+  assert.equal(verified(unknown), false)
+  assert.equal(auditResult(snapshot('newer', final)), 'verified')
+  assert.equal(auditResult(snapshot('newer', { ...unknown.view, commitment: 'changed' })), 'mismatch')
 })

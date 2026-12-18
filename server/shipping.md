@@ -160,3 +160,12 @@ attempt. The server may already have updated. If Pages failed after the
 server succeeded, keep the data and fix forward. Releasing the same reviewed
 module again can pass with an empty plan. Never clear or recreate the
 database to unblock the client.
+
+Yikhees keeps v3 commitments and introduces the `bawan` opening rule in
+the stored room options. After this upgrade, retain both the Bawan rule
+and all four legacy rule readers in any fix or revert. A pre-Yikhees
+server can wrongly kill a legal Bawan opening even with a compatible
+schema. Use **Ship Kout** on the latest integration revision for recovery.
+A tab running Hamam can report a shuffle mismatch for a new rule it
+doesn't recognize. Refresh after Pages ships, then verify the receipt
+with the current reader. Keep the downloaded match for independent checks.

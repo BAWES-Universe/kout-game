@@ -47,7 +47,7 @@ async function checkControls(browser) {
     // checks that the player's explicit language choice persists.
     await page.evaluate((save) => {
       localStorage.setItem('kout:ready', 'true')
-      localStorage.setItem('kout.solo.v3', save)
+      localStorage.setItem('kout.solo.v4', save)
     }, practice('trump').save)
     await page.reload()
     await page.locator('html[lang=en] #lobby [data-do=resume]').tap()
@@ -76,7 +76,7 @@ async function checkControls(browser) {
     // Chromium has no OS share sheet in CI. Stub the OS boundary in this
     // non-recorded smoke test only and verify the tap's activation survived.
     const { save, card } = practice('big')
-    await page.evaluate((log) => localStorage.setItem('kout.solo.v3', log), save)
+    await page.evaluate((log) => localStorage.setItem('kout.solo.v4', log), save)
     await page.reload()
     await page.evaluate(() => {
       navigator.canShare = ({ files }) => files?.[0] instanceof File
@@ -95,7 +95,7 @@ async function checkControls(browser) {
     const readResult = () =>
       page.locator('.result-score').evaluate((score) => ({
         text: score.textContent,
-        save: localStorage.getItem('kout.solo.v3'),
+        save: localStorage.getItem('kout.solo.v4'),
       }))
     const before = await readResult()
     await page.locator('.result [data-do=replay-moment]').tap()
@@ -269,7 +269,7 @@ async function finishGame(browser, name, mobile, ar, dir) {
         localStorage.setItem('kout:name', lang === 'ar' ? 'ناصر' : 'Nasser')
         localStorage.setItem('kout:avatar', '0')
         localStorage.setItem('kout:ui-language', lang)
-        localStorage.setItem('kout.solo.v3', save)
+        localStorage.setItem('kout.solo.v4', save)
       },
       { lang: ar ? 'ar' : 'en', save },
     )

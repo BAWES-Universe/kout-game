@@ -44,13 +44,13 @@ async function capture(lane, players) {
       : save(game)
     await page.addInitScript(installAudioTap)
     await page.addInitScript(
-      ({ lang, data }) => {
+      ({ lang, data, before }) => {
         localStorage.setItem('kout:ready', 'true')
         localStorage.setItem('kout:name', lang === 'ar' ? 'ناصر' : 'Nasser')
         localStorage.setItem('kout:ui-language', lang)
-        localStorage.setItem('kout.solo.v3', data)
+        localStorage.setItem(before ? 'kout.solo.v3' : 'kout.solo.v4', data)
       },
-      { lang, data },
+      { lang, data, before },
     )
     await page.goto(url)
     const cdp = await page.context().newCDPSession(page)

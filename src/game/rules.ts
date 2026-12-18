@@ -98,6 +98,10 @@ export function isHamam(hand: readonly Card[]): boolean {
   return hand.length > 0 && hand.every(card => rank(card) < 11)
 }
 
+export function supportsJokerLead(value: unknown): value is Options['jokerLead'] {
+  return typeof value === 'string' && ['bawan', 'standard', 'bid', 'all', 'ace'].includes(value)
+}
+
 /** Parse untrusted room settings, dropping unrelated fields and fixing key order. */
 export function parseOptions(input: unknown): Options {
   if (!input || typeof input !== 'object') throw new Error('Invalid settings')
@@ -109,7 +113,7 @@ export function parseOptions(input: unknown): Options {
     || typeof old !== 'boolean' || (old && players !== 4)
     || typeof forceDealer !== 'boolean' || ![5, 10].includes(malzoom)
     || !['first', 'always', 'never'].includes(bawan) || typeof kout !== 'boolean'
-    || !['bawan', 'standard', 'bid', 'all', 'ace'].includes(jokerLead)
+    || !supportsJokerLead(jokerLead)
     || !Number.isInteger(timer) || timer < 0 || timer > 300
     || !['easy', 'normal', 'hard'].includes(difficulty)
   ) throw new Error('Invalid settings')

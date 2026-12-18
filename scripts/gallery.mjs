@@ -68,7 +68,7 @@ async function gallery(browser, url, lane, player) {
     const { save, card } = practice(name, ...engine)
     await page.evaluate(
       ([key, log]) => localStorage.setItem(key, log),
-      [before ? 'kout.solo.v1' : 'kout.solo.v3', save],
+      [before ? 'kout.solo.v1' : 'kout.solo.v4', save],
     )
     await page.reload()
     if (!legacy) await tap('#lobby [data-do=resume]')

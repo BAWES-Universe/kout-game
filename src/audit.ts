@@ -1,6 +1,6 @@
 import { sha256 } from '@noble/hashes/sha256'
 import { bytesToHex } from '@noble/hashes/utils'
-import { verify, type View } from './game/rules'
+import { supportsJokerLead, verify, type View } from './game/rules'
 import type { Snapshot } from './session'
 
 interface Receipt {
@@ -51,15 +51,21 @@ export function observe(s: Snapshot): void {
   }
 }
 
-export function verified(s: Snapshot): boolean {
+export function auditResult(s: Snapshot): 'verified' | 'mismatch' | 'refresh' | 'missing' {
   const saved = receipt(keyFor(s))
-  if (!saved || saved.mismatch) return false
+  if (!saved) return 'missing'
+  if (saved.mismatch || saved.commitment !== s.view.commitment) return 'mismatch'
+  if (!supportsJokerLead(s.view.options.jokerLead)) return 'refresh'
   const pending = new Set(Object.keys(saved.hands))
   const valid = verify(s.view, saved.commitment, opening => {
     if (!pending.delete(String(opening.round))) return true
     return saved.hands[opening.round] === fingerprint(opening)
   })
-  return valid && pending.size === 0
+  return valid && pending.size === 0 ? 'verified' : 'mismatch'
+}
+
+export function verified(s: Snapshot): boolean {
+  return auditResult(s) === 'verified'
 }
 
 /** The exported seat view excludes the invite, identities, names and reactions. */

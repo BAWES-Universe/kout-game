@@ -29,7 +29,7 @@ async function handset(browser, url) {
   async function resume(name, tips = false) {
     const { save, card } = practice(name)
     await page.evaluate(
-      (data) => localStorage.setItem('kout.solo.v3', data),
+      (data) => localStorage.setItem('kout.solo.v4', data),
       JSON.stringify({ ...JSON.parse(save), tips }),
     )
     await page.reload()
@@ -53,7 +53,7 @@ async function handset(browser, url) {
   // Resume during three back-to-back void deals in reduced motion.
   const { options, seed, commitment } = createGame({ ...defaults, players: 6 }, '1d'.padStart(64, '0'))
   await page.evaluate(
-    data => localStorage.setItem('kout.solo.v3', data),
+    data => localStorage.setItem('kout.solo.v4', data),
     JSON.stringify({ options, seed, commitment, log: [], announcing: true }),
   )
   await page.reload()
@@ -92,7 +92,7 @@ async function handset(browser, url) {
   assert.match(await hamam.innerText(), /ماكو نقاط/)
   // Both jokers die on the last hand. Feedback survives reduced motion.
   const game = opening(6, 5)
-  await page.evaluate(data => localStorage.setItem('kout.solo.v3', data), saveGame(game))
+  await page.evaluate(data => localStorage.setItem('kout.solo.v4', data), saveGame(game))
   await page.reload()
   await tap('#lobby [data-do=resume]')
   await find('[data-card=JR].playable').waitFor()

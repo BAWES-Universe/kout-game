@@ -3,9 +3,15 @@ import { act, createGame, replay, view, type Action, type Game, type Options } f
 import { dealView, HAMAM_MS, type Profile, type Session, type Snapshot } from './session'
 
 // A still-open older tab must not overwrite a match it cannot replay.
-const saveKey = 'kout.solo.v3'
-const lessonKey = 'kout.lesson.v3'
-const priorKey = (key: string) => (key === saveKey ? 'kout.solo.v1' : 'kout.lesson.v1')
+// Storage generations are independent of the commitment version.
+const saveKey = 'kout.solo.v4'
+const lessonKey = 'kout.lesson.v4'
+const priorKeys = (key: string) =>
+  key === saveKey ? ['kout.solo.v3', 'kout.solo.v1'] : ['kout.lesson.v3', 'kout.lesson.v1']
+
+function retire(key: string) {
+  for (const prior of priorKeys(key)) localStorage.removeItem(prior)
+}
 
 function saveGame(
   { phase, seed, log, options, commitment }: Game,
@@ -16,13 +22,13 @@ function saveGame(
   try {
     if (phase === 'end') localStorage.removeItem(key)
     else localStorage.setItem(key, JSON.stringify({ seed, options, log, tips, commitment, announcing }))
-    // Retire the older slot only after a successful write or finish.
-    localStorage.removeItem(priorKey(key))
+    // Retire older slots only after a successful write or finish.
+    retire(key)
     // Continue always prioritizes an existing match. Once the player returns
     // to it, don't bring back an abandoned lesson when the match ends.
     if (key === saveKey) {
       localStorage.removeItem(lessonKey)
-      localStorage.removeItem(priorKey(lessonKey))
+      retire(lessonKey)
     }
   } catch {
     // Storage is optional in private tabs and third-party frames.
@@ -31,7 +37,10 @@ function saveGame(
 
 function loadGame(key: string) {
   try {
-    const data = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(priorKey(key)) ?? 'null')
+    const [previous, original] = priorKeys(key)
+    const data = JSON.parse(
+      localStorage.getItem(key) ?? localStorage.getItem(previous) ?? localStorage.getItem(original) ?? 'null',
+    )
     if (!data || !Array.isArray(data.log)) return
     const game = replay(data.options, data.seed, data.log, data.commitment)
     if (game.phase === 'end') {

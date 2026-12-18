@@ -21,7 +21,7 @@ import { optionsBid } from './hud'
 import { guide } from './guide'
 import { inviteQR } from './qr'
 import { audio } from './audio'
-import { verified } from './audit'
+import { auditResult } from './audit'
 import { callPoints, defaults, handTarget, winner, type Options, type Result } from './game/rules'
 import { cardURL } from './cards'
 import type { Profile, Snapshot } from './session'
@@ -137,6 +137,25 @@ export function profilePanel(profile: Profile) {
   )
 }
 
+function auditMessage(s: Snapshot) {
+  switch (auditResult(s)) {
+    case 'verified':
+      return t('Every deal and play checks out.', 'راجعنا اللعب من أول ورقة، كله تمام.')
+    case 'refresh':
+      return t(
+        'Refresh to check this game with the latest rules.',
+        'حدّث الصفحة عشان نراجع اللعب بالقوانين اليديدة.',
+      )
+    case 'missing':
+      return t(
+        'We didn’t see the start of this game, so we can’t check it here.',
+        'ما عندنا رمز أول اللعبة عشان نراجعها.',
+      )
+    case 'mismatch':
+      return t('The cards don’t match the original shuffle.', 'الورق ما يطابق توزيع أول اللعبة.')
+  }
+}
+
 export function scores(s: Snapshot) {
   const v = s.view
   const bid = (r: Pick<Result, 'bid' | 'malzoom' | 'trump'>) => {
@@ -215,7 +234,7 @@ export function scores(s: Snapshot) {
         : t('Waiting for a call', 'منو يفتح؟')
       : `<bdi>${seatName(s, v.maker)}</bdi> ${bid(v)}`
   const receipt = v.reveal
-    ? `<p>${verified(s) ? t('Every deal and play checks out.', 'راجعنا اللعب من أول ورقة، كله تمام.') : t('The cards don’t match the original shuffle.', 'الورق ما يطابق توزيع أول اللعبة.')}</p>
+    ? `<p>${auditMessage(s)}</p>
     <button class="outline" data-do="audit">${t('Save replay', 'نزّل سجل اللعبة')}</button>`
     : `<p>${t('Save this code. After the game, we’ll check every card against it.', 'احفظ هالرمز. آخر اللعبة نراجع كل ورقة انوزّعت.')}</p>`
   display(

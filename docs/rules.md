@@ -35,6 +35,8 @@ During play the [browser](../src/audit.ts) saves a receipt with the first commit
 
 The v3 commitment includes the opening rule in `options.jokerLead`. New games, rematches and unstarted lobbies use `bawan`, including when a previous client sends older settings. Started matches and archived receipts keep their original rule (`standard`, `bid`, `all` or `ace`). This preserves old legal plays, including red on eight under `standard`. Refresh an older browser tab to verify a new receipt.
 
+Solo games and lessons use separate v4 browser storage slots so a tab running the previous build cannot overwrite them. Continue reads the original v3 and v1 slots too. After saving successfully it retires the older slot. The storage change does not alter the commitment or the rules of a resumed match.
+
 For a separate check keep the 64-character commitment you first received. The end-of-match download contains the seed and the sequence of accepted actions. It excludes player names, identities, reactions and the invitation code. Save that file as `match.json`, set the environment variable `FIRST_HASH` to your original commitment and run from the checkout after `npm ci`.
 
 ```sh
