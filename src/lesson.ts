@@ -51,8 +51,17 @@ function tip(v: View, next?: Action) {
   if (candidate.dead) return t('This joker will die. It can’t win.', 'هالجوكر بيخيس، ما ياكل اللمّة')
   if (!led && !v.tricks.length)
     return t('Lead a card. Everyone else plays one too.', 'انزل بورقة، وكل واحد ينزل وراك')
-  if (!led && v.trick.length)
-    return t('Dead joker. You set the suit.', 'خاس الجوكر! إنت تفتح الحين')
+  if (!led && v.trick.length) return t('Dead joker. You set the suit.', 'خاس الجوكر! إنت تفتح الحين')
+  if (
+    led === trump &&
+    !v.hand.some((c) => suit(c) === trump) &&
+    v.hand.some(isJoker) &&
+    v.hand.some((c) => !isJoker(c))
+  ) {
+    return partner
+      ? t('Your partner’s ahead. Save your joker and play low.', 'رفيجك ماكلها، قطّ الصغير وخلّ جوكرك')
+      : t('Out of the Hokom suit? Your joker is optional.', 'ما عندك من نوع الحكم؟ مو لازم تنزّل جوكرك')
+  }
   if (next.card === 'JR') return t('The red joker beats every other card.', 'الجيكر ياكل كل الورق')
   if (next.card === 'JB')
     return t('Only the red joker and Hokom ace beat this.', 'بس الجيكر وإكّة الحكم ياكلون الميكر')
@@ -68,7 +77,7 @@ function tip(v: View, next?: Action) {
       `No ${suitLabel(led)}? Cut with ${suitLabel(trump)}`,
       `ما عندك ${suitLabel(led)}؟ قصّ بالحكم ${suitLabel(trump)}`,
     )
-  if (!v.hand.some((c) => suit(c) === led || (isJoker(c) && led === trump)))
+  if (!v.hand.some((c) => suit(c) === led))
     return t(`Out of ${suitLabel(led)}? Any card goes.`, `ما عندك ${suitLabel(led)}؟ نزّل اللي تبي`)
   if (v.hand.length === 1) return t('Last card. Let’s see who scores!', 'آخر ورقة، خل نشوف منو ياكلها!')
   if (wins) return t('This one beats the cards on the table.', 'تقدر تنزّل هذي وتاكلهم')

@@ -4,6 +4,8 @@ import { observe, verified } from '../src/audit'
 import { createGame, defaults, replay, type Action, type Options } from '../src/game/rules'
 import { HAMAM_MS, type Snapshot } from '../src/session'
 import { hasSave, solo } from '../src/solo'
+import { partnerAce } from './optional'
+import { save } from './yikhees'
 
 const key = 'kout.solo.v1'
 const profile = { name: 'Noura', avatar: 2 }
@@ -167,18 +169,19 @@ test('an older tab cannot overwrite current practice and lesson saves', async (t
   await Promise.resolve()
   session.close()
   assert.equal(items.has(key), false)
-  const saved = items.get('kout.solo.v4')!
+  const saved = items.get('kout.solo.v5')!
   assert.equal(JSON.parse(saved).commitment, current.commitment)
   const lesson = solo(options, profile, () => {}, 'lesson')
   await Promise.resolve()
   lesson.close()
-  const practice = items.get('kout.lesson.v4')!
+  const practice = items.get('kout.lesson.v5')!
   assert.ok(practice)
   items.set(key, oldMatch)
   items.set('kout.solo.v3', oldMatch)
   items.delete('kout.lesson.v1')
   items.delete('kout.lesson.v3')
-  assert.equal(items.get('kout.lesson.v4'), practice)
+  items.delete('kout.lesson.v4')
+  assert.equal(items.get('kout.lesson.v5'), practice)
   const seen: Snapshot[] = []
   const back = solo(defaults, profile, (s) => seen.push(s), 'resume')
   await Promise.resolve()
@@ -203,7 +206,7 @@ test('a previous build’s red opening on eight resumes from v3 without changing
   await Promise.resolve()
   old.close()
   assert.equal(items.has('kout.solo.v3'), false)
-  assert.equal(JSON.parse(items.get('kout.solo.v4')!).commitment, previous.commitment)
+  assert.equal(JSON.parse(items.get('kout.solo.v5')!).commitment, previous.commitment)
   assert.deepEqual(seen[0].view.trick, [{ seat: 0, card: 'JR', dead: false }])
 
   // A still-open Hamam tab saves again. Continue sticks to the migrated match.
@@ -213,3 +216,31 @@ test('a previous build’s red opening on eight resumes from v3 without changing
   again.close()
   assert.deepEqual(seen[1].view, seen[0].view)
 })
+
+for (const players of [4, 6] as const) {
+  test(`Bo ${players} · solo accepts the low club and retains the joker on resume`, async (t) => {
+    const items = storage(t)
+    const previous = save(partnerAce(players))
+    items.set('kout.solo.v4', previous)
+    const seen: Snapshot[] = []
+    const resume = () => solo(defaults, profile, (s) => seen.push(s), 'resume')
+    const first = resume()
+    t.after(() => first.close())
+    await Promise.resolve()
+    assert.equal(seen[0].view.legal.length, 5)
+    const card = players === 4 ? '7C' : '8C'
+    first.act({ type: 'play', card })
+    first.close()
+    assert.equal(items.has('kout.solo.v4'), false)
+    // An open tab from before the fix cannot replay a saved discard.
+    // Even if it writes again, Continue keeps our new line.
+    items.set('kout.solo.v4', previous)
+    const next = resume()
+    t.after(() => next.close())
+    await Promise.resolve()
+    assert.equal(seen.length, 3)
+    assert.deepEqual(seen[2].view, seen[1].view)
+    assert.equal(seen[2].view.trick.at(-1)?.card, card)
+    assert.ok(seen[2].view.hand.includes(players === 4 ? 'JR' : 'JB'))
+  })
+}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { DbConnection, tables } from '../src/online/bindings'
-import { act, createGame, defaults, isHamam, isJoker, verify, view as seatView, winner, type Action, type Options, type View } from '../src/game/rules'
+import { act, createGame, defaults, isHamam, isJoker, suit, suits, verify, view as seatView, winner, type Action, type Options, type View } from '../src/game/rules'
 import { kuwaitDay, weekOf } from './src/ledger'
 import { chooseAction } from '../src/game/bots'
 import type { Career } from '../src/game/progress'
@@ -387,12 +387,12 @@ async function waitingRooms(peers: DbConnection[], stranger: DbConnection) {
   console.log('✓ Bo 4 and Bo 6 keep cards sealed through seat changes, consent and host-only start.')
 }
 
-async function jokerLeads(peers: DbConnection[], players: 4 | 6) {
+async function jokerPlays(peers: DbConnection[], players: 4 | 6) {
   const seats = peers.slice(0, players)
   const [host] = seats
   // Submit stale room settings. Only the disposable loopback publisher
   // can inspect the sealed deal to pick a reproducible line of play.
-  for (const bid of [8, 9, 5]) {
+  for (const bid of [8, 9, 5, 6]) {
     const options: Options = { ...defaults, players, timer: 0, jokerLead: 'standard' }
     for (let attempt = 0; ; attempt++) {
       assert.ok(attempt < 400, 'No suitable loopback deal')
@@ -403,14 +403,35 @@ async function jokerLeads(peers: DbConnection[], players: 4 | 6) {
       const initial = createGame(options, JSON.parse(payload).game.seed)
       if (initial.hamam?.count) continue
       const color = bid === 8 ? 'JR' : 'JB'
-      const caller = bid === 5 ? initial.turn : initial.hands.findIndex(hand => hand.includes(color))
+      // On six, look for a real Hokom ace whose partner can keep a joker.
+      const trump = bid !== 6 ? 'S' : suits.find(s => {
+        const ace = initial.hands.findIndex(hand => hand.includes('A' + s))
+        const opponent = initial.hands[(ace + 1) % players]
+        const partner = initial.hands[(ace + 2) % players]
+        return opponent.some(c => suit(c) === s) && opponent.some(c => !isJoker(c) && suit(c) !== s)
+          && partner.some(isJoker) && !partner.some(c => suit(c) === s)
+      })
+      if (!trump) continue
+      const leadCard = bid === 6 ? 'A' + trump : color
+      const caller = bid === 5 ? initial.turn : initial.hands.findIndex(hand => hand.includes(leadCard))
       let g = initial
       function add(action: Action) {
         g = act(g, g.turn, action)
       }
       while (g.phase === 'bid') add({ type: 'bid', bid: g.turn === caller ? bid : 0 })
-      add({ type: 'trump', suit: 'S' })
-      if (bid === 9) add({ type: 'play', card: color })
+      add({ type: 'trump', suit: trump })
+      if (bid === 9 || bid === 6) add({ type: 'play', card: leadCard })
+      if (bid === 6) {
+        const reply = seatView(g, g.turn).legal.find(a => a.type === 'play' && !isJoker(a.card))
+        assert.ok(reply)
+        add(reply)
+        assert.equal(winner(g.trick, trump), caller)
+        const partner = seatView(g, g.turn)
+        assert.deepEqual(partner.legal, partner.hand.map(card => ({ type: 'play', card })))
+        const discard = chooseAction(partner, 'hard')
+        assert.ok(discard.type === 'play' && !isJoker(discard.card))
+        add(discard)
+      }
       if (bid === 5) {
         // Leave jokers until last. Look for a tied 4–4 deal in which
         // whoever wins the eighth hand will have to open with one.
@@ -429,6 +450,15 @@ async function jokerLeads(peers: DbConnection[], players: 4 | 6) {
         await waitFor(() => seats.every(p => !state(p).lobby && state(p).revision === revision), 'joker play')
         for (const [seat, db] of seats.entries()) assert.deepEqual(state(db).view, seatView(g, seat))
         if (revision === line.length) break
+        if (bid === 6 && g.trick.length === 1) {
+          // The opponent still has the suit. A plain discard is illegal here
+          // but legal for the next player who holds only a joker and side suits.
+          const actor = seats[g.turn]
+          const offSuit = state(actor).view.hand.find(c => !isJoker(c) && suit(c) !== trump)
+          assert.ok(offSuit)
+          await assert.rejects(move(actor, { type: 'play', card: offSuit }), /Illegal action/)
+          assert.equal(state(actor).revision, revision)
+        }
         await move(seats[g.turn], line[revision])
         g = act(g, g.turn, line[revision])
       }
@@ -440,6 +470,11 @@ async function jokerLeads(peers: DbConnection[], players: 4 | 6) {
         await move(player, state(player).view.legal[0])
       } else if (bid === 9) {
         assert.deepEqual(g.trick, [{ card: 'JB', seat: caller, dead: false }])
+      } else if (bid === 6) {
+        const partner = state(seats[(caller + 2) % players]).view
+        assert.ok(partner.hand.some(isJoker))
+        assert.equal(partner.hand.length, 8)
+        assert.equal(winner(partner.trick, trump), caller)
       } else {
         assert.ok(g.tricks[8][0].dead)
         assert.notEqual(winner(g.tricks[8], 'S'), g.tricks[8][0].seat)
@@ -447,7 +482,7 @@ async function jokerLeads(peers: DbConnection[], players: 4 | 6) {
       break
     }
   }
-  console.log(`✓ Bo ${players} rejected red on eight, allowed black on Bawan and resolved a dead last lead in sync.`)
+  console.log(`✓ Bo ${players} kept a joker behind partner’s Hokom ace, rejected red on eight, allowed black on Bawan and resolved a dead last lead in sync.`)
 }
 
 async function hamam(peers: DbConnection[]) {
@@ -704,8 +739,8 @@ try {
   assert.equal(state(peers[4]).view.hand.length, 8)
   console.log('✓ Old Kout allows four seats and rejects six.')
   await waitingRooms(peers.slice(0, 3), peers[5])
-  await jokerLeads(peers, 4)
-  await jokerLeads(peers, 6)
+  await jokerPlays(peers, 4)
+  await jokerPlays(peers, 6)
   await hamam(peers)
   await clocks(peers)
   await recheck()

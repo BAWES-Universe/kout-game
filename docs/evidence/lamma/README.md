@@ -11,7 +11,7 @@ The bot has the same cards in both versions. Each pair starts with a saved legal
 | Bo 6 · Expert | Partner’s black joker | Red joker | J♣ |
 | Bo 6 · Easy | Opponent’s red joker | A♦ | 2♦ |
 
-A player still has to follow Hokom on a live joker lead. With only the red joker in Hokom they must play it, even over a partner’s black joker. The Hokom ace beats black and loses to red.
+At the time of these captures, a live joker opening could force the other joker. [Optional joker replies](../optional-jokers/README.md) supersede that behavior. You can now discard when out of the Hokom suit. The Hokom ace still beats black and loses to red.
 
 ## Paired recordings
 

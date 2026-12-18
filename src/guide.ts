@@ -64,8 +64,12 @@ export function guide(options: Options, ar: boolean): string {
   const ranks = old ? 'A K Q J 10 9 8 7' : players === 4 ? 'A K Q J 10 9 8 7 6' : 'A K Q J 10 … 2'
   const play = section(t('Who takes the hand?', 'منو ياخذ اللمّة؟'), [
     t(
-      'Someone led hearts? Play a heart if you have one. No hearts? Play any card, even Hokom.',
-      'بلّشوا بحاس؟ نزّل حاس إذا عندك. ما عندك؟ نزّل اللي تبي، وتقدر تقصّ بالحكم.',
+      old
+        ? 'Someone led hearts? Play a heart if you have one. No hearts? Play any card, even Hokom.'
+        : 'Hearts led? Play a heart or either joker. No hearts? Play any card.',
+      old
+        ? 'بلّشوا بحاس؟ نزّل حاس إذا عندك. ما عندك؟ نزّل اللي تبي، وتقدر تقصّ بالحكم.'
+        : 'طلبوا حاس؟ نزّل حاس أو جيكر أو ميكر. ما عندك حاس؟ قطّ اللي تبي.',
     ),
     t(
       'The strongest Hokom wins. No Hokom? The highest card in the first suit wins. Take a hand and you go first next time.',
@@ -96,7 +100,7 @@ export function guide(options: Options, ar: boolean): string {
       ' ' +
       t(
         'Once the ace, king, queen and jack of Hokom are out, anyone can lead either joker.',
-        'وعقب ما ينزلون <bdi dir="ltr">A K Q J</bdi> الحكم كلّهم، أي واحد يقدر يبلّش بأي جوكر.',
+        'وعقب ما ينزلون كبار الحكم الأربعة، أي واحد يقدر يبلّش بأي جوكر.',
       ),
     bid: byBid + ' ' + t('Otherwise, wait for someone else to lead.', 'غير جذي، خلّهم حق الرد.'),
     ace: t(
@@ -110,20 +114,24 @@ export function guide(options: Options, ar: boolean): string {
   }
   const jokers = old
     ? ''
-    : section(t('When does a joker die?', 'متى يخيس الجيكر أو الميكر؟'), [
+    : section(t('When can I play a joker?', 'متى أنزّل الجيكر أو الميكر؟'), [
         cards(['JR', 'AS', 'JB'], 0),
         t(
           'The red joker beats the Hokom ace. The ace beats the black joker, which beats the rest of Hokom.',
           'الجيكر الأحمر ياكل إكّة الحكم. والإكّة تاكل الميكر الأسود، والميكر ياكل باجي الحكم.',
         ),
         t(
-          'Both count as Hokom. You can answer any live card with a joker, even if you have the suit.',
-          'الاثنين ينحسبون حكم، وتقدر تردّ بأي واحد حتى لو عندك من نفس النوع.',
+          'You can reply with either joker, even if you have the suit. You never have to play one to follow Hokom.',
+          'تقدر تردّ بالجيكر أو الميكر حتى لو عندك من نفس النوع. ومو مجبور تنزّلهم حتى لو طلبوا الحكم.',
+        ),
+        t(
+          'Spades are Hokom. Your partner’s ace is winning and you have no spades. You can drop a club and save your joker.',
+          'الحكم سبيت ورفيجك ماكلها بالإكّة. ما عندك سبيت؟ قطّ كلفس وخلّ جوكرك حق بعدين.',
         ),
         permission[jokerLead],
         t(
-          'If a joker opens legally, follow Hokom if you can.',
-          'إذا فتحوا بجوكر وكان لهم حق يفتحون فيه، نزّل حكم إذا عندك.',
+          'A live joker opening asks for the Hokom suit. Out of that suit? Play any card.',
+          'إذا فتحوا بجوكر وما خاس، كأنّهم طلبوا الحكم. ما عندك من نوعه؟ قطّ اللي تبي.',
         ),
         t(
           'Forced to open with a joker when you’re out of other cards? If the lead isn’t allowed, the joker dies and can’t win. A second joker straight after it dies too. The next live card sets the suit.',

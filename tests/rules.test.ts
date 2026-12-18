@@ -193,14 +193,14 @@ function context(patch: Partial<PlayContext> = {}): PlayContext {
     hand: ['7H', '8S', 'AD', 'JR', 'JB'], trick: [], tricks: [], ...patch }
 }
 
-test('follow suit if able, jokers allowed anytime on another lead and count as trumps', () => {
+test('follow a printed suit if able, jokers are optional even on Hokom', () => {
   const ctx = context({ trick: trick('QH') })
   assert.deepEqual(legalCards(ctx), ['7H', 'JR', 'JB'])
   assert.deepEqual(legalCards({ ...ctx, trick: trick('AC') }), ctx.hand)
   for (const c of ['AS', 'JR', 'JB']) {
     assert.equal(lead(trick(c), 'S'), 'S')
     assert.deepEqual(legalCards(context({ trick: trick(c) })), ['8S', 'JR', 'JB'])
-    assert.deepEqual(legalCards(context({ trick: trick(c), hand: ['AD', 'JB'] })), ['JB'])
+    assert.deepEqual(legalCards(context({ trick: trick(c), hand: ['AD', 'JB'] })), ['AD', 'JB'])
   }
 })
 

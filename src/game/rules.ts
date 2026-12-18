@@ -274,8 +274,10 @@ export function legalCards(ctx: PlayContext): Card[] {
   }
   const led = lead(trick, trump)
   if (!led) return hand.slice()
-  const follows = (c: Card) => suit(c) === led || (led === trump && isJoker(c))
-  return hand.some(follows) ? hand.filter(c => follows(c) || isJoker(c)) : hand.slice()
+  // Jokers can answer any suit but have no printed suit of their own.
+  // Their strength as Hokom never obliges a player to spend one.
+  if (!hand.some(c => suit(c) === led)) return hand.slice()
+  return hand.filter(c => suit(c) === led || isJoker(c))
 }
 
 /** Seat winning a full or partial trick, or -1 before the first live card. */

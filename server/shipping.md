@@ -169,3 +169,9 @@ schema. Use **Ship Kout** on the latest integration revision for recovery.
 A tab running Hamam can report a shuffle mismatch for a new rule it
 doesn't recognize. Refresh after Pages ships, then verify the receipt
 with the current reader. Keep the downloaded match for independent checks.
+
+Optional joker replies widen the legal moves reported by the server.
+Keep that rule in any follow-up build or rollback. A previous client
+can fail to verify a receipt containing a newly legal discard. Refresh
+after Pages updates and verify with the current reader. The database
+schema, action format, commitments and deal key are unchanged.

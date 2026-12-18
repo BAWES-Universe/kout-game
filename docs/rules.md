@@ -9,7 +9,7 @@ The [rules engine](../src/game/rules.ts) runs in both the SpacetimeDB module and
 - A player speaks once in the auction. Even after a maximum bid the remaining players say **طاف**. If a forced dealer raises above **باب** the normal penalty applies. With forced bidding off, an all-pass deal scores zero and consumes one deal. The next dealer takes over.
 - **Only the team that called Bawan (9)** can open a لمّة with the red جيكر or black ميكر. A bid of eight gives no exception. The rule holds even after the ace, king, queen and jack of Hokom have fallen. The Bawan instant-win setting affects scoring only.
 - **يخيس** — If you must open and only have jokers left, a forbidden opening dies. A dead joker has no rank, cannot win and sets no suit. A second joker immediately after it dies too. The first live card sets the suit. [Watch the final hand](evidence/yikhees/README.md).
-- A live joker opening calls for Hokom. Either joker can answer any live card, even if you hold the suit. When a joker is your only Hokom, you must play it to follow Hokom.
+- **Either joker is optional on a reply.** A live joker opening calls for the Hokom suit. If you hold the suit that was led, reply with that suit or either joker. If you have none of that suit, every card in your hand is legal. For example, with spades as Hokom, your partner’s A♠ winning and only clubs and a joker left, you can [throw the 7♣ and save the joker](evidence/optional-jokers/README.md). The red joker still beats the Hokom ace, which beats the black joker.
 - Old Kout uses four seats and the 32 cards from seven to ace. An eight contract made pays 31. Every failed contract pays its face value.
 - If several winning conditions coincide the result names instant **باون** first, then a **كوت** shutout, then the points target. One player may start the next deal on behalf of the table.
 
@@ -35,7 +35,9 @@ During play the [browser](../src/audit.ts) saves a receipt with the first commit
 
 The v3 commitment includes the opening rule in `options.jokerLead`. New games, rematches and unstarted lobbies use `bawan`, including when a previous client sends older settings. Started matches and archived receipts keep their original rule (`standard`, `bid`, `all` or `ace`). This preserves old legal plays, including red on eight under `standard`. Refresh an older browser tab to verify a new receipt.
 
-Solo games and lessons use separate v4 browser storage slots so a tab running the previous build cannot overwrite them. Continue reads the original v3 and v1 slots too. After saving successfully it retires the older slot. The storage change does not alter the commitment or the rules of a resumed match.
+Optional joker replies add choices without changing the outcome of any previously legal action. Replay uses the recorded card, including a joker that was once forced. Deal commitments, shuffle, scoring and the receipt format are unchanged. The corrected follow rule also applies to a resumed game.
+
+Solo games and lessons use separate v5 browser storage slots so a tab running the previous build cannot overwrite a new discard it cannot replay. Continue reads v4, v3 and v1 slots too. After saving successfully it retires the older slots.
 
 For a separate check keep the 64-character commitment you first received. The end-of-match download contains the seed and the sequence of accepted actions. It excludes player names, identities, reactions and the invitation code. Save that file as `match.json`, set the environment variable `FIRST_HASH` to your original commitment and run from the checkout after `npm ci`.
 

@@ -90,9 +90,32 @@ for (const players of [4, 6] as const) {
   })
 
   test(`Bo ${players} · every bot level cashes a winning reply and leads a live final card`, () => {
-    const ids = players === 4 ? [189, 337] : [279, 361]
-    for (const [i, id] of ids.entries()) {
-      const g = deal(players, id, 5, players * 8 - 1)
+    // Pin the original lines. A now-optional joker earlier in the deal
+    // changes who leads the eighth hand if we always take the first plain card.
+    const lines =
+      players === 4
+        ? ([
+            [
+              189,
+              '10H 7H QH 9H QS KS 9S 6S 10D 7D KD 9D QC KC 8C AC JH 8H AS KH 6C 10C 7C 8S 7S JR QD 10S AD JD 9C',
+            ],
+            [
+              337,
+              'AC 10C JC 9C 8H QH 9H 10H 7C 9S 8C 6C 7D QD 10D AD 9D KD JD KS JS QS 7S AS 10S JB 6S 7H QC 8D KH',
+            ],
+          ] as const)
+        : ([
+            [
+              279,
+              'JC 9C 5C 8C AC 10C 2S AS 6S KS 9S 7S JD 7D 2D 5D 6D 9D KH AH 10H 7H 5H QH 4C 8S 2H 2C 3C 6C 10S 4S JS 5S 6H JR 7C 4D KD KC 3D QC 3H 9H 10D 4H JH',
+            ],
+            [
+              361,
+              '9H 7H 10H 8H AH JH 2C KC 7C 3C 10C 6C 10S JS 4S 6S 9S 5C 7S 8D 5S JB 9D 8S 2D 5D AD QC 3D QH 7D 9C KD 3S QD 10D 4H 2H 5H 4D KH 6H 2S JC KS 3H 8C',
+            ],
+          ] as const)
+    for (const [i, [id, line]] of lines.entries()) {
+      const g = line.split(' ').reduce(play, deal(players, id, 5))
       const seat = view(g, g.turn)
       const team = g.turn % 2
       const joker = i === 0 ? 'JB' : 'JR'

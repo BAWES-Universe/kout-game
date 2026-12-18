@@ -98,7 +98,7 @@ function bid(v: View, difficulty: Options['difficulty']): number {
   // strong sweep. A forced dealer has little incentive to raise above bāb.
   const counts = Array<number>(10).fill(0)
   const hand = { ...v, maker: v.seat, trump, bid: Math.max(5, v.bid + 1) }
-  const worlds = samples(v, 48)
+  const worlds = sampleHands(v, 48)
   // A sweep can fail on eight purely because the last joker dies. Price
   // Bawan with its own lead permissions, even when the first offer is Bab.
   const bawan = v.options.jokerLead === 'bawan' && !v.options.old && hand.bid < 9
@@ -141,9 +141,16 @@ function tactic(v: PlayContext, legal: Card[], oneToGo = false): { card: Card; f
     const beats = legal.filter(c => (suit(c) === led || trumpCard(c, trump))
       && value(c, trump) > value(winning.card, trump))
     const partner = sameTeam(winningSeat, v.seat)
-    // Never take the lead from a partner when we can duck. But if our
-    // last plain card would win, cash a joker now and lead that card next.
-    // Start earlier if our remaining cards are all Hokom and we may run out.
+    // Protect a partner's winning Hokom even when every ordinary reply
+    // would overtake it. This choice also takes precedence over Easy's roll.
+    if (partner && led === trump && legal.some(isJoker)) {
+      const plain = legal.filter(c => !isJoker(c))
+      if (plain.length) {
+        const card = plain.reduce((a, b) => rank(a) <= rank(b) ? a : b)
+        return { card, fixed: true }
+      }
+    }
+    // Cash a joker before we run out of ordinary cards to open with.
     const canOpen = v.bid === 9 && sameTeam(v.maker, v.seat)
     if (v.options.jokerLead === 'bawan' && !canOpen && (!partner || beats.length === legal.length)) {
       const cash = beats.filter(isJoker)
@@ -204,7 +211,7 @@ function tactic(v: PlayContext, legal: Card[], oneToGo = false): { card: Card; f
 
 // Reconstruct *possible* hands using only public evidence. A joker can always
 // interrupt a trick, so it never proves a void. A plain discard does.
-function samples(v: View, count: number): Card[][][] {
+export function sampleHands(v: View, count: number): Card[][][] {
   const random = sampler(v)
   const voids = v.counts.map(() => new Set<Suit>())
   const seen = new Set(v.hand)
@@ -216,10 +223,12 @@ function samples(v: View, count: number): Card[][][] {
     }
   }
   const unseen = deck(v.options).filter(c => !seen.has(c)).map(card => {
-    const s = suit(card) ?? v.trump
+    // A discard on Hokom rules out only that printed suit. Both jokers
+    // remain possible, including for a caller who has run out of Hokom.
+    const s = suit(card)
     const weight = v.counts.map((_, seat) => {
       if (seat === v.seat || (s && voids[seat].has(s))) return 0
-      if (seat === v.maker && s && s === v.trump && !v.malzoom) return 1.75
+      if (seat === v.maker && v.trump && trumpCard(card, v.trump) && !v.malzoom) return 1.75
       return v.bids[seat] && rank(card) >= 13 ? 1.22 : 1
     })
     return { card, weight, choices: weight.filter(Boolean).length, order: 0 }
@@ -307,7 +316,7 @@ function simulate(v: View, world: Card[][], opening?: Card) {
 
 function plan(v: View, legal: Card[], preferred: Card) {
   const count = Math.min(48, Math.floor(144 / legal.length))
-  const worlds = samples(v, count)
+  const worlds = sampleHands(v, count)
   const required = handTarget(v, v.seat % 2)
   let best = -Infinity
   let choice = preferred
