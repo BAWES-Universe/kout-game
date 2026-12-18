@@ -42,10 +42,22 @@ await ship(args)
 assert.equal(writes, 1)
 assert.match(messages[0], /Create private invite_limit/)
 
-// Real downgrade from the same database. This would drop a table or
-// require manual migration. Neither outcome can reach the publish endpoint.
-await assert.rejects(ship({ ...args, bundle: readFileSync(process.env.KOUT_TEST_BASELINE) }),
-  /Manual|Client-breaking|differs from reviewed/)
+// SpacetimeDB 2.18 can reject the real downgrade at the metadata
+// check before a plan is classified. No rejection may reach PUT.
+const baseline = readFileSync(process.env.KOUT_TEST_BASELINE)
+let inspectedDowngrade = false
+await assert.rejects(ship({
+  ...args, bundle: baseline,
+  request(path, options) {
+    assert.notEqual(options.method, 'PUT')
+    if (options.method === 'POST') {
+      assert.equal(options.body, baseline)
+      inspectedDowngrade = true
+    }
+    return request(path, options)
+  },
+}), /Manual|Client-breaking|differs from reviewed|Unrecognized migration metadata\./)
+assert.equal(inspectedDowngrade, true)
 assert.equal(writes, 1)
 await ship(args)
 assert.equal(writes, 2)
