@@ -195,7 +195,13 @@ async function capture(browser, name, mobile, ar) {
     await tap('#dialog [data-do=welcome]')
     if (!mobile) await page.mouse.move(1, 1)
     await page.locator('#dialog').waitFor({ state: 'hidden' })
-    await page.waitForTimeout(1550)
+    // A random Hamam opening hides every seat until the redeal finishes.
+    await page.locator('#hand .card').first().waitFor({ state: 'attached' })
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('#hand .card')].every((card) =>
+        card.getAnimations().every((animation) => animation.playState !== 'running'),
+      ),
+    )
     assert.equal(await page.locator('.seat').count(), players)
     assert.equal(await page.locator('#hand .card').count(), 9)
     await page.locator('[data-bid]:enabled').first().waitFor()
