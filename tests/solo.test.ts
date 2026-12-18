@@ -167,19 +167,49 @@ test('an older tab cannot overwrite current practice and lesson saves', async (t
   await Promise.resolve()
   session.close()
   assert.equal(items.has(key), false)
-  const saved = items.get('kout.solo.v3')!
+  const saved = items.get('kout.solo.v4')!
   assert.equal(JSON.parse(saved).commitment, current.commitment)
   const lesson = solo(options, profile, () => {}, 'lesson')
   await Promise.resolve()
   lesson.close()
-  const practice = items.get('kout.lesson.v3')!
+  const practice = items.get('kout.lesson.v4')!
   assert.ok(practice)
   items.set(key, oldMatch)
+  items.set('kout.solo.v3', oldMatch)
   items.delete('kout.lesson.v1')
-  assert.equal(items.get('kout.lesson.v3'), practice)
+  items.delete('kout.lesson.v3')
+  assert.equal(items.get('kout.lesson.v4'), practice)
   const seen: Snapshot[] = []
   const back = solo(defaults, profile, (s) => seen.push(s), 'resume')
   await Promise.resolve()
   assert.equal(seen[0].view.commitment, current.commitment)
   back.close()
+})
+
+test('a previous build’s red opening on eight resumes from v3 without changing its commitment', async (t) => {
+  const items = storage(t)
+  const previous = {
+    seed: 'yk-18',
+    options: { ...defaults, timer: 0, jokerLead: 'standard' },
+    commitment: '2da88e5297a6ef8e694dde975f6cc3dfa77d92b25e1cca172f853ecc2c434483',
+    log: [...bids(8, 0, 0, 0), { type: 'trump', suit: 'S' }, ...cards('JR')],
+  }
+  items.set('kout.solo.v3', JSON.stringify(previous))
+  assert.ok(hasSave())
+  assert.ok(items.has('kout.solo.v3'))
+  const seen: Snapshot[] = []
+  const resume = () => solo(defaults, profile, (s) => seen.push(s), 'resume')
+  const old = resume()
+  await Promise.resolve()
+  old.close()
+  assert.equal(items.has('kout.solo.v3'), false)
+  assert.equal(JSON.parse(items.get('kout.solo.v4')!).commitment, previous.commitment)
+  assert.deepEqual(seen[0].view.trick, [{ seat: 0, card: 'JR', dead: false }])
+
+  // A still-open Hamam tab saves again. Continue sticks to the migrated match.
+  items.set('kout.solo.v3', JSON.stringify({ ...previous, log: [] }))
+  const again = resume()
+  await Promise.resolve()
+  again.close()
+  assert.deepEqual(seen[1].view, seen[0].view)
 })

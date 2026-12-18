@@ -68,7 +68,7 @@ async function gallery(browser, url, lane, player) {
     const { save, card } = practice(name, ...engine)
     await page.evaluate(
       ([key, log]) => localStorage.setItem(key, log),
-      [before ? 'kout.solo.v1' : 'kout.solo.v3', save],
+      [before ? 'kout.solo.v1' : 'kout.solo.v4', save],
     )
     await page.reload()
     if (!legacy) await tap('#lobby [data-do=resume]')
@@ -184,9 +184,9 @@ async function gallery(browser, url, lane, player) {
       await close()
       await tap('#topbar [data-do=new]')
       await tap('#dialog details summary')
-      await find('[data-key=jokerLead]').selectOption('ace')
-      await find('[data-key=jokerLead]').evaluate((d) => d.scrollIntoView({ block: 'center' }))
-      await shot('ace-rule')
+      if (before) await find('[data-key=jokerLead]').selectOption('ace')
+      await find('.house-note').evaluate((d) => d.scrollIntoView({ block: 'center' }))
+      await shot(before ? 'ace-rule' : 'bawan-rule')
       await tap('#dialog [data-do=join]')
       await find('#code').fill(legacy ? 'ZZZZZZZZZZZZ' : 'ZZZZZ')
       await tap('#dialog [data-do=enter]')

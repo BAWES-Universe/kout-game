@@ -18,13 +18,14 @@ export interface Options {
   malzoom: 5 | 10
   bawan: 'first' | 'always' | 'never'
   kout: boolean
-  jokerLead: 'standard' | 'bid' | 'all' | 'ace'
+  // Only Bawan for new tables. The other values are bound to older commitments.
+  jokerLead: 'bawan' | 'standard' | 'bid' | 'all' | 'ace'
   timer: number // seconds, 0 = untimed
   difficulty: 'easy' | 'normal' | 'hard'
 }
 export const defaults: Options = {
   players: 4, target: 101, old: false, forceDealer: true, malzoom: 5,
-  bawan: 'first', kout: true, jokerLead: 'standard', timer: 30, difficulty: 'normal',
+  bawan: 'first', kout: true, jokerLead: 'bawan', timer: 30, difficulty: 'normal',
 }
 export interface Play {
   seat: number
@@ -97,6 +98,10 @@ export function isHamam(hand: readonly Card[]): boolean {
   return hand.length > 0 && hand.every(card => rank(card) < 11)
 }
 
+export function supportsJokerLead(value: unknown): value is Options['jokerLead'] {
+  return typeof value === 'string' && ['bawan', 'standard', 'bid', 'all', 'ace'].includes(value)
+}
+
 /** Parse untrusted room settings, dropping unrelated fields and fixing key order. */
 export function parseOptions(input: unknown): Options {
   if (!input || typeof input !== 'object') throw new Error('Invalid settings')
@@ -108,7 +113,7 @@ export function parseOptions(input: unknown): Options {
     || typeof old !== 'boolean' || (old && players !== 4)
     || typeof forceDealer !== 'boolean' || ![5, 10].includes(malzoom)
     || !['first', 'always', 'never'].includes(bawan) || typeof kout !== 'boolean'
-    || !['standard', 'bid', 'all', 'ace'].includes(jokerLead)
+    || !supportsJokerLead(jokerLead)
     || !Number.isInteger(timer) || timer < 0 || timer > 300
     || !['easy', 'normal', 'hard'].includes(difficulty)
   ) throw new Error('Invalid settings')
@@ -211,7 +216,11 @@ function commitmentFor(options: Options, seed: string, version: Version) {
 }
 
 export function createGame(input: Options, seed: string): Game {
-  return start(parseOptions(input), seed, 'kout-v3')
+  // A stale client or a rematch must not opt a new room into a legacy rule.
+  // replay() instead passes the original, committed options directly to start.
+  const options = parseOptions(input)
+  options.jokerLead = defaults.jokerLead
+  return start(options, seed, 'kout-v3')
 }
 
 function start(options: Options, seed: string, version: Version): Game {
@@ -228,9 +237,13 @@ export type PlayContext = Pick<View, 'options' | 'bid' | 'maker' | 'trump' | 'tr
 
 function mayLeadJoker(ctx: PlayContext, card: Card) {
   const { options, bid, maker, trump, tricks, hand, seat } = ctx
-  if (!trump) return false
+  if (!trump || maker < 0) return false
+  const callers = seat % 2 === maker % 2
+  if (options.jokerLead === 'bawan') return callers && bid === 9
+
+  // Previously committed matches retain their exact opening permissions.
   const fell = (c: Card) => tricks.some(t => t.some(p => p.card === c))
-  const byBid = seat % 2 === maker % 2 && (bid === 9 || (bid === 8 && card === 'JR'))
+  const byBid = callers && (bid === 9 || (bid === 8 && card === 'JR'))
   switch (options.jokerLead) {
     case 'bid': return byBid
     case 'all': return deck(options).filter(c => suit(c) === trump).every(fell)

@@ -3,6 +3,7 @@ import {
   bidName,
   cardName,
   characterLine,
+  deadCall,
   icon,
   mode,
   phrase,
@@ -20,7 +21,18 @@ import { hamam } from './hamam'
 import { celebration, showTally, soundResult } from './result'
 import { cardURL } from './cards'
 import { audio } from './audio'
-import { isJoker, lead, rank, suit, suits, winner, type Card, type Play, type View } from './game/rules'
+import {
+  isJoker,
+  lead,
+  playOf,
+  rank,
+  suit,
+  suits,
+  winner,
+  type Card,
+  type Play,
+  type View,
+} from './game/rules'
 import type { Snapshot } from './session'
 
 const hand = $('hand')
@@ -241,7 +253,17 @@ function renderTrick(s: Snapshot, from: Map<number, DOMRect>) {
       center.append(el)
     }
     const image = el.querySelector('img')!
-    if (image.alt !== cardName(p.card)) image.alt = cardName(p.card)
+    const label = p.dead ? deadCall(p.card) : cardName(p.card)
+    if (image.alt !== label) image.alt = label
+    if (p.dead) {
+      let stamp = el.querySelector('strong')
+      if (!stamp) {
+        stamp = document.createElement('strong')
+        stamp.setAttribute('aria-hidden', 'true')
+        el.append(stamp)
+      }
+      stamp.textContent = t('DEAD', 'خاس!')
+    }
     el.className = 'played' + (p.dead ? ' dead' : '') + (collecting && best === p.seat ? ' taken' : '')
     const a = (i * 2 * Math.PI) / v.options.players
     const six = v.options.players === 6
@@ -304,13 +326,22 @@ function actionPanel(s: Snapshot, best: number) {
       ${mine || bidding ? `<div class="choices ${mine ? '' : 'waiting'}">${bidding ? bids : trump}</div>` : ''}`
   } else if (phase === 'play') {
     const follow = lead(v.trick, v.trump!)
-    const play =
-      follow && v.hand.some((c) => suit(c) === follow)
-        ? t('Your turn ', 'دورك ') + suitLabel(follow)
-        : !v.trick.length
-          ? t('You lead', 'إنت تفتح')
-          : t('Your turn', 'دورك')
-    html = tip || `<div class="prompt ${mine ? 'my-turn' : ''}">${mine ? play : thinking}</div>`
+    const last = v.trick.at(-1)
+    let play = mine ? t('Your turn', 'دورك') : thinking
+    if (mine && follow && v.hand.some((c) => suit(c) === follow)) {
+      play += ' ' + suitLabel(follow)
+    } else if (!follow) {
+      if (mine && v.hand.every((c) => isJoker(c) && playOf(v, c).dead)) {
+        play = t('Your joker can’t win this one', 'هالجوكر بيخيس، ما ياكلها')
+      } else if (last?.dead) {
+        const call = v.trick.length === 2 ? t('Both jokers are dead!', 'خاسوا الاثنين!') : deadCall(last.card)
+        play =
+          mine && v.hand.some(isJoker)
+            ? t('Lead a suit or your joker dies too', 'افتح بورقة ثانية، جوكرك بيخيس بعد')
+            : `<strong>${call}</strong> ${mine ? t('You lead', 'إنت تفتح') : thinking}`
+      } else if (mine) play = t('You lead', 'إنت تفتح')
+    }
+    html = tip || `<div class="prompt ${mine ? 'my-turn' : ''}">${play}</div>`
   } else {
     html = celebration(s)
   }
@@ -437,7 +468,11 @@ export function paint(s: Snapshot, refresh = false) {
     })
     if (v.trump && !old.trump) audio.say(v.trump, s.players[v.maker].avatar, pan(v, v.maker))
     if ((!settled(v) && v.hand.length) || justTook) {
-      if (justTook || v.trick.length > old.trick.length) audio.play('snap', pan(v, old.turn), 0.205)
+      if (justTook || v.trick.length > old.trick.length) {
+        const played = (justTook ? collecting : v.trick)?.at(-1)
+        if (played?.dead) audio.deadJoker(pan(v, played.seat))
+        else audio.play('snap', pan(v, old.turn), 0.205)
+      }
       if (isMe(v) && v.turn !== old.turn) audio.play('turn')
     }
   }

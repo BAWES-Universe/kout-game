@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { DbConnection, tables } from '../src/online/bindings'
-import { createGame, defaults, isHamam, verify, type Action, type Options, type View } from '../src/game/rules'
+import { act, createGame, defaults, isHamam, isJoker, verify, view as seatView, winner, type Action, type Options, type View } from '../src/game/rules'
 import { kuwaitDay, weekOf } from './src/ledger'
 import { chooseAction } from '../src/game/bots'
 import type { Career } from '../src/game/progress'
@@ -387,6 +387,69 @@ async function waitingRooms(peers: DbConnection[], stranger: DbConnection) {
   console.log('✓ Bo 4 and Bo 6 keep cards sealed through seat changes, consent and host-only start.')
 }
 
+async function jokerLeads(peers: DbConnection[], players: 4 | 6) {
+  const seats = peers.slice(0, players)
+  const [host] = seats
+  // Submit stale room settings. Only the disposable loopback publisher
+  // can inspect the sealed deal to pick a reproducible line of play.
+  for (const bid of [8, 9, 5]) {
+    const options: Options = { ...defaults, players, timer: 0, jokerLead: 'standard' }
+    for (let attempt = 0; ; attempt++) {
+      assert.ok(attempt < 400, 'No suitable loopback deal')
+      await enter(host, '', options)
+      const { code, view } = state(host)
+      assert.equal(view.options.jokerLead, 'bawan')
+      const [[payload]] = inspect(`SELECT payload FROM room WHERE code = '${code}'`)
+      const initial = createGame(options, JSON.parse(payload).game.seed)
+      if (initial.hamam?.count) continue
+      const color = bid === 8 ? 'JR' : 'JB'
+      const caller = bid === 5 ? initial.turn : initial.hands.findIndex(hand => hand.includes(color))
+      let g = initial
+      function add(action: Action) {
+        g = act(g, g.turn, action)
+      }
+      while (g.phase === 'bid') add({ type: 'bid', bid: g.turn === caller ? bid : 0 })
+      add({ type: 'trump', suit: 'S' })
+      if (bid === 9) add({ type: 'play', card: color })
+      if (bid === 5) {
+        // Leave jokers until last. Look for a tied 4–4 deal in which
+        // whoever wins the eighth hand will have to open with one.
+        while (g.phase === 'play') {
+          const legal = seatView(g, g.turn).legal
+          add(legal.find(a => a.type === 'play' && !isJoker(a.card)) ?? legal[0])
+        }
+        if (g.tricks.length !== 9 || !g.tricks[8][0].dead) continue
+      }
+      for (const p of seats.slice(1)) await enter(p, code)
+      await waitFor(() => state(host).players.every(p => !p.bot), 'joker seats filled')
+      await setup(host, { type: 'start' })
+      const line = g.log
+      g = initial
+      for (let revision = 0; revision <= line.length; revision++) {
+        await waitFor(() => seats.every(p => !state(p).lobby && state(p).revision === revision), 'joker play')
+        for (const [seat, db] of seats.entries()) assert.deepEqual(state(db).view, seatView(g, seat))
+        if (revision === line.length) break
+        await move(seats[g.turn], line[revision])
+        g = act(g, g.turn, line[revision])
+      }
+      if (bid === 8) {
+        const player = seats[caller]
+        assert.ok(state(player).view.hand.includes('JR'))
+        await assert.rejects(move(player, { type: 'play', card: 'JR' }), /Illegal action/)
+        assert.equal(state(player).revision, line.length)
+        await move(player, state(player).view.legal[0])
+      } else if (bid === 9) {
+        assert.deepEqual(g.trick, [{ card: 'JB', seat: caller, dead: false }])
+      } else {
+        assert.ok(g.tricks[8][0].dead)
+        assert.notEqual(winner(g.tricks[8], 'S'), g.tricks[8][0].seat)
+      }
+      break
+    }
+  }
+  console.log(`✓ Bo ${players} rejected red on eight, allowed black on Bawan and resolved a dead last lead in sync.`)
+}
+
 async function hamam(peers: DbConnection[]) {
   // Only the disposable loopback publisher can look inside sealed lobbies.
   // Find a real Bo 6 redraw without adding a seed override to the module.
@@ -559,7 +622,7 @@ async function invites() {
 async function upgrade() {
   const peers = await Promise.all(Array.from({ length: 4 }, () => connect()))
   const [host] = peers
-  await recover(host, '', { ...defaults, timer: 0, target: 71, bawan: 'never' })
+  await recover(host, '', { ...defaults, jokerLead: 'standard', timer: 0, target: 71, bawan: 'never' })
   const { code } = state(host)
   for (const p of peers.slice(1)) await recover(p, code)
   await waitFor(() => state(host).players.every(p => !p.bot), 'Danah lobby')
@@ -576,11 +639,12 @@ async function upgrade() {
   }
   await advanceUntil(peers, 0, v => v.round === 2 && v.trick.length === 2)
   const before = peers.map(state)
+  assert.equal(before[0].view.options.jokerLead, 'standard')
   const stats = await Promise.all(peers.map(async p => (await career(p)).player))
   assert.ok(stats.every(p => p.xp > 0 && p.deals === 1))
   assert.ok(before.every(s => !s.progress))
   const lobby = await connect()
-  await recover(lobby)
+  await recover(lobby, '', { ...defaults, jokerLead: 'standard' })
   const invite = state(lobby).code
   const daily = await connect()
   await daily.reducers.enter({ name: 'فهد', avatar: 1, options: 'ranked', code: '' })
@@ -613,13 +677,16 @@ async function upgrade() {
   await recover(guest, invite)
   assert.equal(state(guest).code, invite, 'Danah must still be able to join if Pages is delayed')
   await waitingPrivacy([owner, guest])
+  await waitFor(() => state(owner).revision === state(guest).revision, 'restored seats')
+  await setup(owner, { type: 'start' })
+  assert.equal(state(owner).view.options.jokerLead, 'bawan')
   const ranked = await connect(daily.token)
   await recover(ranked, board.active)
   assert.equal(state(ranked).view.commitment, commitment)
   const current = await career(ranked)
   assert.equal(current.active, board.active)
   assert.equal(current.remaining, board.remaining)
-  console.log('✓ Danah → Qaffal preserved four hands, original replay, stats, friends, invite and challenge reservation.')
+  console.log('✓ Upgrade from Danah preserved four hands, original replay, stats, friends, invite and challenge reservation.')
 }
 
 try {
@@ -637,6 +704,8 @@ try {
   assert.equal(state(peers[4]).view.hand.length, 8)
   console.log('✓ Old Kout allows four seats and rejects six.')
   await waitingRooms(peers.slice(0, 3), peers[5])
+  await jokerLeads(peers, 4)
+  await jokerLeads(peers, 6)
   await hamam(peers)
   await clocks(peers)
   await recheck()

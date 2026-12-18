@@ -98,9 +98,9 @@ test('hidden hands, commitment and seed cannot influence bidding or play', () =>
 })
 
 for (const settings of [
-  { players: 4, old: false, jokerLead: 'standard' },
-  { players: 6, old: false, jokerLead: 'all' },
-  { players: 4, old: true, jokerLead: 'bid' },
+  { players: 4, old: false, jokerLead: 'bawan' },
+  { players: 6, old: false, jokerLead: 'bawan' },
+  { players: 4, old: true, jokerLead: 'bawan' },
 ] as const) {
   test(`every level plays legally to the decisive trick in Bo ${settings.players} ${settings.old ? 'old' : settings.jokerLead}`, () => {
     for (const difficulty of levels) {
@@ -166,7 +166,7 @@ test('a lesson cannot replace a saved match and a resumed player can dismiss tip
   assert.deepEqual(current.view, before)
   assert.equal(quiet.tips, false)
   quiet.close()
-  localStorage.removeItem('kout.solo.v3')
+  localStorage.removeItem('kout.solo.v4')
   assert.equal(hasSave(), false)
   const firstLesson = solo(defaults, profile, receive, 'lesson', true)
   await Promise.resolve()
@@ -215,6 +215,6 @@ test('solo timers, reactions, resume and cleanup share one durable deal', async 
   const after = states.length
   t.mock.timers.tick(10_000)
   assert.equal(states.length, after)
-  localStorage.setItem('kout.solo.v3', '{"badSave":true}')
+  localStorage.setItem('kout.solo.v4', '{"badSave":true}')
   assert.equal(hasSave(), false)
 })

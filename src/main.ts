@@ -550,7 +550,9 @@ document.addEventListener('click', async (event) => {
       toast(
         state?.view.trick.length
           ? t('Play the same suit', 'نزّل من نفس النوع')
-          : t('You can’t lead that joker yet', 'مو الحين، خلّه عندك'),
+          : state?.view.options.jokerLead === 'bawan'
+            ? t('Only the team that called Bawan can open with a joker', 'بس اللي طلبوا باون يفتحون بجوكر')
+            : t('You can’t lead that joker yet', 'مو الحين، خلّه عندك'),
       )
     } else if (!locked()) {
       button.classList.toggle('lifted')

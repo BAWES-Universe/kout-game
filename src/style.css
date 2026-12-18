@@ -722,9 +722,42 @@ img {
     0 0 22px #ffbd369c;
   translate: 0 -6%;
 }
-.played.dead {
-  opacity: 0.6;
-  filter: grayscale(1);
+.played.dead img {
+  filter: grayscale(1) sepia(0.22) brightness(0.76);
+}
+.played.dead strong {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  rotate: -14deg;
+  width: 94%;
+  padding: 0.14em 0;
+  text-align: center;
+  font-size: clamp(11px, calc(var(--played) * 0.22), 22px);
+  font-weight: 850;
+  line-height: 1.4;
+  color: #fff0c8;
+  background: linear-gradient(#923e35, #5a151d);
+  border: 1px solid #ffd38c;
+  border-radius: 0.28em;
+  box-shadow: 0 0 0 2px #501e18, 0 3px 8px #20130ddd;
+}
+:lang(ar) .played.dead strong {
+  font-size: clamp(13px, calc(var(--played) * 0.27), 26px);
+}
+.prompt strong {
+  color: #ffae91;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.quiet) .played.dead strong {
+    animation: stamp-joker 310ms 230ms backwards;
+  }
+}
+@keyframes stamp-joker {
+  from { opacity: 0; scale: 1.65; }
+  55% { opacity: 1; scale: 0.9; }
+  to { scale: 1; }
 }
 .utility,
 .emote {
