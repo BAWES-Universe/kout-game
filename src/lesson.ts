@@ -48,11 +48,11 @@ function tip(v: View, next?: Action) {
   const partner = winner(v.trick, trump) % 2 === v.seat % 2
   const candidate = playOf(v, next.card)
   const wins = winner([...v.trick, candidate], trump) === v.seat
-  if (candidate.dead) return t('This joker won’t count. Play it now.', 'هالجوكر طايح، نزّله ونخلّص')
+  if (candidate.dead) return t('This joker will die. It can’t win.', 'هالجوكر بيخيس، ما ياكل اللمّة')
   if (!led && !v.tricks.length)
     return t('Lead a card. Everyone else plays one too.', 'انزل بورقة، وكل واحد ينزل وراك')
   if (!led && v.trick.length)
-    return t('The joker is out. You pick the suit now.', 'الجوكر طايح. الدور عليك تفتح')
+    return t('Dead joker. You set the suit.', 'خاس الجوكر! إنت تفتح الحين')
   if (next.card === 'JR') return t('The red joker beats every other card.', 'الجيكر ياكل كل الورق')
   if (next.card === 'JB')
     return t('Only the red joker and Hokom ace beat this.', 'بس الجيكر وإكّة الحكم ياكلون الميكر')

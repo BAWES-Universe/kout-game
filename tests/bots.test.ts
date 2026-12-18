@@ -98,9 +98,9 @@ test('hidden hands, commitment and seed cannot influence bidding or play', () =>
 })
 
 for (const settings of [
-  { players: 4, old: false, jokerLead: 'standard' },
-  { players: 6, old: false, jokerLead: 'all' },
-  { players: 4, old: true, jokerLead: 'bid' },
+  { players: 4, old: false, jokerLead: 'bawan' },
+  { players: 6, old: false, jokerLead: 'bawan' },
+  { players: 4, old: true, jokerLead: 'bawan' },
 ] as const) {
   test(`every level plays legally to the decisive trick in Bo ${settings.players} ${settings.old ? 'old' : settings.jokerLead}`, () => {
     for (const difficulty of levels) {

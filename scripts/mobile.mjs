@@ -6,6 +6,7 @@ import { tsImport } from 'tsx/esm/api'
 import { preview } from 'vite'
 
 const { createGame, defaults } = await tsImport('../src/game/rules.ts', import.meta.url)
+const { opening, save: saveGame } = await tsImport('../tests/yikhees.ts', import.meta.url)
 const { practice } = await tsImport('./positions.mjs', import.meta.url)
 
 async function handset(browser, url) {
@@ -89,6 +90,19 @@ async function handset(browser, url) {
   const hamam = find('#dialog details').last()
   await hamam.locator('summary').tap()
   assert.match(await hamam.innerText(), /ماكو نقاط/)
+  // Both jokers die on the last hand. Feedback survives reduced motion.
+  const game = opening(6, 5)
+  await page.evaluate(data => localStorage.setItem('kout.solo.v3', data), saveGame(game))
+  await page.reload()
+  await tap('#lobby [data-do=resume]')
+  await find('[data-card=JR].playable').waitFor()
+  assert.match(await find('#actions').innerText(), /بيخيس/)
+  await tap('[data-card=JR]')
+  const stamp = find('[data-value=JR].dead strong')
+  await stamp.waitFor()
+  assert.equal(await stamp.innerText(), 'خاس!')
+  assert.equal(await stamp.evaluate(el => getComputedStyle(el).animationName), 'none')
+  await find('[data-value=JB].dead strong').waitFor()
   await resume('trump', true)
   if (cdp) {
     assert((await find('#topbar .scores').boundingBox()).y >= 47)

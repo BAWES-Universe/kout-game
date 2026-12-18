@@ -7,6 +7,7 @@ import {
 } from '../src/game/rules'
 
 const seed = '56'.repeat(32)
+const historical: Options = { ...defaults, jokerLead: 'standard' }
 const start = (patch: Partial<Options> = {}) => createGame({ ...defaults, ...patch }, seed)
 const bid = (g: Game, n: number) => act(g, g.turn, { type: 'bid', bid: n })
 const play = (g: Game, card: Card) => act(g, g.turn, { type: 'play', card })
@@ -40,23 +41,25 @@ test('inspecting an old receipt keeps the next play in context at the deciding h
     ...'QC 7C 6C 8C QH 10H AH 9H 7S 9S JB 10S JH 8H QS KH 10D'.split(' ')
       .map(card => ({ type: 'play' as const, card })),
   ]
-  const legacy = replay(defaults, seed, [])
-  const before = replay(defaults, seed, log, legacy.commitment, undefined, log.length - 1)
+  const legacy = replay(historical, seed, [])
+  const before = replay(historical, seed, log, legacy.commitment, undefined, log.length - 1)
   assert.equal(before.phase, 'play')
   assert.deepEqual(before.scores, [0, 0])
   assert.deepEqual(before.won, [1, 3])
-  assert.deepEqual(replay(defaults, seed, log, legacy.commitment).trick[0].card, '10D')
+  assert.deepEqual(replay(historical, seed, log, legacy.commitment).trick[0].card, '10D')
   assert.throws(() => replay(defaults, seed, log, start().commitment), /Illegal action/)
-  assert.throws(() => replay(defaults, seed, log, legacy.commitment, undefined, log.length + 1))
+  assert.throws(() => replay(historical, seed, log, legacy.commitment, undefined, log.length + 1))
 })
 
 test('v3 voids the all-number seat in the v1/v2 golden deal without moving the dealer', () => {
   const g = start()
-  const legacy = replay(defaults, seed, [])
+  const legacy = replay(historical, seed, [])
   assert.equal(legacy.commitment, '4aa8d8023ae8f71ce23d935640ac29a51d25e433a2f71a67922d7ded06dc2ab3')
-  const v2 = replay(defaults, seed, [], 'bbe96638f22b400108d816799108af39a18b69e84e718ac17ea929c9c5293f84')
+  const v2 = replay(historical, seed, [], 'bbe96638f22b400108d816799108af39a18b69e84e718ac17ea929c9c5293f84')
   assert.deepEqual(v2.hands, legacy.hands)
-  assert.equal(g.commitment, '714250c113434a0b3188f7b41f937273d46a5cb5d025718f5cd5f6b67e1e5265')
+  const v3 = replay(historical, seed, [], '714250c113434a0b3188f7b41f937273d46a5cb5d025718f5cd5f6b67e1e5265')
+  assert.deepEqual(g.hands, v3.hands)
+  assert.equal(g.commitment, 'eaf2ee3dc836eefe55d34408a25419db60b3df3dc18d03843a956431a7de08b7')
   assert.deepEqual(v2.hands[2], ['6S', '10C', '7H', '9C', '8H', '8S', '10S', '7C', '10H'])
   assert.deepEqual(g.hamam, { count: 1, seats: [2] })
   assert.deepEqual(g.hands[3], ['10C', '9C', 'AC', '7D', '9S', '6S', 'JD', 'JR', 'QH'])
@@ -201,18 +204,18 @@ test('follow suit if able, jokers allowed anytime on another lead and count as t
   }
 })
 
-test('standard joker lead depends on team, contract, color or all four trump honors falling earlier', () => {
+test('legacy standard joker lead depends on team, contract, color or all four trump honors falling earlier', () => {
   assert.deepEqual(legalCards(context()), ['7H', '8S', 'AD'])
   for (const seat of [0, 2, 4]) {
-    const options = { ...defaults, players: 6 as const }
+    const options = { ...historical, players: 6 as const }
     assert.deepEqual(legalCards(context({ options, seat, bid: 8 })).filter(isJoker), ['JR'])
     assert.deepEqual(legalCards(context({ options, seat, bid: 9 })).filter(isJoker), ['JR', 'JB'])
     assert.deepEqual(legalCards(context({ options, seat: seat + 1, bid: 9 })).filter(isJoker), [])
   }
   const tricks = [trick('AS', 'KS', 'QS', 'JH')]
-  assert.deepEqual(legalCards(context({ tricks })).filter(isJoker), [])
+  assert.deepEqual(legalCards(context({ options: historical, tricks })).filter(isJoker), [])
   tricks.push(trick('JS', '9S', '10S', '6S'))
-  assert.deepEqual(legalCards(context({ tricks, seat: 1 })).filter(isJoker), ['JR', 'JB'])
+  assert.deepEqual(legalCards(context({ options: historical, tricks, seat: 1 })).filter(isJoker), ['JR', 'JB'])
 })
 
 test('joker lead variants for bids alone, every ordinary trump, or trump ace and caller exception', () => {
@@ -246,7 +249,7 @@ test('forced dead joker and second joker are both cancelled, third card leads an
   assert.deepEqual(legalCards(context({ trick: [a, b, c], hand: ['10H', 'AS'] })), ['10H'])
   assert.equal(winner([a, b, c, { seat: 3, card: 'AD', dead: false }], 'S'), 2)
   assert.equal(playOf(context({ bid: 9 }), 'JR').dead, false)
-  assert.deepEqual(legalCards(context({ bid: 8, hand: ['JB', 'JR'] })), ['JR'])
+  assert.deepEqual(legalCards(context({ bid: 8, hand: ['JB', 'JR'] })), ['JB', 'JR'])
 })
 
 test('illegal leads and revokes rejected in act, winning seat leads the next trick', () => {
@@ -276,7 +279,11 @@ function finish(
   const top = old
     ? ['AS', 'KS', 'QS', 'JS', '10S', '9S', '8S', '7S']
     : ['AS', 'KS', 'QS', 'JS', '10S', '9S', '8S', 'JR', 'JB']
+  // Eight requires eight ordinary leads. Put black first among the
+  // replies so it falls under the ace, leaving red in the caller's hand.
+  if (!old && contract === 8 && made) top.splice(7, 2, '7S', 'JR')
   const rest = deck(g.options).filter(card => !top.includes(card))
+  if (rest.includes('JB')) rest.unshift(rest.splice(rest.indexOf('JB'), 1)[0])
   const hands = g.hands.map((_, seat) => seat === (made ? 0 : 1) ? top : rest.splice(0, top.length))
   const dealer = patch.malzoom ? 0 : players - 1
   g = { ...g, ...patch, hands, dealer, turn: (dealer + 1) % players }
@@ -472,7 +479,6 @@ test('mixed room settings and legal plays always progress to a replayable result
     const old = i % 3 === 0
     const options: Options = {
       ...defaults, old, players: i % 3 === 1 ? 6 : 4, target: 31,
-      jokerLead: choose<Options['jokerLead']>(['standard', 'bid', 'ace', 'all']),
       malzoom: choose<Options['malzoom']>([5, 10]), forceDealer: choose([true, false]),
       bawan: choose<Options['bawan']>(['first', 'always', 'never']),
     }

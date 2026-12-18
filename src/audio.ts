@@ -573,6 +573,13 @@ class TableAudio {
     void this.sample('calls', region, pan * 0.76, rates[avatar] ?? 1, 0.93, 0.069, 'reaction')
   }
 
+  deadJoker(pan: number) {
+    // The card lands with a dull thud, then two falling notes under the stamp.
+    void this.sample('cards', cards.snap2, pan, 0.72, 0.82, 0.205)
+    void this.sample('menus', menus.portrait, pan, 1.04, 0.38, 0.27, 'accent')
+    void this.sample('menus', menus.portrait, pan, 0.74, 0.36, 0.4, 'accent')
+  }
+
   hamam() {
     if (this.inResult) this.stop()
     // A rising double pluck, then the paper folds in from both sides.

@@ -87,6 +87,10 @@ export function guide(options: Options, ar: boolean): string {
     'طلبتوا 8؟ تقدرون تبلّشون بالجيكر الأحمر. طلبتوا باون؟ تقدرون تبلّشون بأي واحد.',
   )
   const permission = {
+    bawan: t(
+      'Only the team that called Bawan (9) can open with a joker. A call of 8 doesn’t count. Neither does playing out the ace, king, queen and jack of Hokom.',
+      'بس اللي طلبوا باون (9) يقدرون يفتحون بالجيكر أو الميكر. غير جذي خلّهم للرد، حتى لو طلبتوا 8 أو نزلوا كبار الحكم كلّهم.',
+    ),
     standard:
       byBid +
       ' ' +
@@ -106,20 +110,24 @@ export function guide(options: Options, ar: boolean): string {
   }
   const jokers = old
     ? ''
-    : section(t('What about jokers?', 'والجيكر والميكر؟'), [
+    : section(t('When does a joker die?', 'متى يخيس الجيكر أو الميكر؟'), [
         cards(['JR', 'AS', 'JB'], 0),
         t(
           'The red joker beats the Hokom ace. The ace beats the black joker, which beats the rest of Hokom.',
           'الجيكر الأحمر ياكل إكّة الحكم. والإكّة تاكل الميكر الأسود، والميكر ياكل باجي الحكم.',
         ),
         t(
-          'Both jokers count as Hokom. You can play one on any card, even when you have the same suit.',
+          'Both count as Hokom. You can answer any live card with a joker, even if you have the suit.',
           'الاثنين ينحسبون حكم، وتقدر تردّ بأي واحد حتى لو عندك من نفس النوع.',
         ),
         permission[jokerLead],
         t(
-          'When a joker leads, play Hokom if you can. Forced to lead a joker too early? It can’t win. A second joker right after it is out too. The next live card sets the suit.',
-          'إذا بلّشوا بجوكر، نزّل حكم إذا عندك. انجبرت تفتح بجوكر قبل وقته؟ يطيح، وإذا وراه جوكر ثاني يطيح بعد. أول ورقة عقبهم نمشي على نوعها.',
+          'If a joker opens legally, follow Hokom if you can.',
+          'إذا فتحوا بجوكر وكان لهم حق يفتحون فيه، نزّل حكم إذا عندك.',
+        ),
+        t(
+          'Forced to open with a joker when you’re out of other cards? If the lead isn’t allowed, the joker dies and can’t win. A second joker straight after it dies too. The next live card sets the suit.',
+          'دورك تفتح وما بقى غير الجوكر؟ إذا ما لك حق تفتح فيه، يخيس! ما ياكل اللمّة. وإذا نزل وراه جوكر ثاني يخيس بعد. نمشي على نوع أول ورقة عقبهم.',
         ),
       ])
 

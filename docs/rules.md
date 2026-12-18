@@ -7,8 +7,9 @@ The [rules engine](../src/game/rules.ts) runs in both the SpacetimeDB module and
 - Seats count up counterclockwise. Seat 0 and the other even seats form one team. Each deal begins to the dealer’s right.
 - **حمام (Hamam)** is automatic before anyone bids. A hand of number cards only, including tens, voids the entire deal. One jack, queen, king, ace or either joker is enough to keep a hand. Check every seat, including bots. The same dealer repeats until all hands qualify. The first caller, deal number, points and eligibility for first-deal Bawan stay the same. There is no extra history entry, reward or ranked start. This also applies to the eight cards in Old Kout.
 - A player speaks once in the auction. Even after a maximum bid the remaining players say **طاف**. If a forced dealer raises above **باب** the normal penalty applies. With forced bidding off, an all-pass deal scores zero and consumes one deal. The next dealer takes over.
-- A joker may answer any lead. A player who holds only jokers as trumps must answer a trump lead with a joker. If the player on lead has no permitted opening card, the joker is dead. A second joker immediately after a dead lead is dead too.
-- The standard opening rule permits either joker for the bidding team on nine and only red on eight. Anyone may open either joker after all four trump honors have fallen. Each alternative replaces this rule. **Bid** keeps just the bid permissions. **All** waits for every ordinary trump. **Ace** waits for the trump ace and also allows the caller to open a joker when they lack that ace.
+- **Only the team that called Bawan (9)** can open a لمّة with the red جيكر or black ميكر. A bid of eight gives no exception. The rule holds even after the ace, king, queen and jack of Hokom have fallen. The Bawan instant-win setting affects scoring only.
+- **يخيس** — If you must open and only have jokers left, a forbidden opening dies. A dead joker has no rank, cannot win and sets no suit. A second joker immediately after it dies too. The first live card sets the suit. [Watch the final hand](evidence/yikhees/README.md).
+- A live joker opening calls for Hokom. Either joker can answer any live card, even if you hold the suit. When a joker is your only Hokom, you must play it to follow Hokom.
 - Old Kout uses four seats and the 32 cards from seven to ace. An eight contract made pays 31. Every failed contract pays its face value.
 - If several winning conditions coincide the result names instant **باون** first, then a **كوت** shutout, then the points target. One player may start the next deal on behalf of the table.
 
@@ -32,7 +33,7 @@ This follows the early finish recorded for [Tonj](https://tonj.online/en/kout) i
 
 During play the [browser](../src/audit.ts) saves a receipt with the first commitment and a fingerprint of each hand you see. It uses tab storage if allowed and memory otherwise. The automatic check compares those fingerprints with replayed deals. It can reconstruct your opening cards even if you reconnect mid-deal. A tab that first sees the game after it ended has no prior commitment to check.
 
-For Hamam matches and matches resumed across this release, use the v3 verifier or newer. An older browser tab needs a refresh after the website updates.
+The v3 commitment includes the opening rule in `options.jokerLead`. New games, rematches and unstarted lobbies use `bawan`, including when a previous client sends older settings. Started matches and archived receipts keep their original rule (`standard`, `bid`, `all` or `ace`). This preserves old legal plays, including red on eight under `standard`. Refresh an older browser tab to verify a new receipt.
 
 For a separate check keep the 64-character commitment you first received. The end-of-match download contains the seed and the sequence of accepted actions. It excludes player names, identities, reactions and the invitation code. Save that file as `match.json`, set the environment variable `FIRST_HASH` to your original commitment and run from the checkout after `npm ci`.
 

@@ -4,9 +4,11 @@ Prepared 2026-12-17 (Kuwait, UTC+3) by Kout Game. Read-only research; nothing wa
 
 ---
 
+**Current table rule · يخيس** — The team chose a stricter diwaniya rule after this study. In new games only the team that called Bawan (9) may open with either joker. The other opening conventions below describe historical matches and other tables. See [the game rules](rules.md).
+
 ## 0. TL;DR
 
-- **Rules default:** Kuwaiti **Kout Bo (with jokers)**, both **bo 4** and **bo 6**, target **101**, with the standard win conditions (101; 51 vs 0 = *kout*; *bawan* made on the first deal). House-rule toggles for target 31/51/71, malzoom penalty, joker-lead rule, and "old Kout" (no jokers).
+- **Rules default:** Kuwaiti **Kout Bo (with jokers)**, both **bo 4** and **bo 6**, target **101**, with the standard win conditions (101; 51 vs 0 = *kout*; *bawan* made on the first deal). House-rule toggles for target 31/51/71, malzoom penalty and "old Kout" (no jokers).
 - **Top competitors:** **iKout** (Diwaniya Labs, Kuwait), **Jawaker** (multi-game hub, lists Kout Bo 4/6), and newer entrants **Tonj**, **Qahwa (قهوة)** (browser) and the UAE-flavoured **"كوت بو ستة" (Sitta)** (iOS). Weaknesses to beat: coin/entry-fee economy and ads, perceived rigged dealing, generic support, dated presentation; the new Gulf app gates online play and private friend tables behind subscriptions.
 - **Stack pick:** **TypeScript + Vite + PixiJS v8** client, **SpacetimeDB (TypeScript module) on Maincloud** backend, one shared pure-TS rules engine for server, bots and tests. Hands live in **private tables exposed only through per-identity views**.
 - **Repo:** **BAWES-Universe/kout-game already exists**: public, "Kout multiplayer game", created 2026-12-17 13:31 Kuwait time, **empty (no commits)**. Use it.
@@ -51,7 +53,7 @@ Jawaker (S2–S4, the biggest platform) and Tonj/Qahwa (S5/S6) agree on the core
 ### 1.5 Play
 - Follow suit if able; otherwise anything, including trump or a joker (S1, S2).
 - **Jokers count as trump** and may be played onto any trick, even while holding the led suit (S2, S6).
-- **Leading a joker** is restricted. It is legal when (S1, S2, S5, S6):
+- **Historical joker leads.** The previous standard allowed a joker when (S1, S2, S5, S6):
   - the bidding team bid **9** (either joker) or **8** (red joker only), for a member of that team; or
   - the **A, K, Q and J of trump** have already been played in earlier tricks.
 - A joker led **illegally** (e.g. it is the leader's last card) is dead: it can't win, and the next card sets the trick's suit. If the second player also plays a joker, that is cancelled too and the third card sets the suit (S2). After a legal joker lead, others must follow **trump** if able (S1, S2).
@@ -83,7 +85,7 @@ Only one team scores per deal (S5, S6). Making a bid scores the **bid value**, n
 - **Dealer forced after passes:** Qahwa lists "dealer forced after three passes" as a toggle (S6).
 - **Bawan instant win:** first deal only (standard), any deal, or never (S6).
 - **51-vs-0 kout on/off** (S6).
-- **Joker-lead conditions** (S1, S7): (a) only the 8/9-bid allowance; (b) all trump cards must have been played; (c) only the trump Ace must have fallen, and if the trump caller lacks the trump Ace they may lead a joker any time. Default: A K Q J of trump played, or 8/9 bid (S2, S5, S6).
+- **Joker-lead conditions** (S1, S7): (a) only the 8/9-bid allowance; (b) all trump cards must have been played; (c) only the trump Ace must have fallen, and if the trump caller lacks the trump Ace they may lead a joker any time. Previous default: A K Q J of trump played, or 8/9 bid (S2, S5, S6).
 - **"Old Kout" without jokers:** 32 cards (7 to A), 8 each, bids 5–8, failed bid gives its value, successful kout worth 31 (S6).
 - **Signalling:** card signals allowed, gestures/talking not (S6). Online: preset quick phrases/emotes are safest; free partner chat could be a room toggle.
 - **Regional difference:** the iOS app "كوت بو ستة" (Sitta) describes bids "from 6 to 8 or اللارنس (al-lārans)", asking partners "عندكم الجوكر؟", a "كشف" cheat reveal, and a scorebook "لين 54" with "الحرق" and "الباون" (https://apps.apple.com/ca/app/%D9%83%D9%88%D8%AA-%D8%A8%D9%88-%D8%B3%D8%AA%D8%A9/id6822464005). This looks like a different Gulf ruleset, not the Kuwaiti one, and is not the default. Not researched further.
@@ -92,8 +94,8 @@ Only one team scores per deal (S5, S6). Making a bid scores the **bid value**, n
 - Modes **bo 4** and **bo 6**, Kuwaiti joker rules above.
 - Target **101**; 51-vs-0 kout and first-deal bawan instant win on.
 - Failed malzoom = 5 to opponents.
-- Joker lead legal after A K Q J of trump are played, or for the bidding team on 8 (red only) / 9 (either).
-- Room options: target 31/51/71/101, malzoom penalty 5/10, joker-lead variant, old Kout, turn timer, bots fill empty seats.
+- Either joker may open only for the team that called Bawan. Eight and the fall of the top four Hokom cards grant no opening rights.
+- Room options: target 31/51/71/101, malzoom penalty 5/10, old Kout, turn timer, bots fill empty seats.
 
 ---
 

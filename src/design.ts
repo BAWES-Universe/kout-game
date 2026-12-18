@@ -144,6 +144,9 @@ export function pip(s: Suit) {
 export function suitName(s: Suit) {
   return { S: t('Spades', 'سبيت'), H: t('Hearts', 'حاس'), D: t('Diamonds', 'ديمن'), C: t('Clubs', 'كلفس') }[s]
 }
+export function deadCall(card: string) {
+  return card === 'JR' ? t('Red joker is dead!', 'خاس الجيكر!') : t('Black joker is dead!', 'خاس الميكر!')
+}
 export function cardName(c: string) {
   if (c === 'JR') return t('Red joker', 'الجيكر')
   if (c === 'JB') return t('Black joker', 'الميكر')

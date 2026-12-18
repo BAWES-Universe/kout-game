@@ -3,6 +3,7 @@ import {
   ar,
   cardName,
   characterName,
+  deadCall,
   esc,
   icon,
   messages,
@@ -198,10 +199,10 @@ export function scores(s: Snapshot) {
     .map((trick, i) => {
       const best = winner(trick, v.trump!)
       const cards = trick
-        .map(
-          (p) =>
-            `<img src="${cardURL(p.card)}" alt="${cardName(p.card)}" title="${seatName(s, p.seat)} · ${cardName(p.card)}" class="${p.seat === best ? 'took' : p.dead ? 'dead' : ''}">`,
-        )
+        .map((p) => {
+          const label = p.dead ? deadCall(p.card) : cardName(p.card)
+          return `<img src="${cardURL(p.card)}" alt="${label}" title="${seatName(s, p.seat)} · ${label}" class="${p.seat === best ? 'took' : p.dead ? 'dead' : ''}">`
+        })
         .join('')
       return `<li><b>${i + 1}</b><div>${cards}</div><bdi class="${best % 2 === us ? 'us' : 'them'}">${seatName(s, best)}</bdi></li>`
     })
@@ -301,41 +302,12 @@ function settings(o: Options) {
     ${
       o.old
         ? ''
-        : row('jokerLead', t('Open with a joker', 'متى نبلّش بجوكر؟'), [
-            ['standard', t('Usual rules', 'مثل العادة')],
-            ['bid', t('8 or Bawan', 'على 8 أو باون')],
-            ['all', t('Hokom all out', 'عقب كل الحكم')],
-            ['ace', t('Hokom ace down', 'عقب إكّة الحكم')],
-          ])
+        : `<p class="house-note">${t(
+            'Only the team that called Bawan can open with a joker.',
+            'بس اللي طلبوا باون يقدرون يفتحون بالجيكر أو الميكر.',
+          )}</p>`
     }
-    ${o.old ? '' : `<p class="house-note">${jokerRule(o)}</p>`}
     </details>`
-}
-function jokerRule(o: Options) {
-  const highCall = t(
-    'Call eight to open with red, or Bawan for either joker.',
-    'على 8 تبلّشون بالجيكر، وعلى باون بأي واحد.',
-  )
-  switch (o.jokerLead) {
-    case 'standard':
-      return (
-        highCall +
-        ' ' +
-        t(
-          'Anyone can open with either once the top four Hokom cards are out.',
-          'وعقب ما تنزل كبار الحكم الأربعة، الكل يقدر يبلّش بأي واحد.',
-        )
-      )
-    case 'bid':
-      return highCall
-    case 'ace':
-      return t(
-        'If you picked Hokom and don’t have its ace, you can open with either joker straight away.',
-        'إذا إنت اللي حكّمت وما عندك إكّة الحكم، تقدر تبلّش بأي جوكر على طول.',
-      )
-    case 'all':
-      return t('Wait until all cards of the Hokom suit have been played.', 'ننطر لين ينزل الحكم كله.')
-  }
 }
 export function setup(o: Options, profile: Profile, online: boolean) {
   display(

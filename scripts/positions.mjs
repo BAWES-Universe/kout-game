@@ -21,12 +21,12 @@ const scenarios = {
   loss: [1],
   bawan: [25],
   broken: [1],
-  kout: [2372],
+  kout: [6074],
 }
 
 // Check the rendered scene against the outcome we selected, not just the
-// presence of a generic result. Seeds for existing scenes stay comparable
-// with Danah. Big and comeback finish with our king and black falcon.
+// presence of a generic result. The old Kout seed now plays to target,
+// so use a fresh 51–0 deal for builds with the Bawan-only lead rule.
 export const moments = {
   made: 'made',
   missed: 'miss',
@@ -47,7 +47,8 @@ export const moments = {
 // the player can have several legal cards left at that point.
 export function practice(name, rules = currentRules, bots = currentBots) {
   const { act, view, createGame, defaults, verify } = rules
-  const [n, cut] = scenarios[name]
+  const strict = defaults.jokerLead === 'bawan'
+  const [n, cut] = !strict && name === 'kout' ? [2372] : scenarios[name]
   const seed = n.toString(16).padStart(64, '0')
   const options = {
     ...defaults,
@@ -99,7 +100,7 @@ export function practice(name, rules = currentRules, bots = currentBots) {
     const cameBack = game.history.slice(0, -1).some(({ scores }) => scores[1] - scores[0] >= 10)
     if (name === 'comeback') {
       assert(cameBack)
-      assert.deepEqual(game.scores, [104, 73])
+      assert.deepEqual(game.scores, strict ? [103, 91] : [104, 73])
     } else if (name === 'win') assert(!cameBack)
   } else if (game.phase === 'round') {
     assert.equal(game.history[0].made, name === 'made' || name === 'big')

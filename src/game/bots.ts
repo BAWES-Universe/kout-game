@@ -99,9 +99,14 @@ function bid(v: View, difficulty: Options['difficulty']): number {
   const counts = Array<number>(10).fill(0)
   const hand = { ...v, maker: v.seat, trump, bid: Math.max(5, v.bid + 1) }
   const worlds = samples(v, 48)
+  // A sweep can fail on eight purely because the last joker dies. Price
+  // Bawan with its own lead permissions, even when the first offer is Bab.
+  const bawan = v.options.jokerLead === 'bawan' && !v.options.old && hand.bid < 9
+    ? { ...hand, bid: 9 } : null
   for (const cards of worlds) {
     const taken = simulate(hand, cards)
-    for (let n = 5; n <= taken; n++) counts[n]++
+    for (let n = 5; n <= Math.min(taken, 8); n++) counts[n]++
+    if ((bawan ? simulate(bawan, cards) : taken) === 9) counts[9]++
   }
   const us = v.seat % 2
   const toWin = (team: number) =>
@@ -124,7 +129,7 @@ function bid(v: View, difficulty: Options['difficulty']): number {
 
 // Keep obvious discards out of both Easy's random choices and Expert's
 // simulations. Neither should spend a winner simply to change who leads.
-function tactic(v: PlayContext, legal: Card[]): { card: Card; conserve?: boolean } {
+function tactic(v: PlayContext, legal: Card[]): { card: Card; fixed?: boolean } {
   if (legal.length === 1) return { card: legal[0] }
   const trump = v.trump!
   let low = legal[0]
@@ -135,13 +140,31 @@ function tactic(v: PlayContext, legal: Card[]): { card: Card; conserve?: boolean
     const winning = v.trick.find(p => p.seat === winningSeat)!
     const beats = legal.filter(c => (suit(c) === led || trumpCard(c, trump))
       && value(c, trump) > value(winning.card, trump))
-    if (sameTeam(winningSeat, v.seat) || !beats.length) {
+    const partner = sameTeam(winningSeat, v.seat)
+    // Never take the lead from a partner when we can duck. But if our
+    // last plain card would win, cash a joker now and lead that card next.
+    // Start earlier if our remaining cards are all Hokom and we may run out.
+    const canOpen = v.bid === 9 && sameTeam(v.maker, v.seat)
+    if (v.options.jokerLead === 'bawan' && !canOpen && (!partner || beats.length === legal.length)) {
+      const cash = beats.filter(isJoker)
+      const plain = v.hand.filter(c => !isJoker(c))
+      if (cash.length && plain.length && (plain.length === 1 || plain.every(c => suit(c) === trump))) {
+        let card = cash[0]
+        if (cash.length === 2) {
+          const safeBlack = v.trick.length === v.options.players - 1 ||
+            v.hand.includes('A' + trump) || v.tricks.some(t => t.some(p => p.card === 'A' + trump))
+          card = safeBlack ? 'JB' : 'JR'
+        }
+        return { card, fixed: plain.length === 1 }
+      }
+    }
+    if (partner || !beats.length) {
       // Discard by rank, keeping equal-rank Hokom. Don't cut a partner's
       // winner just because our trump has a smaller number.
       for (const card of legal) {
         if (rank(card) < rank(low) && !beats.includes(card)) low = card
       }
-      return { card: low, conserve: true }
+      return { card: low, fixed: true }
     }
     const cheapest = beats.reduce((a, b) => value(a, trump) < value(b, trump) ? a : b)
     if (v.trick.length === v.options.players - 1) return { card: cheapest }
@@ -304,9 +327,18 @@ export function chooseAction(v: View, difficulty: Options['difficulty']): Action
   if (v.legal.length === 1) return v.legal[0]
   if (v.phase === 'bid') return { type: 'bid', bid: bid(v, difficulty) }
   if (v.phase === 'trump') return { type: 'trump', suit: bestSuit(v) }
-  const legal = v.legal.flatMap(a => a.type === 'play' ? [a.card] : [])
-  const { card: preferred, conserve } = tactic(v, legal)
-  if (conserve) return { type: 'play', card: preferred }
+  let legal = v.legal.flatMap(a => a.type === 'play' ? [a.card] : [])
+  // A joker behind a dead opening also dies. Even Easy should set a
+  // live suit instead, and keep the red if both jokers are stranded.
+  if (v.trick.length && !lead(v.trick, v.trump!)) {
+    const live = legal.filter(c => !isJoker(c))
+    if (live.length) legal = live
+  }
+  if (legal.every(isJoker) && playOf(v, legal[0]).dead) {
+    return { type: 'play', card: legal.includes('JB') ? 'JB' : 'JR' }
+  }
+  const { card: preferred, fixed } = tactic(v, legal)
+  if (fixed) return { type: 'play', card: preferred }
   const random = sampler(v)
   if (difficulty === 'easy' && random() < .55) return { type: 'play', card: legal[Math.floor(random() * legal.length)] }
   return { type: 'play', card: difficulty === 'hard' ? plan(v, legal, preferred) : preferred }
