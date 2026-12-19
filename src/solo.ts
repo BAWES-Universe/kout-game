@@ -37,10 +37,9 @@ function saveGame(
   }
 }
 
-function loadGame(key: string) {
+function readSlot(slot: string, key: string) {
   try {
-    let raw = localStorage.getItem(key)
-    for (const prior of priorKeys(key)) raw ??= localStorage.getItem(prior)
+    const raw = localStorage.getItem(slot)
     if (!raw) return
     const data = JSON.parse(raw)
     if (!data || !Array.isArray(data.log)) return
@@ -61,6 +60,29 @@ function loadGame(key: string) {
   } catch {
     // Discard malformed or incompatible saves. Never trust stored hands.
   }
+}
+
+function loadGame(key: string) {
+  let saved = readSlot(key, key)
+  // An older tab may have played on after Continue copied a fixed-order
+  // game. Only adopt a verified extension, never a fork or another match.
+  if (saved?.game.dealerRule === 'trailing') return saved
+  for (const prior of priorKeys(key)) {
+    const candidate = readSlot(prior, key)
+    if (!candidate) continue
+    if (!saved) {
+      saved = candidate
+      continue
+    }
+    const { commitment, log } = saved.game
+    const other = candidate.game
+    if (
+      other.commitment === commitment &&
+      other.log.length > log.length &&
+      JSON.stringify(other.log.slice(0, log.length)) === JSON.stringify(log)
+    ) saved = candidate
+  }
+  return saved
 }
 
 function savedMatch() {

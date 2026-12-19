@@ -38,7 +38,7 @@ From v3 onward the commitment includes the opening rule in `options.jokerLead`. 
 
 Optional joker replies add choices without changing the outcome of any previously legal action. Replay uses the recorded card, including a joker that was once forced. Deal commitments, shuffle, scoring and the receipt format are unchanged. The corrected follow rule also applies to a resumed game.
 
-Solo games and lessons use separate v6 browser storage slots so a tab running the previous build cannot overwrite a match using the new dealer order. Continue reads v5, v4, v3 and v1 slots too. After saving successfully it retires the older slots.
+Solo games and lessons use separate v6 browser storage slots so a tab running the previous build cannot overwrite a match using the new dealer order. Continue reads v5, v4, v3 and v1 slots too. If an older tab played on after a fixed-order match was copied, Continue accepts its longer log only when replay validates the same commitment and every existing move matches. A fork or unrelated game cannot replace the current save. After saving successfully it retires the older slots.
 
 For a separate check keep the 64-character commitment you first received. The end-of-match download contains the seed and the sequence of accepted actions. It excludes player names, identities, reactions and the invitation code. Save that file as `match.json`, set the environment variable `FIRST_HASH` to your original commitment and run from the checkout after `npm ci`.
 

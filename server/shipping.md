@@ -186,6 +186,9 @@ rooms when they start. Started rooms keep their original commitment and
 fixed dealer order. Keep both orders and the v4 reader in future builds.
 An older module can cut the deck from the wrong seat even when the schema
 plan is empty. Fix forward if Pages fails after the module upgrade.
-Refresh older tabs after Pages ships to verify v4 receipts. Preserve the
-first hash and replay as described above. This release needs no schema
-change, key rotation or new secret.
+A tab already running the v3 reader can report a shuffle mismatch for a
+valid v4 match because it cannot recognize the new commitment. Preserve the
+first hash and replay as described above and verify in the current build.
+Refresh after Pages ships before starting a new match. The v4 reader asks
+for a refresh when it sees an unfamiliar dealer policy. This release needs
+no schema change, key rotation or new secret.

@@ -280,3 +280,46 @@ test('Continue keeps new dealer order across reloads and preserves fixed rotatio
     assert.equal(dealerRule, legacy ? undefined : 'trailing')
   }
 })
+
+test('Continue recovers moves made in an old tab after migration, including lessons', async (t) => {
+  const items = storage(t)
+  const commitment = 'd9d0d0e5e1b9942de2352e7660fc723dc5b4d61c16f9da86beea2dba3306fbde'
+  const previous = (log: Action[]) =>
+    JSON.stringify({ seed: 'prior-0', options: { ...options, forceDealer: false }, commitment, log })
+  const resume = async () => {
+    const seen: Snapshot[] = []
+    const session = solo(defaults, profile, (s) => seen.push(s), 'resume')
+    await Promise.resolve()
+    session.close()
+    return seen[0].view
+  }
+  for (const kind of ['solo', 'lesson']) {
+    items.clear()
+    const old = 'kout.' + kind + '.v5'
+    const current = 'kout.' + kind + '.v6'
+    items.set(old, previous(bids(0)))
+    assert.equal((await resume()).turn, 1)
+    assert.ok(items.has(current))
+    assert.ok(!items.has(old))
+    for (const bad of [
+      previous(bids(5, 0)), // valid but divergent
+      previous(bids(0, 12)), // impossible continuation
+      save(settle(dealerOpening(modes[0], modes[0].hold), 3)),
+      '{',
+    ]) {
+      items.set(old, bad)
+      assert.equal((await resume()).turn, 1)
+    }
+    const longer = [...bids(0, 0, 0, 0), { type: 'next' } as const]
+    items.set(old, previous(longer))
+    assert.ok(hasSave())
+    assert.ok(items.has(old))
+    const next = await resume()
+    assert.equal(next.round, 2)
+    assert.equal(next.dealer, 0)
+    assert.equal(next.commitment, commitment)
+    assert.deepEqual(JSON.parse(items.get(current)!).log, longer)
+    assert.ok(!items.has(old))
+    assert.deepEqual(await resume(), next)
+  }
+})
