@@ -48,7 +48,7 @@ test('reveal cannot establish a commitment, change a hand or replace the origina
   download(snapshot('other', first))
 })
 
-test('a browser that lacks the opening rule cannot certify the receipt or claim a bad shuffle', () => {
+test('a browser that lacks an opening or dealer rule cannot certify the receipt or claim a bad shuffle', () => {
   const { views, final } = match('newer')
   const unknown = snapshot('newer', {
     ...final,
@@ -58,6 +58,10 @@ test('a browser that lacks the opening rule cannot certify the receipt or claim 
   observe(snapshot('newer', views[0]))
   assert.equal(auditResult(unknown), 'refresh')
   assert.equal(verified(unknown), false)
+  const future = { ...final, dealerRule: 'next' as View['dealerRule'] }
+  assert.equal(auditResult(snapshot('newer', future)), 'refresh')
+  assert.equal(auditResult(snapshot('newer', { ...future, commitment: 'changed' })), 'mismatch')
+  assert.equal(auditResult(snapshot('newer', { ...final, dealerRule: undefined })), 'mismatch')
   assert.equal(auditResult(snapshot('newer', final)), 'verified')
   assert.equal(auditResult(snapshot('newer', { ...unknown.view, commitment: 'changed' })), 'mismatch')
 })

@@ -59,7 +59,10 @@ test('v3 voids the all-number seat in the v1/v2 golden deal without moving the d
   assert.deepEqual(v2.hands, legacy.hands)
   const v3 = replay(historical, seed, [], '714250c113434a0b3188f7b41f937273d46a5cb5d025718f5cd5f6b67e1e5265')
   assert.deepEqual(g.hands, v3.hands)
-  assert.equal(g.commitment, 'eaf2ee3dc836eefe55d34408a25419db60b3df3dc18d03843a956431a7de08b7')
+  const fixed = replay(defaults, seed, [], 'eaf2ee3dc836eefe55d34408a25419db60b3df3dc18d03843a956431a7de08b7')
+  assert.equal(g.commitment, '700d90a25f4d636108e107a4f289d80684b1e24fab705ba168468ddd6eef0958')
+  assert.equal(fixed.dealer, g.dealer)
+  assert.deepEqual(fixed.hands, g.hands)
   assert.deepEqual(v2.hands[2], ['6S', '10C', '7H', '9C', '8H', '8S', '10S', '7C', '10H'])
   assert.deepEqual(g.hamam, { count: 1, seats: [2] })
   assert.deepEqual(g.hands[3], ['10C', '9C', 'AC', '7D', '9S', '6S', 'JD', 'JR', 'QH'])
@@ -79,7 +82,7 @@ test('room options validated at the trust boundary, unrelated fields discarded',
     { jokerLead: 'none' }, { timer: -1 }, { timer: 301 }, { timer: 1.5 }, { difficulty: 'god' },
   ]) assert.throws(() => parseOptions({ ...defaults, ...patch }))
   assert.throws(() => parseOptions(null))
-  assert.deepEqual(parseOptions({ ...defaults, seed, hands: ['AS'] }), defaults)
+  assert.deepEqual(parseOptions({ ...defaults, seed, hands: ['AS'], dealerRule: 'fixed' }), defaults)
   for (const difficulty of ['easy', 'normal', 'hard'] as const) {
     assert.equal(start({ difficulty, timer: 0 }).options.difficulty, difficulty)
   }
@@ -133,7 +136,7 @@ test('all pass to dealer forces malzoom, with the full 5–9 range and no pass',
   }
 })
 
-test('optional pass-out gives no points, rotates dealer, reshuffles and keeps the commitment', () => {
+test('optional pass-out gives no points, keeps dealer, reshuffles and keeps the commitment', () => {
   let g = start({ forceDealer: false })
   while (g.phase === 'bid') g = bid(g, 0)
   assert.equal(g.phase, 'round')
@@ -141,7 +144,7 @@ test('optional pass-out gives no points, rotates dealer, reshuffles and keeps th
   assert.equal(g.history[0].points, 0)
   assert.deepEqual(g.scores, [0, 0])
   const next = act(g, 3, { type: 'next' })
-  assert.equal(next.dealer, (g.dealer + 1) % 4)
+  assert.equal(next.dealer, g.dealer)
   assert.equal(next.turn, (next.dealer + 1) % 4)
   assert.equal(next.round, 2)
   assert.equal(next.commitment, g.commitment)
@@ -462,6 +465,7 @@ test('full matches conserve cards, stop on the decisive trick and verify against
     assert.ok(verify({ seat: 1, ...Object.fromEntries(Object.entries(final).reverse()) } as typeof final, hash))
     assert.ok(!verify(final, 'unrelated-commitment'))
     assert.ok(!verify({ ...final, scores: [0, 0] }, hash))
+    assert.ok(!verify({ ...final, dealerRule: undefined }, hash))
     assert.ok(!verify({ ...final, reveal: { ...final.reveal, seed: 'substituted' } }, hash))
     assert.ok(!verify({ ...final, reveal: { ...final.reveal, log: [{ type: 'next' }] } }, hash))
     assert.ok(!verify({ ...final, options: { ...final.options, kout: false } }, hash))
@@ -488,6 +492,12 @@ test('mixed room settings and legal plays always progress to a replayable result
       assert.ok(moves.length && g.log.length < 2_000)
       const previous = g
       g = act(g, g.turn, choose(moves))
+      if (previous.phase === 'round') {
+        assert.equal(g.turn, (g.dealer + 1) % options.players)
+        assert.ok(g.scores[g.dealer % 2] <= g.scores[g.turn % 2])
+        if (g.scores[0] === g.scores[1] || previous.maker < 0) assert.equal(g.dealer, previous.dealer)
+        else assert.ok(g.dealer === previous.dealer || g.dealer === (previous.dealer + 1) % options.players)
+      }
       if (g.tricks.length > previous.tricks.length) {
         assertDecisive(g)
         const latest = g.tricks.at(-1)!

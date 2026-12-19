@@ -467,9 +467,7 @@ function advance(ctx: Ctx, r: Room, seat: number, action: Action, manual = false
 function arrange(ctx: Ctx, r: Room, seat: number, action: { type: string; seat?: number }) {
   if (action.type === 'start' && seat === r.host && !r.swap) {
     // A lobby created before this upgrade has not exposed a commitment yet.
-    if (!r.game.hamam || r.game.options.jokerLead !== 'bawan') {
-      r.game = createGame(r.game.options, r.game.seed)
-    }
+    if (!r.game.dealerRule) r.game = createGame(r.game.options, r.game.seed)
     r.lobby = false
     announceHamam(ctx, r)
     delete r.swap

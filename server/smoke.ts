@@ -4,6 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { DbConnection, tables } from '../src/online/bindings'
 import { act, createGame, defaults, isHamam, isJoker, suit, suits, verify, view as seatView, winner, type Action, type Options, type View } from '../src/game/rules'
 import { kuwaitDay, weekOf } from './src/ledger'
+import { settle } from '../tests/dealer'
 import { chooseAction } from '../src/game/bots'
 import type { Career } from '../src/game/progress'
 import type { Snapshot } from '../src/session'
@@ -485,6 +486,59 @@ async function jokerPlays(peers: DbConnection[], players: 4 | 6) {
   console.log(`✓ Bo ${players} kept a joker behind partner’s Hokom ace, rejected red on eight, allowed black on Bawan and resolved a dead last lead in sync.`)
 }
 
+async function dealerOrder(peers: DbConnection[], players: 4 | 6, old = false) {
+  const seats = peers.slice(0, players)
+  const [host] = seats
+  const options: Options = { ...defaults, players, old, forceDealer: false, bawan: 'never', timer: 0 }
+  // Select a real loopback deal with three broken calls. That gives us
+  // a pass, a deficit, a tie and a lead change without editing any state.
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await enter(host, '', options)
+    const { code } = state(host)
+    const [[payload]] = inspect(`SELECT payload FROM room WHERE code = '${code}'`)
+    const initial = createGame(options, JSON.parse(payload).game.seed)
+    const { dealer, turn: right } = initial
+    let game = initial
+    for (const caller of [-1, dealer, right, right]) {
+      const result = settle(game, caller)
+      if (result.phase !== 'round' || result.history.at(-1)!.made) break
+      game = act(result, 0, { type: 'next' })
+    }
+    if (game.round !== 5) continue
+
+    for (const p of seats.slice(1)) await enter(p, code)
+    await waitFor(() => state(host).players.every(p => !p.bot), 'dealer test seats')
+    await setup(host, { type: 'start' })
+    const line = game.log
+    game = initial
+    const dealers: number[] = []
+    for (let revision = 0; revision <= line.length; revision++) {
+      await waitFor(() => seats.every(p => {
+        const s = state(p)
+        return !s.lobby && !s.hamam && s.revision === revision
+      }), 'synchronized dealer and first call')
+      for (const [seat, db] of seats.entries()) assert.deepEqual(state(db).view, seatView(game, seat))
+      if (game.phase === 'bid' && game.bids.every(b => b === null)) {
+        const v = state(host).view
+        dealers.push(v.dealer)
+        assert.equal(v.dealerRule, 'trailing')
+        assert.equal(v.turn, (v.dealer + 1) % players)
+        assert.ok(v.scores[v.turn % 2] >= v.scores[v.dealer % 2])
+        await assert.rejects(move(seats[v.dealer], { type: 'bid', bid: 5 }), /Illegal action/)
+      }
+      if (revision === line.length) break
+      const action = line[revision]
+      const actor = action.type === 'next' ? (game.dealer + 2) % players : game.turn
+      await move(seats[actor], action)
+      game = act(game, actor, action)
+    }
+    assert.deepEqual(dealers, [dealer, dealer, dealer, dealer, right])
+    console.log('✓ Pass, deficit, tie, lead change and first call verified on all seats in', old ? 'Old Kout' : 'Bo ' + players)
+    return
+  }
+  assert.fail('No suitable loopback deal for trailing-team rotation')
+}
+
 async function hamam(peers: DbConnection[]) {
   // Only the disposable loopback publisher can look inside sealed lobbies.
   // Find a real Bo 6 redraw without adding a seed override to the module.
@@ -525,6 +579,8 @@ async function hamam(peers: DbConnection[]) {
       const s = state(db)
       assert.equal(s.revision, 0)
       assert.equal(s.view.round, 1)
+      assert.equal(s.view.dealer, expected.dealer)
+      assert.equal(s.view.turn, (expected.dealer + 1) % options.players)
       assert.equal(s.view.turn, expected.turn)
       assert.equal(s.reaction?.id, 3)
       assert.equal(s.view.commitment, expected.commitment)
@@ -703,7 +759,10 @@ async function upgrade() {
   }))
   await advanceUntil(resumed, before[0].revision, v => v.phase === 'end')
   for (const p of resumed) {
-    assert.ok(verify(state(p).view, before[0].view.commitment))
+    const final = state(p).view
+    assert.equal(final.dealerRule, undefined)
+    assert.equal(final.dealer, (before[0].view.dealer + final.round - before[0].view.round) % 4)
+    assert.ok(verify(final, before[0].view.commitment))
     assert.equal((await career(p)).player.deals, state(p).view.round)
   }
   const owner = await connect(lobby.token)
@@ -715,6 +774,7 @@ async function upgrade() {
   await waitFor(() => state(owner).revision === state(guest).revision, 'restored seats')
   await setup(owner, { type: 'start' })
   assert.equal(state(owner).view.options.jokerLead, 'bawan')
+  assert.equal(state(owner).view.dealerRule, 'trailing')
   const ranked = await connect(daily.token)
   await recover(ranked, board.active)
   assert.equal(state(ranked).view.commitment, commitment)
@@ -742,6 +802,9 @@ try {
   await jokerPlays(peers, 4)
   await jokerPlays(peers, 6)
   await hamam(peers)
+  await dealerOrder(peers, 4)
+  await dealerOrder(peers, 6)
+  await dealerOrder(peers, 4, true)
   await clocks(peers)
   await recheck()
 } finally {

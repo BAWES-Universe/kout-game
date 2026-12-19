@@ -483,7 +483,7 @@ export function rules(s?: Snapshot) {
     'rules',
     t('How to play', 'شلون نلعب؟'),
     `
-    ${guide(s?.view.options ?? { ...defaults, timer: 0 }, ar)}
+    ${guide(s?.view.options ?? { ...defaults, timer: 0 }, ar, !s || !!s.lobby || s.view.dealerRule === 'trailing')}
 `,
   )
 }

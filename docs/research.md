@@ -42,7 +42,7 @@ Jawaker (S2–S4, the biggest platform) and Tonj/Qahwa (S5/S6) agree on the core
 - Joker names: Tonj calls the red joker **الجيكر (al-jīkar)** and the black one **الميكر (al-mīkar)** (S5); Duwaween also says "joker and maker" (S7). Most sources just say red/black joker (الجوكر الأحمر / الأسود).
 
 ### 1.3 Deal
-- First dealer by high-card draw (S1). Dealer rotates counter-clockwise after each deal (S1, S5).
+- First dealer by high-card draw (S1). The published fixed counter-clockwise rotation (S1, S5) applies to archived v1–v3 games. Our Kuwaiti table rule from v4 is **التوزيع على الفريق المتأخّر**. Pass the deal one seat to the right only when the dealer’s team pulls ahead on the total score. Keep the seat on a tie, an all-pass deal or حمام. The team ahead gets **أول طلب**.
 - Shuffle, cut by the player to the dealer's left (S1). Deal one at a time counter-clockwise, starting from the dealer's **right**, 9 each (S1, S7).
 
 ### 1.4 Bidding (الطلب / المزايدة)

@@ -4,12 +4,12 @@ import { dealView, HAMAM_MS, type Profile, type Session, type Snapshot } from '.
 
 // A still-open older tab must not overwrite a match it cannot replay.
 // Storage generations are independent of the commitment version.
-const saveKey = 'kout.solo.v5'
-const lessonKey = 'kout.lesson.v5'
+const saveKey = 'kout.solo.v6'
+const lessonKey = 'kout.lesson.v6'
 const priorKeys = (key: string) =>
   key === saveKey
-    ? ['kout.solo.v4', 'kout.solo.v3', 'kout.solo.v1']
-    : ['kout.lesson.v4', 'kout.lesson.v3', 'kout.lesson.v1']
+    ? ['kout.solo.v5', 'kout.solo.v4', 'kout.solo.v3', 'kout.solo.v1']
+    : ['kout.lesson.v5', 'kout.lesson.v4', 'kout.lesson.v3', 'kout.lesson.v1']
 
 function retire(key: string) {
   for (const prior of priorKeys(key)) localStorage.removeItem(prior)
@@ -37,10 +37,9 @@ function saveGame(
   }
 }
 
-function loadGame(key: string) {
+function readSlot(slot: string, key: string) {
   try {
-    let raw = localStorage.getItem(key)
-    for (const prior of priorKeys(key)) raw ??= localStorage.getItem(prior)
+    const raw = localStorage.getItem(slot)
     if (!raw) return
     const data = JSON.parse(raw)
     if (!data || !Array.isArray(data.log)) return
@@ -61,6 +60,29 @@ function loadGame(key: string) {
   } catch {
     // Discard malformed or incompatible saves. Never trust stored hands.
   }
+}
+
+function loadGame(key: string) {
+  let saved = readSlot(key, key)
+  // An older tab may have played on after Continue copied a fixed-order
+  // game. Only adopt a verified extension, never a fork or another match.
+  if (saved?.game.dealerRule === 'trailing') return saved
+  for (const prior of priorKeys(key)) {
+    const candidate = readSlot(prior, key)
+    if (!candidate) continue
+    if (!saved) {
+      saved = candidate
+      continue
+    }
+    const { commitment, log } = saved.game
+    const other = candidate.game
+    if (
+      other.commitment === commitment &&
+      other.log.length > log.length &&
+      JSON.stringify(other.log.slice(0, log.length)) === JSON.stringify(log)
+    ) saved = candidate
+  }
+  return saved
 }
 
 function savedMatch() {

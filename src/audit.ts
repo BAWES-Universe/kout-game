@@ -56,6 +56,8 @@ export function auditResult(s: Snapshot): 'verified' | 'mismatch' | 'refresh' | 
   if (!saved) return 'missing'
   if (saved.mismatch || saved.commitment !== s.view.commitment) return 'mismatch'
   if (!supportsJokerLead(s.view.options.jokerLead)) return 'refresh'
+  // Only absence means fixed rotation. An unfamiliar policy needs a newer reader.
+  if (s.view.dealerRule !== undefined && s.view.dealerRule !== 'trailing') return 'refresh'
   const pending = new Set(Object.keys(saved.hands))
   const valid = verify(s.view, saved.commitment, opening => {
     if (!pending.delete(String(opening.round))) return true

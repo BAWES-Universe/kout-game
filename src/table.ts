@@ -22,6 +22,7 @@ import { celebration, showTally, soundResult } from './result'
 import { cardURL } from './cards'
 import { audio } from './audio'
 import {
+  firstBidder,
   isJoker,
   lead,
   playOf,
@@ -301,6 +302,7 @@ function actionPanel(s: Snapshot, best: number) {
     steps.className = 'play'
   } else if (phase === 'bid' || phase === 'trump') {
     const bidding = phase === 'bid'
+    const opening = bidding && v.turn === firstBidder(v.dealer, options.players)
     const prompt = bidding
       ? v.malzoom
         ? t('Bab or higher?', 'ملزوم.. باب ولا أكثر؟')
@@ -322,7 +324,14 @@ function actionPanel(s: Snapshot, best: number) {
           `<button data-trump="${c}" class="choice ${next?.type === 'trump' && next.suit === c ? 'suggested' : ''}">${pip(c)}<small>${suitName(c)}</small></button>`,
       )
       .join('')
-    html = `${tip || `<div class="caption"><i></i>${mine ? prompt : thinking}<i></i></div>`}
+    const caption = opening
+      ? mine
+        ? t('You call first', 'أول طلب لك')
+        : t(`${turn} calls first`, `أول طلب حق ${turn}`)
+      : mine
+        ? prompt
+        : thinking
+    html = `${tip || `<div class="caption"><i></i>${caption}<i></i></div>`}
       ${mine || bidding ? `<div class="choices ${mine ? '' : 'waiting'}">${bidding ? bids : trump}</div>` : ''}`
   } else if (phase === 'play') {
     const follow = lead(v.trick, v.trump!)
@@ -449,7 +458,12 @@ export function paint(s: Snapshot, refresh = false) {
     previous = s
     return
   }
-  const deal = !!previous?.hamam || !old || old.round !== v.round || v.commitment !== old.commitment || s.code !== previous?.code
+  const deal =
+    !!previous?.hamam ||
+    !old ||
+    old.round !== v.round ||
+    v.commitment !== old.commitment ||
+    s.code !== previous?.code
   if (deal || (collecting && v.trick.length)) {
     clearTimeout(pending)
     collecting = undefined

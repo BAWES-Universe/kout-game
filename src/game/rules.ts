@@ -51,6 +51,8 @@ interface Table {
   turn: number
   round: number // starts at 1
   dealer: number
+  // Derived from the commitment. Absent in v1–v3 tables and receipts.
+  dealerRule?: 'trailing'
   maker: number // -1 until a bid is made
   bid: number
   bids: (number | null)[]
@@ -172,10 +174,21 @@ function firstDealer(options: Options, seed: string) {
   }
 }
 
+/** Seat numbers increase counter-clockwise, starting on the dealer's right. */
+export const firstBidder = (dealer: number, players: number) => (dealer + 1) % players
+
+/** Read the settled score, regardless of which seat presses Next. */
+export function nextDealer(table: Pick<Table, 'dealer' | 'dealerRule' | 'maker' | 'scores' | 'options'>) {
+  const { dealer, dealerRule, maker, scores, options } = table
+  const side = dealer % 2
+  if (dealerRule === 'trailing' && (maker < 0 || scores[side] <= scores[1 - side])) return dealer
+  return (dealer + 1) % options.players
+}
+
 function deal(options: Options, seed: string, dealer: number, round: number, modern: boolean) {
   const n = options.players
   const left = (dealer + n - 1) % n
-  const turn = (dealer + 1) % n
+  const turn = firstBidder(dealer, n)
   const seats = new Set<number>()
   let hands: Card[][]
   let count = 0
@@ -209,7 +222,8 @@ function deal(options: Options, seed: string, dealer: number, round: number, mod
   }
 }
 
-type Version = 'kout-v1' | 'kout-v2' | 'kout-v3'
+const versions = ['kout-v4', 'kout-v3', 'kout-v2', 'kout-v1'] as const
+type Version = typeof versions[number]
 
 function commitmentFor(options: Options, seed: string, version: Version) {
   return bytesToHex(sha256(JSON.stringify([version, 'commit', options, seed])))
@@ -220,7 +234,7 @@ export function createGame(input: Options, seed: string): Game {
   // replay() instead passes the original, committed options directly to start.
   const options = parseOptions(input)
   options.jokerLead = defaults.jokerLead
-  return start(options, seed, 'kout-v3')
+  return start(options, seed, 'kout-v4')
 }
 
 function start(options: Options, seed: string, version: Version): Game {
@@ -228,7 +242,8 @@ function start(options: Options, seed: string, version: Version): Game {
   return {
     options, seed, log: [],
     commitment: commitmentFor(options, seed, version),
-    ...deal(options, seed, firstDealer(options, seed), 1, version === 'kout-v3'),
+    ...(version === 'kout-v4' && { dealerRule: 'trailing' as const }),
+    ...deal(options, seed, firstDealer(options, seed), 1, version === 'kout-v3' || version === 'kout-v4'),
     scores: [0, 0], history: [], winner: null, reason: null,
   }
 }
@@ -337,6 +352,7 @@ export function view(g: Game, seat: number): View {
   return {
     options, phase, turn, round, dealer, maker, bid, bids, malzoom, trump, trick,
     tricks, won, scores, history, winner, reason, commitment,
+    ...(g.dealerRule && { dealerRule: g.dealerRule }),
     hand: g.hands[seat].slice(), counts: g.hands.map(h => h.length), seat, legal: choices(g, seat),
     reveal: phase === 'end' ? { seed: g.seed, log: g.log } : null,
   }
@@ -402,13 +418,13 @@ function applyAction(game: Game, seat: number, request: Action, historicalPlay: 
   const next = (seat + 1) % g.options.players
   switch (action.type) {
     case 'next': {
-      // A live table always upgrades on its next deal. Only an archived
+      // A live pre-Hamam table enables redraws on its next deal. Only an archived
       // log can replay an unmarked pre-v3 deal. Ignore client-supplied flags.
       if (!g.hamam && (!replaying || (request.type === 'next' && request.upgrade === 3))) {
         action.upgrade = 3
       }
       const modern = !!g.hamam || action.upgrade === 3
-      return { ...g, ...deal(g.options, g.seed, (g.dealer + 1) % g.options.players, g.round + 1, modern) }
+      return { ...g, ...deal(g.options, g.seed, nextDealer(g), g.round + 1, modern) }
     }
     case 'bid': {
       g.bids = [...g.bids]
@@ -458,8 +474,7 @@ export function replay(
   // sliced log cannot distinguish a legacy continuation from a live finish.
   if (!Number.isSafeInteger(steps) || steps < 0 || steps > log.length) throw new Error('Invalid replay step')
   // Diwaniya saves predate the commitment field. Receipts bind the
-  // original dealing policy, including any Hamam redraws under v3.
-  const versions: Version[] = ['kout-v3', 'kout-v2', 'kout-v1']
+  // dealing policy, including v3 Hamam and v4 trailing-team rotation.
   const parsed = parseOptions(options)
   const version = commitment === undefined ? 'kout-v1'
     : versions.find(v => commitmentFor(parsed, seed, v) === commitment)
