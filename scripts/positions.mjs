@@ -17,16 +17,16 @@ const scenarios = {
   big: [845],
   break: [1],
   comeback: [76],
-  win: [4],
+  win: [13],
   loss: [1],
   bawan: [25],
   broken: [1],
-  kout: [7544],
+  kout: [724],
 }
 
 // Check the rendered scene against the outcome we selected, not just the
 // presence of a generic result. The old Kout seed now plays to target,
-// so use a fresh 51–0 deal for builds with optional joker replies.
+// so use a fresh 51–0 deal for builds with trailing-team dealing.
 export const moments = {
   made: 'made',
   missed: 'miss',
@@ -48,7 +48,9 @@ export const moments = {
 export function practice(name, rules = currentRules, bots = currentBots) {
   const { act, view, createGame, defaults, verify } = rules
   const strict = defaults.jokerLead === 'bawan'
-  const [n, cut] = !strict && name === 'kout' ? [2372] : scenarios[name]
+  // Gallery comparisons against fixed-rotation builds need their own seeds.
+  const fixed = { win: [4], kout: [strict ? 7544 : 2372] }
+  const [n, cut] = (!rules.nextDealer && fixed[name]) || scenarios[name]
   const seed = n.toString(16).padStart(64, '0')
   const options = {
     ...defaults,
@@ -100,7 +102,7 @@ export function practice(name, rules = currentRules, bots = currentBots) {
     const cameBack = game.history.slice(0, -1).some(({ scores }) => scores[1] - scores[0] >= 10)
     if (name === 'comeback') {
       assert(cameBack)
-      assert.deepEqual(game.scores, strict ? [103, 91] : [104, 73])
+      assert.deepEqual(game.scores, game.dealerRule ? [104, 63] : strict ? [103, 91] : [104, 73])
     } else if (name === 'win') assert(!cameBack)
   } else if (game.phase === 'round') {
     assert.equal(game.history[0].made, name === 'made' || name === 'big')

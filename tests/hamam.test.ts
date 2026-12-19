@@ -83,21 +83,22 @@ function pass(g: Game) {
   return g
 }
 
-for (const [options, hex] of [
-  [defaults, '7ad'],
-  [six, '7'],
+for (const [options, hex, currentSeed] of [
+  [defaults, '7ad', 'talab-71'],
+  [six, '7', 'talab-1'],
 ] as const) {
-  test(`Bo ${options.players} · the next deal advances once, including on a live legacy table`, () => {
+  test(`Bo ${options.players} · Hamam retries the chosen dealer on current and legacy tables`, () => {
     const opts = { ...options, forceDealer: false }
     const original = pass(replay(opts, seed(hex), []))
-    const current = pass(createGame(opts, seed(hex)))
+    const current = pass(createGame(opts, currentSeed))
     const oldLog = [...original.log, { type: 'next' } as const]
     assert.ok(replay(opts, original.seed, oldLog, original.commitment).hands.some(isHamam))
     for (const prev of [original, current]) {
       const g = act(prev, prev.turn, { type: 'next' })
       assert.equal(g.hamam?.count, 1)
       assert.ok(!g.hands.some(isHamam))
-      assert.equal(g.dealer, (prev.dealer + 1) % options.players)
+      assert.equal(g.dealer, prev === original ? (prev.dealer + 1) % options.players : prev.dealer)
+      assert.equal(g.turn, (g.dealer + 1) % options.players)
       assert.equal(g.round, 2)
       assert.deepEqual(g.history, prev.history)
       assert.deepEqual(g.scores, prev.scores)

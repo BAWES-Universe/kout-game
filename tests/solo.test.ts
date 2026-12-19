@@ -4,6 +4,7 @@ import { observe, verified } from '../src/audit'
 import { createGame, defaults, replay, type Action, type Options } from '../src/game/rules'
 import { HAMAM_MS, type Snapshot } from '../src/session'
 import { hasSave, solo } from '../src/solo'
+import { modes, opening as dealerOpening, settle } from './dealer'
 import { partnerAce } from './optional'
 import { save } from './yikhees'
 
@@ -79,7 +80,8 @@ test('Continue shows a newly decided Diwaniya result exactly once without claimi
 
 test('Continue rejects already finished games and invalid saves, and preserves current in-progress saves', (t) => {
   const items = storage(t)
-  const { commitment } = createGame(options, seed)
+  // Recorded by the fixed-rotation v3 engine.
+  const commitment = '1b097d137f7e26a65ceb27479b3f2886d52a38956c2ab39631df90f0e869df40'
   const log = [...opening, ...second]
   const playedOut = [
     ...legacy,
@@ -169,19 +171,20 @@ test('an older tab cannot overwrite current practice and lesson saves', async (t
   await Promise.resolve()
   session.close()
   assert.equal(items.has(key), false)
-  const saved = items.get('kout.solo.v5')!
+  const saved = items.get('kout.solo.v6')!
   assert.equal(JSON.parse(saved).commitment, current.commitment)
   const lesson = solo(options, profile, () => {}, 'lesson')
   await Promise.resolve()
   lesson.close()
-  const practice = items.get('kout.lesson.v5')!
+  const practice = items.get('kout.lesson.v6')!
   assert.ok(practice)
   items.set(key, oldMatch)
   items.set('kout.solo.v3', oldMatch)
   items.delete('kout.lesson.v1')
   items.delete('kout.lesson.v3')
   items.delete('kout.lesson.v4')
-  assert.equal(items.get('kout.lesson.v5'), practice)
+  items.delete('kout.lesson.v5')
+  assert.equal(items.get('kout.lesson.v6'), practice)
   const seen: Snapshot[] = []
   const back = solo(defaults, profile, (s) => seen.push(s), 'resume')
   await Promise.resolve()
@@ -206,7 +209,7 @@ test('a previous build’s red opening on eight resumes from v3 without changing
   await Promise.resolve()
   old.close()
   assert.equal(items.has('kout.solo.v3'), false)
-  assert.equal(JSON.parse(items.get('kout.solo.v5')!).commitment, previous.commitment)
+  assert.equal(JSON.parse(items.get('kout.solo.v6')!).commitment, previous.commitment)
   assert.deepEqual(seen[0].view.trick, [{ seat: 0, card: 'JR', dead: false }])
 
   // A still-open Hamam tab saves again. Continue sticks to the migrated match.
@@ -244,3 +247,36 @@ for (const players of [4, 6] as const) {
     assert.ok(seen[2].view.hand.includes(players === 4 ? 'JR' : 'JB'))
   })
 }
+
+test('Continue keeps new dealer order across reloads and preserves fixed rotation in a v5 save', async (t) => {
+  const items = storage(t)
+  const seen: Snapshot[] = []
+  const resume = () => solo(defaults, profile, (s) => seen.push(s), 'resume')
+  const old = replay(
+    { ...options, forceDealer: false },
+    'prior-0',
+    bids(0, 0, 0, 0),
+    'd9d0d0e5e1b9942de2352e7660fc723dc5b4d61c16f9da86beea2dba3306fbde',
+  )
+  for (const legacy of [true, false]) {
+    items.clear()
+    items.set('kout.solo.v5', save(old))
+    if (!legacy) items.set('kout.solo.v6', save(settle(dealerOpening(modes[0], modes[0].hold), 3)))
+    const session = resume()
+    await Promise.resolve()
+    assert.equal(seen.at(-1)!.view.dealer, 3)
+    session.act({ type: 'next' })
+    session.close()
+    assert.equal(seen.at(-1)!.view.dealer, legacy ? 0 : 3)
+    assert.equal(items.has('kout.solo.v5'), false)
+    assert.ok(items.has('kout.solo.v6'))
+    const again = resume()
+    await Promise.resolve()
+    again.close()
+    const { round, dealer, turn, dealerRule } = seen.at(-1)!.view
+    assert.equal(round, 2)
+    assert.equal(dealer, legacy ? 0 : 3)
+    assert.equal(turn, legacy ? 1 : 0)
+    assert.equal(dealerRule, legacy ? undefined : 'trailing')
+  }
+})

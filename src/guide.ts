@@ -2,7 +2,7 @@ import { callPoints, type Options } from './game/rules'
 import { cardURL } from './cards'
 
 /** Show one useful example first. The fine print follows the current table. */
-export function guide(options: Options, ar: boolean): string {
+export function guide(options: Options, ar: boolean, trailingDeals = true): string {
   const { players, old, timer, target, forceDealer, jokerLead, kout, bawan } = options
   const t = (en: string, kw: string) => (ar ? kw : en)
   const section = (title: string, lines: string[]) =>
@@ -45,9 +45,15 @@ export function guide(options: Options, ar: boolean): string {
           'Bab means five. Think you can take every hand? Call Bawan for nine!',
           'الباب خمس لمّات. تقدرون تاخذون التسع؟ قول باون!',
         ),
+    trailingDeals
+      ? t(
+          'The team behind deals. The team ahead gets the first call.',
+          'التوزيع على اللي ورا، وأول طلب حق اللي جدام.',
+        )
+      : '',
     t(
-      'The player to the dealer’s right goes first. You each get one turn. Go higher or say Taf to pass.',
-      'أول واحد يطلب اللي يمين الموزّع، وكل واحد له مرّة. يا تزيد يا تقول طاف.',
+      'Start on the dealer’s right and go counterclockwise. The dealer calls last. You get one turn to raise or say Taf.',
+      'نبلّش من يمين الموزّع وندور عكس عقارب الساعة. الموزّع آخر واحد يطلب. لك مرّة وحدة، يا تزيد يا تقول طاف.',
     ),
     forceDealer
       ? t(
@@ -181,6 +187,31 @@ export function guide(options: Options, ar: boolean): string {
             'باون بأي توزيعة، إذا يبتوه تفوزون على طول.',
           ),
   ])
+  const dealer = section(t('Who deals next?', 'منو يوزّع؟'), [
+    t(
+      'We draw for the first deal. High card deals.',
+      'أول توزيعة نسحب ورقة لكل واحد. اللي تطلع له أكبر ورقة يوزّع.',
+    ),
+    trailingDeals
+      ? t(
+          'After that, the team behind deals and the team ahead gets the first call. It goes to the player on the dealer’s right.',
+          'عقبها التوزيع على الفريق المتأخّر، وأول طلب حق الفريق المتقدّم. يطلب اللي على يمين الموزّع.',
+        )
+      : t(
+          'This game started under the earlier rule. After each deal, the player on the dealer’s right deals next.',
+          'هاللعبة بدت على القانون القديم. عقب كل توزيعة يوزّع اللي على يمين الموزّع.',
+        ),
+    trailingDeals
+      ? t(
+          'Still behind or tied? The same player deals again. Only when their team pulls ahead does the deal move one seat to the right.',
+          'بعدكم ورا أو تعادلتوا؟ نفس الموزّع يكمّل. بس إذا سبقتوا، يوزّع اللي على يمينه.',
+        )
+      : '',
+    trailingDeals && !forceDealer
+      ? t('Everyone said Taf? Same dealer, same score.', 'الكل طاف؟ نفس الموزّع والنتيجة مثل ما هي.')
+      : '',
+    t('Hamam? Same dealer, fresh cards.', 'طلع حمام؟ نفس الموزّع يوزّع من يديد.'),
+  ])
   const hamam = section(t('What’s Hamam?', 'شنو يعني حمام؟'), [
     old
       ? t(
@@ -196,5 +227,5 @@ export function guide(options: Options, ar: boolean): string {
       'إذا طلع حمام عند أي واحد، نفس الموزّع يوزّع للكل من يديد قبل لا نطلب. ماكو نقاط، وإذا تكرّرت نعيدها.',
     ),
   ])
-  return intro + bidding + play + jokers + scoring + hamam
+  return intro + bidding + play + jokers + scoring + dealer + hamam
 }

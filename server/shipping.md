@@ -180,3 +180,12 @@ with that hash. If session storage was blocked, refreshing destroys the
 old tab’s in-memory observations. An independent replay checks the deal
 against the hash but cannot recover that tab’s hand fingerprints.
 The database schema, action format, commitments and deal key are unchanged.
+
+Awwal Talab introduces v4 commitments for new tables, including waiting
+rooms when they start. Started rooms keep their original commitment and
+fixed dealer order. Keep both orders and the v4 reader in future builds.
+An older module can cut the deck from the wrong seat even when the schema
+plan is empty. Fix forward if Pages fails after the module upgrade.
+Refresh older tabs after Pages ships to verify v4 receipts. Preserve the
+first hash and replay as described above. This release needs no schema
+change, key rotation or new secret.

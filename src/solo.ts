@@ -4,12 +4,12 @@ import { dealView, HAMAM_MS, type Profile, type Session, type Snapshot } from '.
 
 // A still-open older tab must not overwrite a match it cannot replay.
 // Storage generations are independent of the commitment version.
-const saveKey = 'kout.solo.v5'
-const lessonKey = 'kout.lesson.v5'
+const saveKey = 'kout.solo.v6'
+const lessonKey = 'kout.lesson.v6'
 const priorKeys = (key: string) =>
   key === saveKey
-    ? ['kout.solo.v4', 'kout.solo.v3', 'kout.solo.v1']
-    : ['kout.lesson.v4', 'kout.lesson.v3', 'kout.lesson.v1']
+    ? ['kout.solo.v5', 'kout.solo.v4', 'kout.solo.v3', 'kout.solo.v1']
+    : ['kout.lesson.v5', 'kout.lesson.v4', 'kout.lesson.v3', 'kout.lesson.v1']
 
 function retire(key: string) {
   for (const prior of priorKeys(key)) localStorage.removeItem(prior)

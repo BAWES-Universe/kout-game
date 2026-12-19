@@ -1,7 +1,7 @@
 import { audio } from './audio'
 import { awardLine } from './career'
 import { ar, icon, mode, pip, portrait, reduced, seatName, t, team, tool } from './design'
-import { winner } from './game/rules'
+import { firstBidder, nextDealer, winner } from './game/rules'
 import { insignia } from './insignia'
 import { optionsBid } from './hud'
 import { deficit, moment, momentTitle, scene } from './moment'
@@ -48,6 +48,16 @@ export function celebration(s: Snapshot) {
   const final = v.tricks.at(-1)
   const hero = final ? winner(final, v.trump!) : -1
   const level = s.reward && s.reward.level > s.reward.previousLevel
+  const nextRole = (side: number) => {
+    if (end) return ''
+    const dealer = nextDealer(v)
+    const deals = dealer % 2 === side
+    const player = deals ? dealer : firstBidder(dealer, v.options.players)
+    const role = deals ? t('Next dealer', 'التوزيع الياي') : t('First call', 'أول طلب')
+    return `<div class="next-role" data-role="${deals ? 'dealer' : 'first'}" data-seat="${player}">
+      <span>${role}</span><bdi>${seatName(s, player)}</bdi>
+    </div>`
+  }
   const score = (side: number) => {
     const portraits = s.players
       .map((p, i) =>
@@ -58,6 +68,7 @@ export function celebration(s: Snapshot) {
       <div class="collective">${portraits}</div>
       <span>${team(side === ours)}${side === r.team ? ` <strong dir="ltr">+${r.points}</strong>` : ''}</span>
       <b>${v.scores[side]}</b>
+      ${nextRole(side)}
     </div>`
   }
   const label =
@@ -68,7 +79,7 @@ export function celebration(s: Snapshot) {
           ? t(kind === 'win' ? 'Final score' : 'Our match!', 'اللعبة لنا')
           : t('Their match', 'اللعبة لهم')
         : kind === 'pass'
-          ? t('New dealer', 'نوزّع من يديد')
+          ? t('Deal again', 'نوزّع من يديد')
           : win
             ? t('Our deal', 'هالتوزيعة لنا')
             : t('Their deal', 'هالتوزيعة لهم')

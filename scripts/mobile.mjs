@@ -8,6 +8,7 @@ import { play } from './play-card.mjs'
 
 const { createGame, defaults } = await tsImport('../src/game/rules.ts', import.meta.url)
 const { opening, save: saveGame } = await tsImport('../tests/yikhees.ts', import.meta.url)
+const dealer = await tsImport('../tests/dealer.ts', import.meta.url)
 const { partnerAce } = await tsImport('../tests/optional.ts', import.meta.url)
 const { practice } = await tsImport('./positions.mjs', import.meta.url)
 
@@ -31,7 +32,7 @@ async function handset(browser, url) {
   async function resume(name, tips = false) {
     const { save, card } = practice(name)
     await page.evaluate(
-      (data) => localStorage.setItem('kout.solo.v5', data),
+      (data) => localStorage.setItem('kout.solo.v6', data),
       JSON.stringify({ ...JSON.parse(save), tips }),
     )
     await page.reload()
@@ -55,7 +56,7 @@ async function handset(browser, url) {
   // Resume during three back-to-back void deals in reduced motion.
   const { options, seed, commitment } = createGame({ ...defaults, players: 6 }, '1d'.padStart(64, '0'))
   await page.evaluate(
-    data => localStorage.setItem('kout.solo.v5', data),
+    data => localStorage.setItem('kout.solo.v6', data),
     JSON.stringify({ options, seed, commitment, log: [], announcing: true }),
   )
   await page.reload()
@@ -92,10 +93,26 @@ async function handset(browser, url) {
   const hamam = find('#dialog details').last()
   await hamam.locator('summary').tap()
   assert.match(await hamam.innerText(), /ماكو نقاط/)
+  const order = find('#dialog details').nth(-2)
+  await order.locator('summary').tap()
+  assert.match(await order.innerText(), /أول طلب حق الفريق المتقدّم/)
+  const mode = dealer.modes[0]
+  const behind = dealer.settle(dealer.opening(mode, mode.hold), 3)
+  await page.evaluate(data => localStorage.setItem('kout.solo.v6', data), saveGame(behind))
+  await page.reload()
+  await tap('#lobby [data-do=resume]')
+  await find('#actions.round .next-role[data-role=dealer][data-seat="3"]').waitFor()
+  await find('#actions.round .next-role[data-role=first][data-seat="0"]').waitFor()
+  await tap('#actions [data-do=next]')
+  await find('#hand .card').nth(8).waitFor()
+  await find('#seats .seat[data-seat="3"] .dealer').waitFor()
+  await find('#seats .seat.active[data-seat="0"]').waitFor({ state: 'attached' })
+  assert.match(await find('#actions .caption').innerText(), /أول طلب لك/)
+
   // Partner leads A♠, followed by 8♠. A real tap on a low club must
   // leave the joker in hand even though spades are Hokom.
   await page.evaluate(
-    data => localStorage.setItem('kout.solo.v5', data),
+    data => localStorage.setItem('kout.solo.v6', data),
     JSON.stringify({ ...JSON.parse(saveGame(partnerAce(4))), tips: true }),
   )
   await page.reload()
@@ -109,7 +126,7 @@ async function handset(browser, url) {
 
   // Both jokers die on the last hand. Feedback survives reduced motion.
   const game = opening(6, 5)
-  await page.evaluate(data => localStorage.setItem('kout.solo.v5', data), saveGame(game))
+  await page.evaluate(data => localStorage.setItem('kout.solo.v6', data), saveGame(game))
   await page.reload()
   await tap('#lobby [data-do=resume]')
   await find('[data-card=JR].playable').waitFor()
@@ -188,7 +205,7 @@ async function handset(browser, url) {
   assert.deepEqual(errors, [])
   console.log(
     browser.browserType().name(),
-    '✓ Arabic onboarding, Hamam, optional joker, Hokom, return, interrupted drag, Bawan and share',
+    '✓ Arabic onboarding, Hamam, dealer and first call, optional joker, Hokom, return, interrupted drag, Bawan and share',
   )
 }
 
