@@ -19,9 +19,9 @@ const scenarios = {
   comeback: [76],
   win: [13],
   loss: [1],
-  bawan: [25],
+  bawan: [39],
   broken: [1],
-  kout: [724],
+  kout: [3388],
 }
 
 // Check the rendered scene against the outcome we selected, not just the
@@ -48,12 +48,16 @@ export const moments = {
 export function practice(name, rules = currentRules, bots = currentBots) {
   const { act, view, createGame, defaults, verify } = rules
   const strict = defaults.jokerLead === 'bawan'
-  // Gallery comparisons against fixed-rotation builds need their own seeds.
-  const fixed = { win: [4], kout: [strict ? 7544 : 2372] }
-  const [n, cut] = (!rules.nextDealer && fixed[name]) || scenarios[name]
+  // Archived galleries use the original rotation or an earlier bot policy.
+  const archived = { bawan: [25], kout: [724] }
+  const fixed = { ...archived, win: [4], kout: [strict ? 7544 : 2372] }
+  const prior = !rules.nextDealer ? fixed : defaults.difficulty === 'normal' ? archived : {}
+  const [n, cut] = prior[name] ?? scenarios[name]
   const seed = n.toString(16).padStart(64, '0')
   const options = {
     ...defaults,
+    // The seeded gallery positions were played at Regular.
+    difficulty: 'normal',
     timer: 0,
     old: name === 'old',
     forceDealer: name !== 'pass' && defaults.forceDealer,

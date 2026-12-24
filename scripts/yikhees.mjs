@@ -40,7 +40,7 @@ async function capture(lane, players) {
         ? '2da88e5297a6ef8e694dde975f6cc3dfa77d92b25e1cca172f853ecc2c434483'
         : '6aeee976f59fbb83641c2a5226e1f7f7fa99533de1335bca7db585989f183fc6'
     const data = before
-      ? save(replay({ ...game.options, jokerLead: 'standard' }, game.seed, game.log, original))
+      ? save(replay({ ...game.options, difficulty: 'normal', jokerLead: 'standard' }, game.seed, game.log, original))
       : save(game)
     await page.addInitScript(installAudioTap)
     await page.addInitScript(

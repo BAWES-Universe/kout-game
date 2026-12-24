@@ -600,6 +600,48 @@ async function hamam(peers: DbConnection[]) {
   assert.fail('No Hamam in 400 Bo 6 deals')
 }
 
+// One real scheduled bot, all other seats held by independent connections.
+// Only the disposable loopback publisher can reconstruct the reference game.
+async function expertTable(peers: DbConnection[], players: 4 | 6, old = false) {
+  const humans = peers.slice(0, players - 1)
+  const [host] = humans
+  const options = { ...defaults, players, old, timer: 0 }
+  await enter(host, '', options)
+  const { code } = state(host)
+  assert.equal(state(host).view.options.difficulty, 'hard')
+  const [[payload]] = inspect(`SELECT payload FROM room WHERE code = '${code}'`)
+  let game = createGame(options, JSON.parse(payload).game.seed)
+  for (const guest of humans.slice(1)) await enter(guest, code)
+  const bot = players - 1
+  await waitFor(() => state(host).players.filter(p => p.bot).length === 1, 'one Expert seat')
+  assert.ok(state(host).players[bot].bot)
+  await setup(host, { type: 'start' })
+  const phases = new Set<string>()
+  while (true) {
+    await waitFor(() => humans.every(db => {
+      const s = state(db)
+      return !s.lobby && !s.hamam && s.revision === game.log.length
+    }), 'scheduled Expert move')
+    for (const [seat, db] of humans.entries()) {
+      const observed = state(db)
+      assert.deepEqual(observed.view, seatView(game, seat))
+      const raw = JSON.stringify(observed)
+      assert.doesNotMatch(raw, /"(?:seed|log|hands|owners)"/)
+      for (const card of game.hands[bot]) assert.ok(!raw.includes(JSON.stringify(card)))
+    }
+    if (game.tricks.length) break
+    const v = seatView(game, game.turn)
+    // Humans pass when possible. Use the normal scheduler for every bot
+    // action and compare the resulting public play to the local engine.
+    const action = game.turn === bot ? chooseAction(v, 'hard') : v.legal[0]
+    if (game.turn === bot) phases.add(v.phase)
+    else await move(humans[game.turn], action)
+    game = act(game, game.turn, action)
+  }
+  assert.ok(phases.has('bid') && phases.has('play'))
+  console.log('✓ Scheduled Expert agrees with solo and keeps unplayed cards private in', old ? 'Old Kout' : 'Bo ' + players)
+}
+
 async function clocks(peers: DbConnection[]) {
   const [host] = peers
   const options: Options = { ...defaults, players: 6, difficulty: 'hard', timer: 3 }
@@ -735,7 +777,7 @@ async function upgrade() {
   assert.ok(stats.every(p => p.xp > 0 && p.deals === 1))
   assert.ok(before.every(s => !s.progress))
   const lobby = await connect()
-  await recover(lobby, '', { ...defaults, jokerLead: 'standard' })
+  await recover(lobby, '', { ...defaults, jokerLead: 'standard', difficulty: 'normal' })
   const invite = state(lobby).code
   const daily = await connect()
   await daily.reducers.enter({ name: 'فهد', avatar: 1, options: 'ranked', code: '' })
@@ -775,6 +817,7 @@ async function upgrade() {
   await setup(owner, { type: 'start' })
   assert.equal(state(owner).view.options.jokerLead, 'bawan')
   assert.equal(state(owner).view.dealerRule, 'trailing')
+  assert.equal(state(owner).view.options.difficulty, 'normal')
   const ranked = await connect(daily.token)
   await recover(ranked, board.active)
   assert.equal(state(ranked).view.commitment, commitment)
@@ -805,6 +848,9 @@ try {
   await dealerOrder(peers, 4)
   await dealerOrder(peers, 6)
   await dealerOrder(peers, 4, true)
+  await expertTable(peers, 4)
+  await expertTable(peers, 6)
+  await expertTable(peers, 4, true)
   await clocks(peers)
   await recheck()
 } finally {

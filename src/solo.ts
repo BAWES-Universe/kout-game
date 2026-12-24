@@ -1,5 +1,5 @@
 import { botPlayers, chooseAction } from './game/bots'
-import { act, createGame, replay, view, type Action, type Game, type Options } from './game/rules'
+import { act, createGame, replay, view, type Action, type Game, type Options, type View } from './game/rules'
 import { dealView, HAMAM_MS, type Profile, type Session, type Snapshot } from './session'
 
 // A still-open older tab must not overwrite a match it cannot replay.
@@ -118,6 +118,44 @@ export function solo(
   let timer: ReturnType<typeof setTimeout> | undefined
   let reply: ReturnType<typeof setTimeout> | undefined
   let closed = false
+  let worker: Worker | undefined
+  let unavailable = false
+
+  function stopWorker() {
+    worker?.terminate()
+    worker = undefined
+    unavailable = true
+  }
+
+  // Let Expert use the existing pause to think off the rendering thread.
+  // Messages can only prepare an action. The turn timer alone can play it,
+  // using the identical local policy if a worker is blocked, offline or late.
+  function prepare(seat: View) {
+    let ready: Action | undefined
+    if (
+      seat.seat !== 0 &&
+      seat.options.difficulty === 'hard' &&
+      seat.legal.length > 1 &&
+      !unavailable &&
+      typeof Worker !== 'undefined'
+    ) {
+      const turn = game.log.length
+      try {
+        worker ??= new Worker(new URL('./solo.worker.ts', import.meta.url), { type: 'module' })
+        worker.onerror = (event) => {
+          event.preventDefault()
+          stopWorker()
+        }
+        worker.onmessage = ({ data }) => {
+          if (data.turn === turn) ready = data.action
+        }
+        worker.postMessage({ turn, seat })
+      } catch {
+        stopWorker()
+      }
+    }
+    return () => ready ?? chooseAction(seat, seat.options.difficulty)
+  }
 
   function emit() {
     if (!closed) onState({ ...dealView(game, 0, announcing), players, deadline, code: null, reaction })
@@ -144,12 +182,14 @@ export function solo(
       const think = human ? game.options.timer * 1_000 : 850 + Math.round(Math.random() * 400)
       if (think) {
         if (human) deadline = Date.now() + pause + think
+        const decide = prepare(view(game, game.turn))
         timer = setTimeout(() => {
-          if (!closed) advance(chooseAction(view(game, game.turn), game.options.difficulty))
+          if (!closed) advance(decide())
         }, pause + think)
       }
     }
     if (game.phase === 'round' || game.phase === 'end') coaching = false
+    if (game.phase === 'end') stopWorker()
     saveGame(game, key, coaching, announcing)
     emit()
   }
@@ -204,6 +244,7 @@ export function solo(
     },
     close() {
       closed = true
+      stopWorker()
       clearTimeout(timer)
       clearTimeout(reply)
     },

@@ -2,7 +2,8 @@ import { chromium } from 'playwright'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
 import { readFile, mkdir } from 'node:fs/promises'
-import { verify } from '../src/game/rules.ts'
+import { chooseAction } from '../src/game/bots.ts'
+import { act, createGame, verify, view } from '../src/game/rules.ts'
 import { practice } from './positions.mjs'
 // Exercise real input, settlement and the replay download. Only time is
 // accelerated here. Use capture.mjs for real-time motion and sound.
@@ -19,6 +20,8 @@ try {
     })
     p.setDefaultTimeout(15000)
     const errors = []
+    const workers = []
+    p.on('worker', (worker) => workers.push(worker.url()))
     p.on('pageerror', (e) => {
       console.log(e)
       errors.push(e)
@@ -31,7 +34,7 @@ try {
     await p.click('[data-do=welcome]')
     await p.click('[data-players="' + n + '"]')
     await p.selectOption('[data-key="target"]', '31')
-    await p.selectOption('[data-key="difficulty"]', 'hard')
+    assert.equal(await p.locator('[data-key="difficulty"]').inputValue(), 'hard')
     await p.click('[data-do=solo]')
     await p.waitForTimeout(200)
     await p.click('#topbar [data-do=scores]')
@@ -99,8 +102,19 @@ try {
     const [f] = await Promise.all([p.waitForEvent('download'), p.click('[data-do=audit]')])
     const v = JSON.parse(await readFile(await f.path(), 'utf8'))
     assert.ok(verify(v, commit))
+    assert.ok(workers.some((url) => url.includes('solo.worker')))
+    // At settlement the deal is public. Rebuild the information available
+    // at each turn, including turns accelerated past the worker's reply.
+    let game = createGame(v.options, v.reveal.seed)
+    for (const action of v.reveal.log) {
+      if (game.turn !== 0 && game.phase !== 'round') {
+        assert.deepEqual(action, chooseAction(view(game, game.turn), 'hard'))
+      }
+      game = act(game, game.turn, action)
+    }
     assert.deepEqual(v.options.target, 31)
     assert.equal(v.options.old, n === 0)
+    assert.equal(v.options.difficulty, 'hard')
     assert.equal(v.options.players, n || 4)
     assert.equal(v.phase, 'end')
     const size = n ? 9 : 8

@@ -150,6 +150,7 @@ for (const { players, old, seed, hash, dealers, scores, log } of archives) {
       ...defaults,
       players,
       old,
+      difficulty: 'normal',
       target: 31,
       timer: 0,
       forceDealer: false,

@@ -194,7 +194,7 @@ for (const [players, seed, commitment, line, scores] of [
       { type: 'trump', suit: 'S' },
       ...line.split(' ').map((card) => ({ type: 'play' as const, card })),
     ]
-    const done = replay({ ...defaults, players, target: 31, timer: 0 }, seed, log, commitment)
+    const done = replay({ ...defaults, players, difficulty: 'normal', target: 31, timer: 0 }, seed, log, commitment)
     assert.deepEqual(done.scores, scores)
     assert.equal(done.reason, 'bawan')
     assert.deepEqual(done.log, log)

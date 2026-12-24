@@ -25,7 +25,7 @@ export interface Options {
 }
 export const defaults: Options = {
   players: 4, target: 101, old: false, forceDealer: true, malzoom: 5,
-  bawan: 'first', kout: true, jokerLead: 'bawan', timer: 30, difficulty: 'normal',
+  bawan: 'first', kout: true, jokerLead: 'bawan', timer: 30, difficulty: 'hard',
 }
 export interface Play {
   seat: number
