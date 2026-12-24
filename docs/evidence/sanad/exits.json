@@ -1,0 +1,963 @@
+{
+  "prefix": "sanad-v1/",
+  "modes": {
+    "4": {
+      "kept": 3,
+      "lost": 0,
+      "same": 22,
+      "records": [
+        {
+          "i": 629,
+          "step": 34,
+          "seat": 2,
+          "need": 1,
+          "played": "JR",
+          "cheaper": "KS",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 633,
+          "step": 24,
+          "seat": 1,
+          "need": 5,
+          "played": "JR",
+          "cheaper": "KD",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": false
+          }
+        },
+        {
+          "i": 654,
+          "step": 14,
+          "seat": 1,
+          "need": 6,
+          "played": "JB",
+          "cheaper": "AC",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 664,
+          "step": 22,
+          "seat": 2,
+          "need": 5,
+          "played": "JB",
+          "cheaper": "KH",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": false
+          }
+        },
+        {
+          "i": 667,
+          "step": 32,
+          "seat": 0,
+          "need": 2,
+          "played": "JB",
+          "cheaper": "KC",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": true
+          }
+        },
+        {
+          "i": 677,
+          "step": 34,
+          "seat": 2,
+          "need": 1,
+          "played": "JB",
+          "cheaper": "JH",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 679,
+          "step": 24,
+          "seat": 0,
+          "need": 5,
+          "played": "JB",
+          "cheaper": "KS",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": true
+          }
+        },
+        {
+          "i": 707,
+          "step": 36,
+          "seat": 3,
+          "need": 2,
+          "played": "JR",
+          "cheaper": "QD",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": true
+          }
+        },
+        {
+          "i": 721,
+          "step": 20,
+          "seat": 2,
+          "need": 5,
+          "played": "JR",
+          "cheaper": "JS",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 801,
+          "step": 35,
+          "seat": 3,
+          "need": 1,
+          "played": "JR",
+          "cheaper": "9C",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 841,
+          "step": 10,
+          "seat": 1,
+          "need": 7,
+          "played": "JB",
+          "cheaper": "AH",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 855,
+          "step": 14,
+          "seat": 0,
+          "need": 6,
+          "played": "JB",
+          "cheaper": "8H",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": false
+          }
+        },
+        {
+          "i": 952,
+          "step": 20,
+          "seat": 1,
+          "need": 5,
+          "played": "JB",
+          "cheaper": "KH",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 968,
+          "step": 34,
+          "seat": 2,
+          "need": 1,
+          "played": "JR",
+          "cheaper": "9D",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 995,
+          "step": 26,
+          "seat": 0,
+          "need": 3,
+          "played": "JB",
+          "cheaper": "7D",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1015,
+          "step": 34,
+          "seat": 0,
+          "need": 1,
+          "played": "JR",
+          "cheaper": "KC",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1083,
+          "step": 34,
+          "seat": 0,
+          "need": 2,
+          "played": "JB",
+          "cheaper": "KH",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": false
+          }
+        },
+        {
+          "i": 1092,
+          "step": 23,
+          "seat": 2,
+          "need": 4,
+          "played": "JB",
+          "cheaper": "9C",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1102,
+          "step": 32,
+          "seat": 0,
+          "need": 3,
+          "played": "JB",
+          "cheaper": "10D",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": false
+          }
+        },
+        {
+          "i": 1139,
+          "step": 35,
+          "seat": 1,
+          "need": 1,
+          "played": "JR",
+          "cheaper": "KC",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1144,
+          "step": 28,
+          "seat": 2,
+          "need": 4,
+          "played": "JR",
+          "cheaper": "KC",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": false
+          }
+        },
+        {
+          "i": 1167,
+          "step": 34,
+          "seat": 0,
+          "need": 2,
+          "played": "JR",
+          "cheaper": "QD",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": true
+          }
+        },
+        {
+          "i": 1170,
+          "step": 28,
+          "seat": 1,
+          "need": 3,
+          "played": "JB",
+          "cheaper": "JH",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": true
+          }
+        },
+        {
+          "i": 1173,
+          "step": 34,
+          "seat": 1,
+          "need": 2,
+          "played": "JB",
+          "cheaper": "KS",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": true
+          }
+        },
+        {
+          "i": 1199,
+          "step": 36,
+          "seat": 1,
+          "need": 2,
+          "played": "JR",
+          "cheaper": "QD",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": true
+          }
+        }
+      ]
+    },
+    "6": {
+      "kept": 5,
+      "lost": 0,
+      "same": 29,
+      "records": [
+        {
+          "i": 1276,
+          "step": 52,
+          "seat": 0,
+          "need": 2,
+          "played": "JB",
+          "cheaper": "10D",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": true
+          }
+        },
+        {
+          "i": 1284,
+          "step": 53,
+          "seat": 0,
+          "need": 1,
+          "played": "JR",
+          "cheaper": "6H",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1302,
+          "step": 50,
+          "seat": 4,
+          "need": 1,
+          "played": "JR",
+          "cheaper": "KH",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1417,
+          "step": 50,
+          "seat": 3,
+          "need": 2,
+          "played": "JR",
+          "cheaper": "9H",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1424,
+          "step": 53,
+          "seat": 4,
+          "need": 1,
+          "played": "JB",
+          "cheaper": "KS",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1449,
+          "step": 50,
+          "seat": 1,
+          "need": 2,
+          "played": "JB",
+          "cheaper": "5C",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": true
+          }
+        },
+        {
+          "i": 1467,
+          "step": 44,
+          "seat": 5,
+          "need": 3,
+          "played": "JB",
+          "cheaper": "5C",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1508,
+          "step": 34,
+          "seat": 4,
+          "need": 5,
+          "played": "JB",
+          "cheaper": "4S",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": true
+          }
+        },
+        {
+          "i": 1589,
+          "step": 30,
+          "seat": 0,
+          "need": 6,
+          "played": "JB",
+          "cheaper": "6C",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": true
+          }
+        },
+        {
+          "i": 1603,
+          "step": 50,
+          "seat": 0,
+          "need": 2,
+          "played": "JR",
+          "cheaper": "10D",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": false
+          }
+        },
+        {
+          "i": 1648,
+          "step": 38,
+          "seat": 0,
+          "need": 4,
+          "played": "JR",
+          "cheaper": "10C",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": false
+          }
+        },
+        {
+          "i": 1656,
+          "step": 50,
+          "seat": 2,
+          "need": 1,
+          "played": "JR",
+          "cheaper": "6S",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1673,
+          "step": 26,
+          "seat": 4,
+          "need": 5,
+          "played": "JB",
+          "cheaper": "QC",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1687,
+          "step": 44,
+          "seat": 4,
+          "need": 3,
+          "played": "JR",
+          "cheaper": "7C",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": false
+          }
+        },
+        {
+          "i": 1740,
+          "step": 39,
+          "seat": 3,
+          "need": 4,
+          "played": "JR",
+          "cheaper": "JD",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": true
+          }
+        },
+        {
+          "i": 1772,
+          "step": 48,
+          "seat": 0,
+          "need": 3,
+          "played": "JR",
+          "cheaper": "KS",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": false
+          }
+        },
+        {
+          "i": 1802,
+          "step": 52,
+          "seat": 3,
+          "need": 1,
+          "played": "JR",
+          "cheaper": "QD",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1817,
+          "step": 50,
+          "seat": 1,
+          "need": 1,
+          "played": "JR",
+          "cheaper": "4C",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1818,
+          "step": 48,
+          "seat": 0,
+          "need": 2,
+          "played": "JB",
+          "cheaper": "5C",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": true
+          }
+        },
+        {
+          "i": 1826,
+          "step": 54,
+          "seat": 3,
+          "need": 2,
+          "played": "JB",
+          "cheaper": "10S",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": true
+          }
+        },
+        {
+          "i": 1849,
+          "step": 53,
+          "seat": 0,
+          "need": 1,
+          "played": "JB",
+          "cheaper": "AC",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1863,
+          "step": 40,
+          "seat": 1,
+          "need": 4,
+          "played": "JR",
+          "cheaper": "3S",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": false
+          }
+        },
+        {
+          "i": 1870,
+          "step": 46,
+          "seat": 1,
+          "need": 1,
+          "played": "JB",
+          "cheaper": "2S",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 1893,
+          "step": 52,
+          "seat": 4,
+          "need": 2,
+          "played": "JR",
+          "cheaper": "KD",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": true
+          }
+        },
+        {
+          "i": 1895,
+          "step": 44,
+          "seat": 0,
+          "need": 2,
+          "played": "JB",
+          "cheaper": "8C",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": true
+          }
+        },
+        {
+          "i": 2007,
+          "step": 52,
+          "seat": 5,
+          "need": 2,
+          "played": "JR",
+          "cheaper": "KC",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": true
+          }
+        },
+        {
+          "i": 2090,
+          "step": 42,
+          "seat": 2,
+          "need": 4,
+          "played": "JR",
+          "cheaper": "2D",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": false
+          }
+        },
+        {
+          "i": 2105,
+          "step": 54,
+          "seat": 3,
+          "need": 2,
+          "played": "JB",
+          "cheaper": "9S",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": true
+          }
+        },
+        {
+          "i": 2172,
+          "step": 36,
+          "seat": 0,
+          "need": 5,
+          "played": "JB",
+          "cheaper": "3C",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": false
+          }
+        },
+        {
+          "i": 2238,
+          "step": 50,
+          "seat": 3,
+          "need": 2,
+          "played": "JB",
+          "cheaper": "AH",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": true
+          }
+        },
+        {
+          "i": 2259,
+          "step": 50,
+          "seat": 4,
+          "need": 1,
+          "played": "JR",
+          "cheaper": "8D",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 2304,
+          "step": 50,
+          "seat": 5,
+          "need": 2,
+          "played": "JR",
+          "cheaper": "QH",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": false
+          }
+        },
+        {
+          "i": 2313,
+          "step": 36,
+          "seat": 1,
+          "need": 5,
+          "played": "JR",
+          "cheaper": "6D",
+          "actual": {
+            "win": false,
+            "dead": false
+          },
+          "alternate": {
+            "win": false,
+            "dead": false
+          }
+        },
+        {
+          "i": 2342,
+          "step": 26,
+          "seat": 0,
+          "need": 5,
+          "played": "JB",
+          "cheaper": "QS",
+          "actual": {
+            "win": true,
+            "dead": false
+          },
+          "alternate": {
+            "win": true,
+            "dead": true
+          }
+        }
+      ]
+    }
+  }
+}

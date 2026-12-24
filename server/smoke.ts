@@ -625,11 +625,18 @@ async function expertTable(peers: DbConnection[], players: 4 | 6, old = false) {
     for (const [seat, db] of humans.entries()) {
       const observed = state(db)
       assert.deepEqual(observed.view, seatView(game, seat))
+      // A first-deal Bawan can legitimately release the final receipt.
+      if (game.phase === 'end') {
+        assert.ok(verify(observed.view, game.commitment))
+        continue
+      }
       const raw = JSON.stringify(observed)
       assert.doesNotMatch(raw, /"(?:seed|log|hands|owners)"/)
       for (const card of game.hands[bot]) assert.ok(!raw.includes(JSON.stringify(card)))
     }
-    if (game.tricks.length) break
+    // Exercise the same deductions, late exits and settlement as solo,
+    // checking every connected projection after each scheduled action.
+    if (game.history.length) break
     const v = seatView(game, game.turn)
     // Humans pass when possible. Use the normal scheduler for every bot
     // action and compare the resulting public play to the local engine.

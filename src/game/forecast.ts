@@ -124,7 +124,8 @@ export function forecast(v: Pick<View, 'trick' | 'tricks' | 'options' | 'seat'>,
   const hands: Face[][] = []
   const live = [0, 0, 0, 0, 0]
   const both = face.JR.bit | face.JB.bit
-  return (world: Card[][], bid: number, candidate?: Card, need?: number) => {
+  return (world: Card[][], bid: number, candidate?: Card, need?: number, exposure?: { dead: boolean }) => {
+    if (exposure) exposure.dead = false
     const n = world.length
     // Only resumed tables need the old permission checks. Carry simulated
     // history separately so a later lead sees exactly the cards that fell.
@@ -184,6 +185,9 @@ export function forecast(v: Pick<View, 'trick' | 'tricks' | 'options' | 'seat'>,
       hand.pop()
       live[card.color] ^= card.bit
       if (color < 0 && (!card.wild || canOpen & card.bit)) color = card.color
+      // Count only an actual dead opening on our side before settlement.
+      // A joker still held after closing the deal has no cost.
+      if (exposure && !count && color < 0 && seat % 2 === side) exposure.dead = true
       if (legacy) legacy.trick.push({ seat, card: card.card, dead: color < 0 })
       if (color >= 0 && (!card.color || color === card.color) && card.cost > high) {
         high = card.cost

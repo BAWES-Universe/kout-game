@@ -2,7 +2,7 @@ import { callPoints, isJoker, rank, suit, suits, type Options, type Suit, type V
 import { forecast } from './forecast'
 import { sampleHands, sampler } from './inference'
 
-function holdings(v: View) {
+function holdings(v: Pick<View, 'hand' | 'options'>) {
   return suits
     .map((color) => {
       const cards = v.hand.filter((c) => suit(c) === color)
@@ -42,9 +42,9 @@ function toWin(v: View, side: number) {
 // different loss price and its eight pays 31. A first-deal Bawan can
 // finish the match, and bidding it unlocks both jokers on lead.
 const minimum = {
-  old: [0.565, 0.625, 0.55, 0.35],
-  4: [0.705, 0.755, 0.68, 0.56],
-  6: [0.665, 0.7, 0.625, 0.53],
+  old: [0.53, 0.625, 0.56, 0.37],
+  4: [0.635, 0.78, 0.73, 0.615],
+  6: [0.665, 0.735, 0.67, 0.57],
 }
 
 /**
@@ -65,7 +65,11 @@ export function auction(v: View, difficulty: Options['difficulty']) {
   const us = toWin(v, v.seat % 2)
   const them = toWin(v, 1 - (v.seat % 2))
   if (offer && partner && callPoints(v, true) >= us) return { trump, bid: 0 }
-  const worlds = sampleHands(v, offer ? 56 : 36)
+  // Share deals across offers to reduce the noise on close sixes and
+  // sevens. A single plausible suit already decides the Hokom phase.
+  const candidates = suits.filter((s) => s.strength >= suits[0].strength - 5).slice(0, 2)
+  if (!offer && candidates.length === 1) return { trump, bid: v.bid }
+  const worlds = sampleHands(v, offer ? 112 : 80)
   const min = offer ? Math.max(5, v.bid + 1) : v.bid
   if (!worlds.length) return { trump, bid: v.malzoom ? 5 : 0 }
   const control = v.hand.reduce((n, c) => n + Number(rank(c) >= 14), 0)
@@ -74,11 +78,33 @@ export function auction(v: View, difficulty: Options['difficulty']) {
   const redOnEight = v.options.jokerLead === 'bid' || v.options.jokerLead === 'standard'
   const floors = minimum[v.options.old ? 'old' : v.options.players]
   const jokers = v.hand.length - plain.length
-  const candidates = suits.filter((s) => s.strength >= suits[0].strength - 5).slice(0, 2)
+  // Estimate the cost of passing a contested call. Each hypothetical
+  // maker chooses Hokom solely from their own sampled cards. Count
+  // how often we can set that contract without risking our own.
+  const competing = v.bid > 0 && !partner
+  let contestValue = 0.075
+  if (offer && competing && v.bid + 1 < max && !v.options.old) {
+    let breaks = 0
+    const defenses = new Map<Suit, ReturnType<typeof forecast>>()
+    const probes = worlds.slice(0, 40)
+    for (const world of probes) {
+      const color = holdings({ hand: world[v.maker], options: v.options })[0].color
+      const score =
+        defenses.get(color) ??
+        forecast({ options: v.options, seat: v.maker, trick: [], tricks: [] }, color, v.maker)
+      defenses.set(color, score)
+      if (score(world, v.bid, undefined, v.bid) < v.bid) breaks++
+    }
+    contestValue = Math.max(-0.055, Math.min(0.14, 0.235 - 0.47 * (breaks / probes.length)))
+  }
   let bid = offer ? (v.malzoom ? 5 : 0) : v.bid
   let best = -Infinity
   for (const { color, length } of candidates) {
     const evaluate = forecast(v, color, v.seat)
+    // A long suit headed by ace and king plus a joker or side ace
+    // can support a seven that an equally long broken suit cannot.
+    const solid =
+      length + jokers >= 5 && v.hand.includes('A' + color) && v.hand.includes('K' + color) && control >= 2
     const makes = Array<number>(10).fill(0)
     for (const world of worlds) {
       if (min < 9) {
@@ -107,21 +133,35 @@ export function auction(v: View, difficulty: Options['difficulty']) {
       // If Bab gets us home, don't risk a low percentage raise. Prefer
       // pressure when an opponent is about to close out or win by Kout.
       const closes = reward >= us || instant
-      const competing = v.bid > 0 && !partner
       const danger = competing && (v.bid >= them || (v.bid === 8 && max === 8))
       const risk = (costsMatch ? 0.08 : 0) - (danger ? 0.11 : 0) - (closes ? 0.045 : 0)
       // A raise transfers the lead and choice of Hokom. Support alone is
       // not sufficient to take that choice away from a partner.
-      const cover = partner ? 0.105 + (length < 4 ? 0.08 : 0) : 0
-      const floor = n === 9 ? (instant ? 0.32 : 0.45) : floors[n - 5]
+      const supported = solid && n === 7
+      const cover = partner && !supported ? 0.105 + (length < 4 ? 0.06 : 0) : 0
+      const floor = n === 9 ? (instant ? 0.39 : 0.515) : floors[n - 5]
       const forced = v.malzoom && n === 5
       const lengthBonus = jokers > 0 || control >= 2 ? Math.max(0, length + jokers - 4) : 0
-      const threshold =
-        floor +
-        cover +
-        risk +
-        (v.malzoom && !forced ? 0.065 : 0) -
-        (n >= 7 && n < max ? Math.min(0.13, lengthBonus * 0.05) : 0)
+      // Denying the other team the opening lead has value on the
+      // cheapest overcall. Do not spend it again on a jump or a sweep.
+      const contest = competing && n === v.bid + 1 && n < max ? contestValue : 0
+      let strength = n >= 7 && n < max ? Math.min(0.14, lengthBonus * 0.06) : 0
+      if (supported) strength += 0.095
+      if (v.options.players === 6 && n >= 6 && n <= 8) {
+        // Two extra seats can cut a side ace. Jokers win replies but
+        // cannot draw Hokom on lead. Price the actual suit and its
+        // uninterrupted run once, rather than stacking both bonuses.
+        const long = length >= 6
+        const run = solid && v.hand.includes('Q' + color)
+        if (n === 6) strength = !v.bid && (long || solid) ? 0.055 : 0
+        if (n === 7) {
+          strength = Math.min(0.15, (length - 4) * 0.075)
+          if (solid) strength += run ? 0.14 : 0.065
+        }
+        if (n === 8) strength = long && solid ? 0.1 : run ? 0.08 : 0
+      }
+      const protection = v.malzoom && !forced ? 0.065 : 0
+      const threshold = floor + cover + risk + protection - contest - strength
       if (!forced && chance < threshold) continue
       // A bid that wins the match outranks any other. Among closing
       // calls, prefer the safest. Otherwise take the highest sound bid.

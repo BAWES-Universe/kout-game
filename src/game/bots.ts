@@ -140,9 +140,9 @@ function tactic(v: PlayContext, legal: Card[], oneToGo = false): { card: Card; f
   return { card: result }
 }
 
-// Play through one hypothetical deal. Each simulated seat sees only its own
-// cards when choosing a reply. Search all responses with alpha-beta pruning
-// for the last two tricks (three in Bo 4), where the tree is bounded.
+// Alpha-beta search within one sampled deal, restricted to the last two
+// hands (three with four seats). Apply the same partner protection as
+// the real policy so a plan never relies on a teammate burning a joker.
 function endgame(v: View, world: Card[][], opening: Card) {
   const cards = world.map((hand) => hand.slice())
   const n = v.options.players
@@ -163,7 +163,11 @@ function endgame(v: View, world: Card[][], opening: Card) {
     const trick = state.trick
     state.seat = seat
     state.hand = hand
-    const legal = first ? [first] : legalCards(state)
+    let legal = first ? [first] : legalCards(state)
+    if (!first && trick.length && legal.length > 1 && sameTeam(winner(trick, v.trump!), seat)) {
+      const plain = legal.filter((c) => !isJoker(c))
+      if (plain.length) legal = plain
+    }
     const ours = sameTeam(seat, v.seat)
     let best = ours ? -1 : 10
     for (const card of legal) {
@@ -199,16 +203,33 @@ function endgame(v: View, world: Card[][], opening: Card) {
   return search(v.seat, v.won[v.seat % 2], 0, 1, opening)
 }
 
-function plan(v: View, legal: Card[], preferred: Card) {
-  const required = handTarget(v, v.seat % 2)
-  const need = required - v.won[v.seat % 2]
+// A second joker needs a second entry. Look for an exit before we
+// take the lead with our last ordinary winner.
+function shortOfExits(v: View, need: number) {
+  if (v.options.jokerLead !== 'bawan' || (v.bid === 9 && sameTeam(v.maker, v.seat)) || need <= 1) return false
+  const wild = v.hand.filter(isJoker).length
+  return wild > 0 && (v.hand.length <= 5 || (wild === 2 && v.hand.length <= 6))
+}
+
+function plan(v: View, legal: Card[], preferred: Card, need: number, risk: boolean, runOut: boolean) {
   const exact = v.hand.length <= (v.options.players === 4 ? 3 : 2)
   const worlds = sampleHands(v, exact ? 24 : Math.min(80, Math.floor(340 / legal.length)))
   const evaluate = forecast(v, v.trump!, v.maker)
+  const exposure = { dead: false }
   const trump = v.trump!
   const master = masters(v)
   const length = v.hand.filter((c) => trumpCard(c, trump)).length
   const attack = sameTeam(v.maker, v.seat)
+  // Distinguish a real promotion from holding both top cards. A lower
+  // card in our own sequence should not attract a separate bonus.
+  const promoted = (card: Card) =>
+    !trumpCard(card, trump) &&
+    rank(card) < 14 &&
+    master(card) &&
+    !v.hand.some((other) => suit(other) === suit(card) && rank(other) > rank(card))
+  const liveReply = v.trick.length > 0 && legal.some(isJoker)
+  const plainWins =
+    liveReply && legal.some((c) => !isJoker(c) && winner([...v.trick, playOf(v, c)], trump) === v.seat)
   let best = -Infinity
   let choice = preferred
   for (const card of legal) {
@@ -216,15 +237,31 @@ function plan(v: View, legal: Card[], preferred: Card) {
     if (!v.trick.length && !exact) {
       // Pull their Hokom early with length to give partner's aces a chance.
       if (attack && trumpCard(card, trump) && length >= 3) score += 0.4 * worlds.length
-      if (master(card)) score += 0.14 * worlds.length
+      if (master(card)) score += 0.24 * worlds.length
+      if (promoted(card)) score += 0.5 * worlds.length
     }
     // Insist on a real gain before spending either joker.
-    if (isJoker(card) && v.trick.length) score -= 0.2 * worlds.length
+    if (liveReply && runOut && !isJoker(card)) {
+      // A winner that puts us on lead with only Hokom and a joker
+      // gives us no side suit to return to a partner. Avoid that line
+      // when we need every remaining win and can cash safely here.
+      if (
+        v.hand.every((c) => c === card || trumpCard(c, trump)) &&
+        winner([...v.trick, playOf(v, card)], trump) === v.seat
+      )
+        score -= 0.48 * worlds.length
+    }
+    if (isJoker(card) && v.trick.length) {
+      // Cash when we can still exit, especially with both jokers.
+      // A normal winner carries a much lower price away from the end.
+      const price = runOut ? 0.16 : plainWins && need > 1 ? 1.25 : risk ? -0.25 : 0.22
+      score -= price * worlds.length
+    }
     for (const cards of worlds) {
       if (exact) score += endgame(v, cards, card) * 5
       else {
-        const taken = evaluate(cards, v.bid, card)
-        score += (taken >= need ? 5 : 0) + taken
+        const taken = evaluate(cards, v.bid, card, need, exposure)
+        score += (taken >= need ? 5 : 0) + taken * 0.35 - (exposure.dead ? 1.0 : 0)
       }
     }
     if (score > best) {
@@ -250,19 +287,14 @@ export function chooseAction(v: View, difficulty: Options['difficulty']): Action
   if (legal.every(isJoker) && playOf(v, legal[0]).dead) {
     return { type: 'play', card: legal.includes('JB') ? 'JB' : 'JR' }
   }
-  // A forced run-out can strand a joker even several turns before
-  // the end. Preserve a choice of cashing it on an opponent's lead
-  // only when we need every remaining hand and cannot open with it.
+  // Compare early cashing only if the team needs more wins than we
+  // have ordinary cards left. A joker left over at settlement is fine.
   const team = v.seat % 2
   const need = handTarget(v, team) - v.won[team]
   const canOpen = v.bid === 9 && sameTeam(v.maker, v.seat)
-  const runOut =
-    difficulty === 'hard' &&
-    need === v.hand.length &&
-    need > 1 &&
-    need <= 4 &&
-    v.options.jokerLead === 'bawan' &&
-    !canOpen
+  const risk = shortOfExits(v, need)
+  const plain = v.hand.filter((c) => !isJoker(c))
+  const runOut = risk && need > plain.length
   let compareCash = false
   if (v.trick.length && legal.some(isJoker) && legal.some((c) => !isJoker(c))) {
     const leading = winner(v.trick, v.trump!)
@@ -270,8 +302,11 @@ export function chooseAction(v: View, difficulty: Options['difficulty']): Action
     const takes = (card: Card) => winner([...v.trick, playOf(v, card)], v.trump!) === v.seat
     const last = v.trick.length === v.options.players - 1
     const cheap = legal.filter((c) => !isJoker(c) && takes(c))
-    const plain = v.hand.filter((c) => !isJoker(c))
     const cash = plain.length === 1 && !canOpen && need > 1
+    // No later lead exists when an ordinary card settles the deal.
+    if (!partner && last && need === 1 && cheap.length) {
+      return { type: 'play', card: cheap.reduce((a, b) => (value(a, v.trump!) < value(b, v.trump!) ? a : b)) }
+    }
     compareCash = runOut && !partner && plain.length > 1
     // Even before last seat an established Hokom is a certain winner.
     const master = masters(v)
@@ -285,17 +320,25 @@ export function chooseAction(v: View, difficulty: Options['difficulty']): Action
     )
   }
   const { card: preferred, fixed } = tactic(v, legal, need === 1)
-  // In the endgame even a discard can determine the next lead. Search
-  // the alternatives on a losing reply instead of blindly dropping low.
-  const lateDiscard =
+  // Even a discard can determine the next lead. Compare exits when
+  // short of plain cards, including a discard behind a winning partner.
+  const compareExits =
     difficulty === 'hard' &&
-    v.hand.length <= 3 &&
     legal.length > 1 &&
     v.trick.length &&
-    legal.every((c) => winner([...v.trick, playOf(v, c)], v.trump!) !== v.seat)
-  if (fixed && !lateDiscard && !(compareCash && legal.some(isJoker))) return { type: 'play', card: preferred }
-  const random = sampler(v)
-  if (difficulty === 'easy' && random() < 0.55)
-    return { type: 'play', card: legal[Math.floor(random() * legal.length)] }
-  return { type: 'play', card: difficulty === 'hard' ? plan(v, legal, preferred) : preferred }
+    (risk ||
+      (v.hand.length <= 3 && legal.every((c) => winner([...v.trick, playOf(v, c)], v.trump!) !== v.seat)))
+  if (fixed && !compareExits && !(compareCash && legal.some(isJoker)))
+    return { type: 'play', card: preferred }
+  if (difficulty === 'hard' || risk)
+    return { type: 'play', card: plan(v, legal, preferred, need, risk, runOut) }
+  if (difficulty === 'easy') {
+    const random = sampler(v)
+    // Keep the lesson varied without randomizing away a joker or
+    // choosing a random exit while holding one.
+    if (!v.hand.some(isJoker) && v.hand.length > 3 && random() < 0.55) {
+      return { type: 'play', card: legal[Math.floor(random() * legal.length)] }
+    }
+  }
+  return { type: 'play', card: preferred }
 }

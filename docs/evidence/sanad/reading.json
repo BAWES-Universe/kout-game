@@ -1,0 +1,70 @@
+{
+  "baseline": "a8c7d092103659f76249e0f2b2e945cb50dfa3b0",
+  "prefix": "sanad-v1/",
+  "dealsPerModeAndLevel": 600,
+  "requestedSamplesPerReader": 48,
+  "positions": "Baseline self-play, second player to act on hands 1, 3, 5, 7 and 9 if reached. Eligible positions have at least one unseen target. Paired positions have samples from both readers.",
+  "metric": "Mean squared error per unseen card and other seat, also known as the binary Brier score. Predicted ownership is the fraction of sampled worlds assigning that card to the seat. The observed value is 1 for the actual owner and 0 elsewhere. Lower is better.",
+  "interpretation": "Error reduction is relative to the previous sampler on exactly the same observations. The level labels describe the baseline players producing the traces. Repeated observations of a card or a deal are correlated.",
+  "modes": {
+    "4": {
+      "ustad": {
+        "eligible": 1958,
+        "paired": 1958,
+        "previousEmpty": 0,
+        "currentEmpty": 0,
+        "hokomAceKing": {
+          "cards": 1617,
+          "seatPredictions": 4851,
+          "previous": 0.191985,
+          "current": 0.188149,
+          "errorReductionPct": 2
+        },
+        "jokers": {
+          "cards": 2511,
+          "seatPredictions": 7533,
+          "previous": 0.182016,
+          "current": 0.176135,
+          "errorReductionPct": 3.23
+        }
+      }
+    },
+    "6": {
+      "ustad": {
+        "eligible": 2062,
+        "paired": 2062,
+        "previousEmpty": 0,
+        "currentEmpty": 0,
+        "hokomAceKing": {
+          "cards": 2079,
+          "seatPredictions": 10395,
+          "previous": 0.142167,
+          "current": 0.140551,
+          "errorReductionPct": 1.14
+        },
+        "jokers": {
+          "cards": 2669,
+          "seatPredictions": 13345,
+          "previous": 0.147755,
+          "current": 0.145851,
+          "errorReductionPct": 1.29
+        }
+      }
+    },
+    "old": {
+      "ustad": {
+        "eligible": 1009,
+        "paired": 1009,
+        "previousEmpty": 0,
+        "currentEmpty": 0,
+        "hokomAceKing": {
+          "cards": 1289,
+          "seatPredictions": 3867,
+          "previous": 0.192608,
+          "current": 0.190137,
+          "errorReductionPct": 1.28
+        }
+      }
+    }
+  }
+}
