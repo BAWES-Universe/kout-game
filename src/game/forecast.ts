@@ -3,11 +3,13 @@ import {
   defaults,
   isJoker,
   lead,
+  playOf,
   rank,
   suit,
   suits,
   winner,
   type Card,
+  type PlayContext,
   type Suit,
   type View,
 } from './rules'
@@ -17,6 +19,7 @@ import {
 // The ordering in Hokom is ... K, black, ace, red. Jokers have no printed
 // suit for following. Real moves always come from the engine's legal list.
 interface Face {
+  card: Card
   color: number
   power: number
   wild: boolean
@@ -30,7 +33,7 @@ function faces(trump: Suit) {
     const s = suit(card)
     const color = !s || s === trump ? 0 : suits.indexOf(s) + 1
     const power = card === 'JR' ? 16 : card === 'JB' ? 14 : card === 'A' + trump ? 15 : rank(card)
-    table[card] = { color, power, wild: isJoker(card), bit: 1 << power, cost: power + (color ? 0 : 20) }
+    table[card] = { card, color, power, wild: isJoker(card), bit: 1 << power, cost: power + (color ? 0 : 20) }
   }
   return table
 }
@@ -38,7 +41,7 @@ const lookup = { S: faces('S'), C: faces('C'), H: faces('H'), D: faces('D') }
 
 // Pick a lead using only the acting seat's cards and public outstanding
 // ranks. Draw Hokom with length, run promoted masters and open short suits.
-function open(hand: Face[], live: number[], attack: boolean, bawan: boolean) {
+function open(hand: Face[], live: number[], attack: boolean, canOpen: number) {
   let best = -Infinity,
     pick = 0
   let trumps = 0,
@@ -50,7 +53,7 @@ function open(hand: Face[], live: number[], attack: boolean, bawan: boolean) {
     }
   for (let i = 0; i < hand.length; i++) {
     const { color, power, bit, wild } = hand[i]
-    if (wild && !bawan && trumps && hand.length > 1) {
+    if (wild && !(canOpen & bit) && hand.length > 1) {
       if (best === -Infinity && power < hand[pick].power) pick = i
       continue
     }
@@ -110,7 +113,7 @@ function reply(hand: Face[], live: number[], led: number, high: number, partner:
  * scratch arrays and resets them from the same world. No search policy
  * receives another seat's cards. A live Bawan lead calls for Hokom.
  */
-export function forecast(v: Pick<View, 'trick' | 'seat'>, trump: Suit, maker: number) {
+export function forecast(v: Pick<View, 'trick' | 'tricks' | 'options' | 'seat'>, trump: Suit, maker: number) {
   const face = lookup[trump]
   const led = lead(v.trick, trump)
   const first = led === null ? -1 : led === trump ? 0 : suits.indexOf(led) + 1
@@ -120,8 +123,24 @@ export function forecast(v: Pick<View, 'trick' | 'seat'>, trump: Suit, maker: nu
   const side = v.seat % 2
   const hands: Face[][] = []
   const live = [0, 0, 0, 0, 0]
-  return (world: Card[][], bawan: boolean, candidate?: Card, need?: number) => {
+  const both = face.JR.bit | face.JB.bit
+  return (world: Card[][], bid: number, candidate?: Card, need?: number) => {
     const n = world.length
+    // Only resumed tables need the old permission checks. Carry simulated
+    // history separately so a later lead sees exactly the cards that fell.
+    const legacy: PlayContext | undefined =
+      v.options.jokerLead === 'bawan'
+        ? undefined
+        : {
+            options: v.options,
+            maker,
+            bid,
+            trump,
+            seat: v.seat,
+            hand: [],
+            tricks: v.tricks.slice(),
+            trick: v.trick.slice(),
+          }
     live.fill(0)
     for (let i = 0; i < n; i++) {
       const cards = (hands[i] ??= [])
@@ -142,7 +161,15 @@ export function forecast(v: Pick<View, 'trick' | 'seat'>, trump: Suit, maker: nu
     while (remaining) {
       const hand = hands[seat]
       const attack = seat % 2 === maker % 2
-      const canOpen = !count && bawan && attack
+      let canOpen = !count && bid === 9 && attack ? both : 0
+      if (legacy && !count && hand.some((c) => c.wild)) {
+        legacy.seat = seat
+        legacy.hand = hand.map((c) => c.card)
+        canOpen = 0
+        for (const c of hand) {
+          if (c.wild && !playOf(legacy, c.card).dead) canOpen |= c.bit
+        }
+      }
       const index =
         forced >= 0
           ? forced
@@ -156,12 +183,17 @@ export function forecast(v: Pick<View, 'trick' | 'seat'>, trump: Suit, maker: nu
       hand[index] = hand[hand.length - 1]
       hand.pop()
       live[card.color] ^= card.bit
-      if (color < 0 && (!card.wild || canOpen)) color = card.color
+      if (color < 0 && (!card.wild || canOpen & card.bit)) color = card.color
+      if (legacy) legacy.trick.push({ seat, card: card.card, dead: color < 0 })
       if (color >= 0 && (!card.color || color === card.color) && card.cost > high) {
         high = card.cost
         best = seat
       }
       if (++count === n) {
+        if (legacy) {
+          legacy.tricks.push(legacy.trick)
+          legacy.trick = []
+        }
         if (best % 2 === side) wins++
         remaining--
         if (need && (wins >= need || wins + remaining < need)) break

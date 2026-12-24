@@ -70,6 +70,8 @@ export function auction(v: View, difficulty: Options['difficulty']) {
   if (!worlds.length) return { trump, bid: v.malzoom ? 5 : 0 }
   const control = v.hand.reduce((n, c) => n + Number(rank(c) >= 14), 0)
   const sweep = max === 9 && (min === 9 || control >= 2 || suits[0].length >= 5)
+  // In older bid/standard rooms only red gains the lead on eight.
+  const redOnEight = v.options.jokerLead === 'bid' || v.options.jokerLead === 'standard'
   const floors = minimum[v.options.old ? 'old' : v.options.players]
   const jokers = v.hand.length - plain.length
   const candidates = suits.filter((s) => s.strength >= suits[0].strength - 5).slice(0, 2)
@@ -80,10 +82,12 @@ export function auction(v: View, difficulty: Options['difficulty']) {
     const makes = Array<number>(10).fill(0)
     for (const world of worlds) {
       if (min < 9) {
-        const taken = evaluate(world, false)
-        for (let n = min; n <= taken && n <= 8; n++) makes[n]++
+        const taken = evaluate(world, min)
+        const upper = redOnEight && min < 8 ? 7 : 8
+        for (let n = min; n <= taken && n <= upper; n++) makes[n]++
+        if (upper === 7 && evaluate(world, 8, undefined, 8) >= 8) makes[8]++
       }
-      if (sweep && evaluate(world, true, undefined, 9) === 9) makes[9]++
+      if (sweep && evaluate(world, 9, undefined, 9) === 9) makes[9]++
     }
     for (let n = min; n <= (offer ? max : min); n++) {
       const chance = makes[n] / worlds.length

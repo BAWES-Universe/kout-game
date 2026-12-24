@@ -223,7 +223,7 @@ function plan(v: View, legal: Card[], preferred: Card) {
     for (const cards of worlds) {
       if (exact) score += endgame(v, cards, card) * 5
       else {
-        const taken = evaluate(cards, v.bid === 9, card)
+        const taken = evaluate(cards, v.bid, card)
         score += (taken >= need ? 5 : 0) + taken
       }
     }
