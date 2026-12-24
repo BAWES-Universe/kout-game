@@ -22,10 +22,25 @@ for (const [name, setup] of Object.entries(positions)) {
   })
 }
 
-test('when void in clubs under red, even a small Hokom is cheaper than throwing an ace', () => {
+test('when void in clubs under red, save both the ace and Hokom by discarding the small diamond', () => {
   const game = position({ seed: 88, bids: [5, 0, 0, 0], trump: 'S', plays: '10C JR' })
   const seat = view(game, game.turn)
   assert.ok(seat.legal.some((a) => a.type === 'play' && a.card === 'AD'))
+  for (const level of levels) {
+    assert.deepEqual(chooseAction(seat, level), { type: 'play', card: '7D' })
+  }
+})
+
+test('with no side discard left under red, save the ace over a small Hokom', () => {
+  const game = position({
+    seed: 463,
+    bids: [5, 0, 0, 0],
+    trump: 'S',
+    plays: '8D 7D 9D 6C 8S 7S JS QS 7H 8C 10H 9H 7C 9C KC 10C 8H 9S KH AH QD 10S 10D KD JC JD JH AC JR QC',
+  })
+  const seat = view(game, game.turn)
+  assert.deepEqual(seat.hand, ['6S', 'AD'])
+  assert.equal(seat.legal.length, 2)
   for (const level of levels) {
     assert.deepEqual(chooseAction(seat, level), { type: 'play', card: '6S' })
   }

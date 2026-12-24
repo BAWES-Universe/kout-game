@@ -1,0 +1,486 @@
+{
+  "baseline": "c31a0420a6390837c257975767eaf728171e3ef4",
+  "prefix": "ustad-v1/",
+  "start": 400,
+  "count": 400,
+  "jobs": 3,
+  "node": "v22.24.0",
+  "modes": {
+    "4": {
+      "self": {
+        "normal": {
+          "contracts": {
+            "5": 334,
+            "6": 62,
+            "7": 4
+          },
+          "made": {
+            "5": 253,
+            "6": 56,
+            "7": 4
+          },
+          "successes": 313,
+          "forcedBab": 153,
+          "madeForcedBab": 99,
+          "partnerRaises": 0,
+          "joker": {
+            "played": 645,
+            "dead": 0,
+            "led": 0,
+            "noPlainReply": 9,
+            "opportunities": 1534,
+            "optionalReplies": 636,
+            "overPartner": 7,
+            "losing": 0,
+            "cheaperLast": 2,
+            "overSecurePartner": 0,
+            "flagged": 2
+          },
+          "decisionUs": {
+            "count": 13256,
+            "p50": 4,
+            "p95": 27,
+            "p99": 118,
+            "max": 18681
+          }
+        },
+        "hard": {
+          "contracts": {
+            "5": 285,
+            "6": 94,
+            "7": 20,
+            "9": 1
+          },
+          "made": {
+            "5": 234,
+            "6": 69,
+            "7": 15,
+            "9": 1
+          },
+          "successes": 319,
+          "forcedBab": 39,
+          "madeForcedBab": 31,
+          "partnerRaises": 0,
+          "joker": {
+            "played": 671,
+            "dead": 0,
+            "led": 2,
+            "noPlainReply": 24,
+            "opportunities": 2486,
+            "optionalReplies": 645,
+            "overPartner": 24,
+            "losing": 0,
+            "cheaperLast": 38,
+            "overSecurePartner": 3,
+            "flagged": 35
+          },
+          "decisionUs": {
+            "count": 14148,
+            "p50": 4205,
+            "p95": 83482,
+            "p99": 134871,
+            "max": 452014
+          }
+        },
+        "candidate": {
+          "contracts": {
+            "5": 268,
+            "6": 79,
+            "7": 45,
+            "8": 6,
+            "9": 2
+          },
+          "made": {
+            "5": 219,
+            "6": 59,
+            "7": 32,
+            "8": 5,
+            "9": 1
+          },
+          "successes": 316,
+          "forcedBab": 39,
+          "madeForcedBab": 31,
+          "partnerRaises": 23,
+          "joker": {
+            "played": 640,
+            "dead": 6,
+            "led": 3,
+            "noPlainReply": 29,
+            "opportunities": 2203,
+            "optionalReplies": 602,
+            "overPartner": 0,
+            "losing": 0,
+            "cheaperLast": 8,
+            "overSecurePartner": 0,
+            "flagged": 5
+          },
+          "decisionUs": {
+            "count": 14044,
+            "p50": 538,
+            "p95": 11803,
+            "p99": 28832,
+            "max": 118477
+          }
+        }
+      },
+      "candidateVs": {
+        "normal": {
+          "wins": 491,
+          "losses": 309,
+          "pointsFor": 2930,
+          "pointsAgainst": 1997,
+          "winShare": {
+            "mean": 0.6138,
+            "approx95": [
+              0.5882,
+              0.6393
+            ]
+          },
+          "pointsPerDeal": {
+            "mean": 1.1663,
+            "approx95": [
+              0.7816,
+              1.5509
+            ]
+          }
+        },
+        "hard": {
+          "wins": 404,
+          "losses": 396,
+          "pointsFor": 2685,
+          "pointsAgainst": 2445,
+          "winShare": {
+            "mean": 0.505,
+            "approx95": [
+              0.4812,
+              0.5288
+            ]
+          },
+          "pointsPerDeal": {
+            "mean": 0.3,
+            "approx95": [
+              -0.0654,
+              0.6654
+            ]
+          }
+        }
+      }
+    },
+    "6": {
+      "self": {
+        "normal": {
+          "contracts": {
+            "5": 271,
+            "6": 116,
+            "7": 12,
+            "8": 1
+          },
+          "made": {
+            "5": 209,
+            "6": 92,
+            "7": 8,
+            "8": 0
+          },
+          "successes": 309,
+          "forcedBab": 18,
+          "madeForcedBab": 13,
+          "partnerRaises": 0,
+          "joker": {
+            "played": 680,
+            "dead": 3,
+            "led": 0,
+            "noPlainReply": 8,
+            "opportunities": 1842,
+            "optionalReplies": 669,
+            "overPartner": 12,
+            "losing": 0,
+            "cheaperLast": 2,
+            "overSecurePartner": 1,
+            "flagged": 3
+          },
+          "decisionUs": {
+            "count": 20236,
+            "p50": 3,
+            "p95": 17,
+            "p99": 94,
+            "max": 75351
+          }
+        },
+        "hard": {
+          "contracts": {
+            "5": 330,
+            "6": 64,
+            "7": 6
+          },
+          "made": {
+            "5": 252,
+            "6": 56,
+            "7": 5
+          },
+          "successes": 313,
+          "forcedBab": 21,
+          "madeForcedBab": 17,
+          "partnerRaises": 0,
+          "joker": {
+            "played": 681,
+            "dead": 2,
+            "led": 0,
+            "noPlainReply": 28,
+            "opportunities": 2685,
+            "optionalReplies": 651,
+            "overPartner": 29,
+            "losing": 0,
+            "cheaperLast": 18,
+            "overSecurePartner": 2,
+            "flagged": 17
+          },
+          "decisionUs": {
+            "count": 20872,
+            "p50": 13,
+            "p95": 111165,
+            "p99": 209476,
+            "max": 715319
+          }
+        },
+        "candidate": {
+          "contracts": {
+            "5": 290,
+            "6": 76,
+            "7": 32,
+            "8": 1,
+            "9": 1
+          },
+          "made": {
+            "5": 226,
+            "6": 62,
+            "7": 19,
+            "8": 0,
+            "9": 0
+          },
+          "successes": 307,
+          "forcedBab": 9,
+          "madeForcedBab": 7,
+          "partnerRaises": 29,
+          "joker": {
+            "played": 653,
+            "dead": 2,
+            "led": 2,
+            "noPlainReply": 32,
+            "opportunities": 2489,
+            "optionalReplies": 617,
+            "overPartner": 0,
+            "losing": 0,
+            "cheaperLast": 2,
+            "overSecurePartner": 0,
+            "flagged": 1
+          },
+          "decisionUs": {
+            "count": 20884,
+            "p50": 415,
+            "p95": 16048,
+            "p99": 35140,
+            "max": 234906
+          }
+        }
+      },
+      "candidateVs": {
+        "normal": {
+          "wins": 439,
+          "losses": 361,
+          "pointsFor": 2995,
+          "pointsAgainst": 2344,
+          "winShare": {
+            "mean": 0.5487,
+            "approx95": [
+              0.5236,
+              0.5739
+            ]
+          },
+          "pointsPerDeal": {
+            "mean": 0.8137,
+            "approx95": [
+              0.4149,
+              1.2126
+            ]
+          }
+        },
+        "hard": {
+          "wins": 415,
+          "losses": 385,
+          "pointsFor": 2678,
+          "pointsAgainst": 2544,
+          "winShare": {
+            "mean": 0.5188,
+            "approx95": [
+              0.4954,
+              0.5421
+            ]
+          },
+          "pointsPerDeal": {
+            "mean": 0.1675,
+            "approx95": [
+              -0.1922,
+              0.5272
+            ]
+          }
+        }
+      }
+    },
+    "old": {
+      "self": {
+        "normal": {
+          "contracts": {
+            "5": 399,
+            "6": 1
+          },
+          "made": {
+            "5": 235,
+            "6": 1
+          },
+          "successes": 236,
+          "forcedBab": 378,
+          "madeForcedBab": 214,
+          "partnerRaises": 0,
+          "joker": {
+            "played": 0,
+            "dead": 0,
+            "led": 0,
+            "noPlainReply": 0,
+            "opportunities": 0,
+            "optionalReplies": 0,
+            "overPartner": 0,
+            "losing": 0,
+            "cheaperLast": 0,
+            "overSecurePartner": 0,
+            "flagged": 0
+          },
+          "decisionUs": {
+            "count": 11976,
+            "p50": 3,
+            "p95": 18,
+            "p99": 83,
+            "max": 36561
+          }
+        },
+        "hard": {
+          "contracts": {
+            "5": 339,
+            "6": 48,
+            "7": 10,
+            "8": 3
+          },
+          "made": {
+            "5": 257,
+            "6": 44,
+            "7": 9,
+            "8": 2
+          },
+          "successes": 312,
+          "forcedBab": 55,
+          "madeForcedBab": 37,
+          "partnerRaises": 0,
+          "joker": {
+            "played": 0,
+            "dead": 0,
+            "led": 0,
+            "noPlainReply": 0,
+            "opportunities": 0,
+            "optionalReplies": 0,
+            "overPartner": 0,
+            "losing": 0,
+            "cheaperLast": 0,
+            "overSecurePartner": 0,
+            "flagged": 0
+          },
+          "decisionUs": {
+            "count": 12948,
+            "p50": 18,
+            "p95": 41421,
+            "p99": 96389,
+            "max": 414949
+          }
+        },
+        "candidate": {
+          "contracts": {
+            "5": 306,
+            "6": 77,
+            "7": 14,
+            "8": 3
+          },
+          "made": {
+            "5": 243,
+            "6": 62,
+            "7": 11,
+            "8": 2
+          },
+          "successes": 318,
+          "forcedBab": 39,
+          "madeForcedBab": 29,
+          "partnerRaises": 16,
+          "joker": {
+            "played": 0,
+            "dead": 0,
+            "led": 0,
+            "noPlainReply": 0,
+            "opportunities": 0,
+            "optionalReplies": 0,
+            "overPartner": 0,
+            "losing": 0,
+            "cheaperLast": 0,
+            "overSecurePartner": 0,
+            "flagged": 0
+          },
+          "decisionUs": {
+            "count": 12676,
+            "p50": 251,
+            "p95": 6564,
+            "p99": 20354,
+            "max": 200757
+          }
+        }
+      },
+      "candidateVs": {
+        "normal": {
+          "wins": 547,
+          "losses": 253,
+          "pointsFor": 2883,
+          "pointsAgainst": 1291,
+          "winShare": {
+            "mean": 0.6837,
+            "approx95": [
+              0.6553,
+              0.7122
+            ]
+          },
+          "pointsPerDeal": {
+            "mean": 1.99,
+            "approx95": [
+              1.6883,
+              2.2917
+            ]
+          }
+        },
+        "hard": {
+          "wins": 416,
+          "losses": 384,
+          "pointsFor": 2259,
+          "pointsAgainst": 2047,
+          "winShare": {
+            "mean": 0.52,
+            "approx95": [
+              0.4951,
+              0.5449
+            ]
+          },
+          "pointsPerDeal": {
+            "mean": 0.265,
+            "approx95": [
+              -0.0007,
+              0.5307
+            ]
+          }
+        }
+      }
+    }
+  }
+}

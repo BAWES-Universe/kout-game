@@ -7,7 +7,8 @@ import {
 } from '../src/game/rules'
 
 const seed = '56'.repeat(32)
-const historical: Options = { ...defaults, jokerLead: 'standard' }
+const regular: Options = { ...defaults, difficulty: 'normal' }
+const historical: Options = { ...regular, jokerLead: 'standard' }
 const start = (patch: Partial<Options> = {}) => createGame({ ...defaults, ...patch }, seed)
 const bid = (g: Game, n: number) => act(g, g.turn, { type: 'bid', bid: n })
 const play = (g: Game, card: Card) => act(g, g.turn, { type: 'play', card })
@@ -59,8 +60,11 @@ test('v3 voids the all-number seat in the v1/v2 golden deal without moving the d
   assert.deepEqual(v2.hands, legacy.hands)
   const v3 = replay(historical, seed, [], '714250c113434a0b3188f7b41f937273d46a5cb5d025718f5cd5f6b67e1e5265')
   assert.deepEqual(g.hands, v3.hands)
-  const fixed = replay(defaults, seed, [], 'eaf2ee3dc836eefe55d34408a25419db60b3df3dc18d03843a956431a7de08b7')
-  assert.equal(g.commitment, '700d90a25f4d636108e107a4f289d80684b1e24fab705ba168468ddd6eef0958')
+  const fixed = replay(regular, seed, [], 'eaf2ee3dc836eefe55d34408a25419db60b3df3dc18d03843a956431a7de08b7')
+  const previous = createGame(regular, seed)
+  assert.equal(previous.commitment, '700d90a25f4d636108e107a4f289d80684b1e24fab705ba168468ddd6eef0958')
+  assert.notEqual(previous.commitment, g.commitment)
+  assert.deepEqual(previous.hands, g.hands)
   assert.equal(fixed.dealer, g.dealer)
   assert.deepEqual(fixed.hands, g.hands)
   assert.deepEqual(v2.hands[2], ['6S', '10C', '7H', '9C', '8H', '8S', '10S', '7C', '10H'])

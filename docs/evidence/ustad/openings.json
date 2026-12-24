@@ -1,0 +1,190 @@
+{
+  "baseline": "c31a0420a6390837c257975767eaf728171e3ef4",
+  "prefix": "ustad-open-v1/",
+  "count": 10000,
+  "filter": "Opening seat only, at least one joker and four or more printed cards including the ace in one suit. First three eligible examples per mode. Zero means pass.",
+  "modes": {
+    "4": {
+      "eligible": 697,
+      "calls": {
+        "normal": {
+          "0": 131,
+          "5": 361,
+          "6": 186,
+          "7": 19,
+          "8": 0,
+          "9": 0
+        },
+        "hard": {
+          "0": 6,
+          "5": 391,
+          "6": 221,
+          "7": 76,
+          "8": 0,
+          "9": 3
+        },
+        "candidate": {
+          "0": 11,
+          "5": 346,
+          "6": 148,
+          "7": 163,
+          "8": 8,
+          "9": 21
+        }
+      },
+      "examples": [
+        {
+          "seed": "ustad-open-v1/31",
+          "seat": 2,
+          "hand": [
+            "JR",
+            "9H",
+            "7H",
+            "8D",
+            "JH",
+            "8C",
+            "QS",
+            "QC",
+            "AH"
+          ],
+          "bids": {
+            "normal": 0,
+            "hard": 5,
+            "candidate": 5
+          }
+        },
+        {
+          "seed": "ustad-open-v1/84",
+          "seat": 0,
+          "hand": [
+            "JS",
+            "AH",
+            "JC",
+            "JR",
+            "JH",
+            "8H",
+            "7C",
+            "QH",
+            "9S"
+          ],
+          "bids": {
+            "normal": 0,
+            "hard": 5,
+            "candidate": 5
+          }
+        },
+        {
+          "seed": "ustad-open-v1/93",
+          "seat": 1,
+          "hand": [
+            "JB",
+            "JD",
+            "AD",
+            "7D",
+            "9C",
+            "9S",
+            "8H",
+            "10D",
+            "KC"
+          ],
+          "bids": {
+            "normal": 0,
+            "hard": 5,
+            "candidate": 5
+          }
+        }
+      ]
+    },
+    "6": {
+      "eligible": 372,
+      "calls": {
+        "normal": {
+          "0": 0,
+          "5": 193,
+          "6": 148,
+          "7": 29,
+          "8": 2,
+          "9": 0
+        },
+        "hard": {
+          "0": 5,
+          "5": 266,
+          "6": 90,
+          "7": 11,
+          "8": 0,
+          "9": 0
+        },
+        "candidate": {
+          "0": 2,
+          "5": 190,
+          "6": 99,
+          "7": 76,
+          "8": 2,
+          "9": 3
+        }
+      },
+      "examples": [
+        {
+          "seed": "ustad-open-v1/19",
+          "seat": 4,
+          "hand": [
+            "9S",
+            "JB",
+            "10D",
+            "AD",
+            "2H",
+            "AC",
+            "5D",
+            "4C",
+            "JD"
+          ],
+          "bids": {
+            "normal": 6,
+            "hard": 5,
+            "candidate": 5
+          }
+        },
+        {
+          "seed": "ustad-open-v1/30",
+          "seat": 5,
+          "hand": [
+            "3S",
+            "KS",
+            "7D",
+            "JR",
+            "6S",
+            "AD",
+            "4C",
+            "4D",
+            "JD"
+          ],
+          "bids": {
+            "normal": 5,
+            "hard": 5,
+            "candidate": 6
+          }
+        },
+        {
+          "seed": "ustad-open-v1/36",
+          "seat": 5,
+          "hand": [
+            "7H",
+            "8C",
+            "KS",
+            "2C",
+            "5C",
+            "JB",
+            "JR",
+            "KC",
+            "AC"
+          ],
+          "bids": {
+            "normal": 8,
+            "hard": 7,
+            "candidate": 7
+          }
+        }
+      ]
+    }
+  }
+}

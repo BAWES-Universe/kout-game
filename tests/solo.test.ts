@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { observe, verified } from '../src/audit'
-import { createGame, defaults, replay, type Action, type Options } from '../src/game/rules'
+import { chooseAction } from '../src/game/bots'
+import { act, createGame, defaults, replay, view, type Action, type Options } from '../src/game/rules'
 import { HAMAM_MS, type Snapshot } from '../src/session'
 import { hasSave, solo } from '../src/solo'
 import { modes, opening as dealerOpening, settle } from './dealer'
@@ -11,7 +12,8 @@ import { save } from './yikhees'
 const key = 'kout.solo.v1'
 const profile = { name: 'Noura', avatar: 2 }
 const seed = '0'.repeat(64)
-const options: Options = { ...defaults, timer: 0, target: 31, bawan: 'never' }
+// Preserve the level bound into the recorded games below.
+const options: Options = { ...defaults, difficulty: 'normal', timer: 0, target: 31, bawan: 'never' }
 
 function storage(t: TestContext) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
@@ -196,7 +198,7 @@ test('a previous build’s red opening on eight resumes from v3 without changing
   const items = storage(t)
   const previous = {
     seed: 'yk-18',
-    options: { ...defaults, timer: 0, jokerLead: 'standard' },
+    options: { ...defaults, timer: 0, jokerLead: 'standard', difficulty: 'normal' },
     commitment: '2da88e5297a6ef8e694dde975f6cc3dfa77d92b25e1cca172f853ecc2c434483',
     log: [...bids(8, 0, 0, 0), { type: 'trump', suit: 'S' }, ...cards('JR')],
   }
@@ -210,6 +212,7 @@ test('a previous build’s red opening on eight resumes from v3 without changing
   old.close()
   assert.equal(items.has('kout.solo.v3'), false)
   assert.equal(JSON.parse(items.get('kout.solo.v6')!).commitment, previous.commitment)
+  assert.equal(seen[0].view.options.difficulty, 'normal')
   assert.deepEqual(seen[0].view.trick, [{ seat: 0, card: 'JR', dead: false }])
 
   // A still-open Hamam tab saves again. Continue sticks to the migrated match.
@@ -322,4 +325,94 @@ test('Continue recovers moves made in an old tab after migration, including less
     assert.ok(!items.has(old))
     assert.deepEqual(await resume(), next)
   }
+})
+
+for (const mode of [
+  { players: 4, old: false, seed: 'ustad-0' },
+  { players: 6, old: false, seed: 'ustad-5' },
+  { players: 4, old: true, seed: 'ustad-0' },
+] as const) {
+  const { players, old, seed } = mode
+  test(`${old ? 'Old Kout' : 'Bo ' + players} schedules Expert from seat views and honors saved levels`, async (t) => {
+    const items = storage(t)
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 })
+    t.mock.method(Math, 'random', () => 0.5)
+    assert.equal(defaults.difficulty, 'hard')
+    for (const difficulty of [defaults.difficulty, 'normal', 'easy'] as const) {
+      let game = createGame({ ...defaults, players, old, difficulty, timer: 0 }, seed)
+      assert.equal(game.turn, 1)
+      items.set('kout.solo.v6', save(game))
+      const states: Snapshot[] = []
+      const session = solo(defaults, profile, (s) => states.push(s), 'resume')
+      await Promise.resolve()
+      // Reconstruct the auction and first hand with the same seat-only
+      // information. No reference to the real game reaches chooseAction.
+      while (!game.tricks.length) {
+        assert.deepEqual(states.at(-1)!.view, view(game, 0))
+        const v = view(game, game.turn)
+        if (game.turn === 0) {
+          session.act(v.legal[0])
+          game = act(game, 0, v.legal[0])
+        } else {
+          const expected = chooseAction(v, difficulty)
+          t.mock.timers.tick(game.log.length ? 1050 : 2850)
+          game = act(game, game.turn, expected)
+        }
+      }
+      assert.deepEqual(states.at(-1)!.view, view(game, 0))
+      assert.deepEqual(JSON.parse(items.get('kout.solo.v6')!).log, game.log)
+      session.close()
+    }
+  })
+}
+
+test('Expert precomputes one seat only, ignores late replies and never moves after close', async (t) => {
+  const items = storage(t)
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 })
+  t.mock.method(Math, 'random', () => 0.5)
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'Worker', previous)
+    else Reflect.deleteProperty(globalThis, 'Worker')
+  })
+  const requests: unknown[] = []
+  let stopped = 0
+  let reply: (turn: number, action: Action) => void
+  class WorkerStub {
+    onmessage!: (message: { data: { turn: number; action: Action } }) => void
+    postMessage(message: unknown) {
+      requests.push(structuredClone(message))
+      reply = (turn, action) => this.onmessage({ data: { turn, action } })
+    }
+    terminate() {
+      stopped++
+    }
+  }
+  Object.defineProperty(globalThis, 'Worker', { configurable: true, value: WorkerStub })
+  const game = createGame({ ...defaults, timer: 0 }, 'ustad-0')
+  const saved = save(game)
+  items.set('kout.solo.v6', saved)
+  const states: Snapshot[] = []
+  const session = solo(defaults, profile, (s) => states.push(s), 'resume')
+  await Promise.resolve()
+  assert.deepEqual(requests, [{ turn: 0, seat: view(game, 1) }])
+  // Use a distinct legal bid to confirm that the timer consumes the prepared reply.
+  const prepared: Action = { type: 'bid', bid: 5 }
+  reply!(0, prepared)
+  assert.equal(states.length, 1)
+  t.mock.timers.tick(2850)
+  const next = act(game, 1, prepared)
+  assert.deepEqual(states.at(-1)!.view, view(next, 0))
+  const seat = view(next, 2)
+  assert.deepEqual(requests[1], { turn: 1, seat })
+  // A duplicate for turn zero would now be illegal. With no timely answer
+  // for turn one, use the very same policy as the worker at the deadline.
+  reply!(0, prepared)
+  t.mock.timers.tick(1050)
+  assert.deepEqual(states.at(-1)!.view, view(act(next, 2, chooseAction(seat, 'hard')), 0))
+  session.close()
+  assert.equal(stopped, 1)
+  reply!(2, prepared)
+  t.mock.timers.tick(10000)
+  assert.equal(states.length, 3)
 })

@@ -34,6 +34,7 @@ async function join(host, guest) {
   await host.locator('#name').fill('Mubarak')
   await host.locator('[data-do=welcome]').click()
   await host.locator('[data-players="4"]').click()
+  assert.equal(await host.locator('[data-key=difficulty]').inputValue(), 'hard')
   await host.locator('#name').fill('Mubarak')
   await host.locator('[data-do=create]').click()
   await host.getByText('1 / 4 seats taken').waitFor()

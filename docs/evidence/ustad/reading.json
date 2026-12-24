@@ -1,0 +1,123 @@
+{
+  "baseline": "c31a0420a6390837c257975767eaf728171e3ef4",
+  "prefix": "ustad-v1/",
+  "dealsPerModeAndLevel": 400,
+  "requestedSamplesPerReader": 48,
+  "positions": "Baseline self-play, second player to act on hands 1, 3, 5, 7 and 9 if reached. Eligible positions have at least one unseen target. Paired positions have samples from both readers.",
+  "metric": "Mean squared error per unseen card and other seat, also known as the binary Brier score. Predicted ownership is the fraction of sampled worlds assigning that card to the seat. The observed value is 1 for the actual owner and 0 elsewhere. Lower is better.",
+  "interpretation": "Error reduction is relative to the previous sampler on exactly the same observations. The level labels describe the baseline players producing the traces. Repeated observations of a card or a deal are correlated.",
+  "modes": {
+    "4": {
+      "normal": {
+        "eligible": 1129,
+        "paired": 1129,
+        "previousEmpty": 0,
+        "currentEmpty": 0,
+        "hokomAceKing": {
+          "cards": 976,
+          "seatPredictions": 2928,
+          "previous": 0.211324,
+          "current": 0.205244,
+          "errorReductionPct": 2.88
+        },
+        "jokers": {
+          "cards": 1408,
+          "seatPredictions": 4224,
+          "previous": 0.208865,
+          "current": 0.177152,
+          "errorReductionPct": 15.18
+        }
+      },
+      "hard": {
+        "eligible": 1404,
+        "paired": 1404,
+        "previousEmpty": 0,
+        "currentEmpty": 0,
+        "hokomAceKing": {
+          "cards": 1530,
+          "seatPredictions": 4590,
+          "previous": 0.203073,
+          "current": 0.188999,
+          "errorReductionPct": 6.93
+        },
+        "jokers": {
+          "cards": 1812,
+          "seatPredictions": 5436,
+          "previous": 0.213278,
+          "current": 0.192883,
+          "errorReductionPct": 9.56
+        }
+      }
+    },
+    "6": {
+      "normal": {
+        "eligible": 1201,
+        "paired": 1201,
+        "previousEmpty": 0,
+        "currentEmpty": 0,
+        "hokomAceKing": {
+          "cards": 1225,
+          "seatPredictions": 6125,
+          "previous": 0.153829,
+          "current": 0.149585,
+          "errorReductionPct": 2.76
+        },
+        "jokers": {
+          "cards": 1453,
+          "seatPredictions": 7265,
+          "previous": 0.154946,
+          "current": 0.142617,
+          "errorReductionPct": 7.96
+        }
+      },
+      "hard": {
+        "eligible": 1439,
+        "paired": 1439,
+        "previousEmpty": 0,
+        "currentEmpty": 0,
+        "hokomAceKing": {
+          "cards": 1766,
+          "seatPredictions": 8830,
+          "previous": 0.152015,
+          "current": 0.145659,
+          "errorReductionPct": 4.18
+        },
+        "jokers": {
+          "cards": 1832,
+          "seatPredictions": 9160,
+          "previous": 0.158034,
+          "current": 0.147959,
+          "errorReductionPct": 6.38
+        }
+      }
+    },
+    "old": {
+      "normal": {
+        "eligible": 599,
+        "paired": 599,
+        "previousEmpty": 0,
+        "currentEmpty": 0,
+        "hokomAceKing": {
+          "cards": 744,
+          "seatPredictions": 2232,
+          "previous": 0.215864,
+          "current": 0.215028,
+          "errorReductionPct": 0.39
+        }
+      },
+      "hard": {
+        "eligible": 922,
+        "paired": 922,
+        "previousEmpty": 0,
+        "currentEmpty": 0,
+        "hokomAceKing": {
+          "cards": 1360,
+          "seatPredictions": 4080,
+          "previous": 0.20247,
+          "current": 0.175751,
+          "errorReductionPct": 13.2
+        }
+      }
+    }
+  }
+}

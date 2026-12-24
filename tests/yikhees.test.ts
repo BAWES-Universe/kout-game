@@ -171,7 +171,7 @@ for (const players of [4, 6] as const) {
 }
 
 test('a real pre-change receipt with red on eight still verifies, but cannot opt a new table out', () => {
-  const old: Options = { ...defaults, timer: 0, target: 31, jokerLead: 'standard' }
+  const old: Options = { ...defaults, timer: 0, target: 31, jokerLead: 'standard', difficulty: 'normal' }
   const hash = 'aa264f59216fdb3b76d05697c1705109427bfa00ea7abbc54e0f58968833adc1'
   const log: Action[] = []
   for (const [bid, suit, cards] of [
