@@ -1,0 +1,93 @@
+{
+  "browser": "Chromium 156.0.8078.79",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "cpuSlowdown": 4,
+  "dealsPerMode": 24,
+  "measured": "Expert chooseAction, milliseconds, one warmup deal per mode, excludes single legal moves",
+  "results": [
+    {
+      "players": 4,
+      "old": false,
+      "phase": "bid",
+      "decisions": 96,
+      "p50": 9.4,
+      "p95": 24.4,
+      "max": 122.7
+    },
+    {
+      "players": 4,
+      "old": false,
+      "phase": "trump",
+      "decisions": 24,
+      "p50": 0,
+      "p95": 14.1,
+      "max": 21.2
+    },
+    {
+      "players": 4,
+      "old": false,
+      "phase": "play",
+      "decisions": 580,
+      "p50": 2.3,
+      "p95": 14.2,
+      "max": 52.2
+    },
+    {
+      "players": 6,
+      "old": false,
+      "phase": "bid",
+      "decisions": 144,
+      "p50": 16.5,
+      "p95": 42.6,
+      "max": 58.1
+    },
+    {
+      "players": 6,
+      "old": false,
+      "phase": "trump",
+      "decisions": 24,
+      "p50": 0.1,
+      "p95": 18,
+      "max": 27.7
+    },
+    {
+      "players": 6,
+      "old": false,
+      "phase": "play",
+      "decisions": 835,
+      "p50": 4.3,
+      "p95": 24.6,
+      "max": 69.6
+    },
+    {
+      "players": 4,
+      "old": true,
+      "phase": "bid",
+      "decisions": 96,
+      "p50": 7.8,
+      "p95": 22,
+      "max": 28.1
+    },
+    {
+      "players": 4,
+      "old": true,
+      "phase": "trump",
+      "decisions": 24,
+      "p50": 0,
+      "p95": 10.9,
+      "max": 12.9
+    },
+    {
+      "players": 4,
+      "old": true,
+      "phase": "play",
+      "decisions": 447,
+      "p50": 1.7,
+      "p95": 17.6,
+      "max": 53.1
+    }
+  ]
+}

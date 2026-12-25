@@ -7,24 +7,23 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { tsImport } from 'tsx/esm/api'
 
+import { expert, ustad, prefixFor, traceFile } from './bot-baselines.mjs'
+
 const { values } = parseArgs({
-  options: { deals: { type: 'string', default: '400' }, out: { type: 'string' } },
+  options: { sanad: { type: 'boolean' }, deals: { type: 'string', default: '400' }, out: { type: 'string' } },
 })
 const count = Number(values.deals)
 assert.ok(Number.isSafeInteger(count) && count > 0)
-const baseline = 'c31a0420a6390837c257975767eaf728171e3ef4'
-const prefix = 'ustad-v1/'
-const path = 'artifacts/ustad/base'
+const baseline = values.sanad ? ustad : expert
+const prefix = prefixFor(values.sanad)
+const path = values.sanad ? 'artifacts/sanad/ustad' : 'artifacts/ustad/base'
 const samples = 48
-for (const name of ['rules', 'bots']) {
+for (const name of values.sanad ? ['rules', 'bots', 'auction', 'forecast', 'inference'] : ['rules', 'bots']) {
   const source = execFileSync('git', ['show', baseline + ':src/game/' + name + '.ts'])
   assert.ok(source.equals(readFileSync(path + '/' + name + '.ts')), 'Regenerate pinned baseline traces')
 }
-const { act, createGame, defaults, view } = await tsImport(
-  '../artifacts/ustad/base/rules.ts',
-  import.meta.url,
-)
-const { sampleHands: previous } = await tsImport('../artifacts/ustad/base/bots.ts', import.meta.url)
+const { act, createGame, defaults, view } = await tsImport('../' + path + '/rules.ts', import.meta.url)
+const { sampleHands: previous } = await tsImport('../' + path + '/bots.ts', import.meta.url)
 const { sampleHands: current } = await tsImport('../src/game/inference.ts', import.meta.url)
 
 function predict(v) {
@@ -78,7 +77,8 @@ function score(predictions, seat, hands, metrics) {
 
 function evaluate(mode, level) {
   const options = { ...defaults, players: mode === '6' ? 6 : 4, old: mode === 'old', difficulty: level }
-  const file = path + '/' + baseline + '-' + prefix.slice(0, -1) + '-' + level + '-' + mode + '.json'
+  const source = values.sanad ? 'ustad' : level
+  const file = traceFile(mode, source, prefix)
   const lines = JSON.parse(readFileSync(file, 'utf8'))
   assert.ok(lines.length >= count, 'Regenerate baseline traces with at least ' + count + ' deals')
   const metrics = { hokomAceKing: metric() }
@@ -133,7 +133,9 @@ const report = {
   modes: {},
 }
 for (const mode of ['4', '6', 'old']) {
-  report.modes[mode] = { normal: evaluate(mode, 'normal'), hard: evaluate(mode, 'hard') }
+  report.modes[mode] = values.sanad
+    ? { ustad: evaluate(mode, 'hard') }
+    : { normal: evaluate(mode, 'normal'), hard: evaluate(mode, 'hard') }
 }
 const json = JSON.stringify(report, null, 2) + '\n'
 if (values.out) writeFileSync(values.out, json)

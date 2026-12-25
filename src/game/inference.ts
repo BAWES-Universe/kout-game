@@ -87,7 +87,10 @@ function readTable(v: Evidence) {
     const led = lead(trick, trump)
     const first = trick.find((p) => !p.dead)
     const taking = winner(trick, trump)
+    const prefix: Play[] = []
     for (const p of trick) {
+      const before = winner(prefix, trump)
+      prefix.push(p)
       const { seat, card } = p
       const r = rank(card)
       const s = suit(card)
@@ -124,23 +127,36 @@ function readTable(v: Evidence) {
           read.control[s] *= r >= 12 ? 0.49 : 0.78
         }
       }
-      if (trick.length === n && p === trick[n - 1] && taking % 2 !== seat % 2) {
-        // Last seat let the other team collect. Discount legal winners
-        // passed up, especially if one more hand would have won the deal.
-        const side = seat % 2
-        const close = won[side] + 1 === handTarget(v, side)
-        const prefix = trick.slice(0, -1)
-        const reply = { ...p }
-        prefix.push(reply)
-        for (const alternative of pack) {
-          if (seen.has(alternative)) continue
-          if (s === led && !isJoker(alternative) && suit(alternative) !== led) continue
-          reply.card = alternative
-          if (winner(prefix, trump) !== seat) continue
-          const discount = close ? 0.05 : isJoker(alternative) ? 0.65 : 0.28
-          read.missed.set(alternative, (read.missed.get(alternative) ?? 1) * discount)
+      // Follow the price actually paid. Following low under a winner
+      // suggests no cheaper spot. A last-seat overtake usually costs
+      // exactly as much as necessary. Neither is a guaranteed void.
+      const side = seat % 2
+      const partner = before % 2 === side
+      const last = prefix.length === n
+      const ahead = winner(prefix, trump) === seat
+      const close = won[side] + 1 === handTarget(v, side) || won[1 - side] + 1 === handTarget(v, 1 - side)
+      const reply = { ...p }
+      prefix[prefix.length - 1] = reply
+      for (const alternative of pack) {
+        if (seen.has(alternative)) continue
+        const color = suit(alternative)
+        if (s === led && color && color !== led) continue
+        reply.card = alternative
+        const beats = winner(prefix, trump) === seat
+        let discount = 1
+        if (!partner && !ahead && beats) {
+          // The last seat gives the strongest signal. Earlier seats
+          // can rationally duck for a partner still to play.
+          if (close) discount = last ? 0.05 : 0.47
+          else if (isJoker(alternative)) discount = last ? 0.43 : 0.91
+          else discount = last ? 0.18 : 0.72
+        } else if (s === color && rank(alternative) < r) {
+          if (!ahead || (partner && last)) discount = 0.24
+          else if (beats && last) discount = 0.18
         }
+        if (discount < 1) read.missed.set(alternative, (read.missed.get(alternative) ?? 1) * discount)
       }
+      prefix[prefix.length - 1] = p
     }
     if (trick.length === n) won[taking % 2]++
   }
@@ -165,7 +181,7 @@ function readTable(v: Evidence) {
         const call = read.call > 0 ? Math.max(0, read.call - 0.24 * read.spent) : read.call
         const power = !s ? 1.48 : hokom ? (r >= 13 ? 1.3 : 0.75) : r === 14 ? 0.84 : r === 13 ? 0.36 : 0
         let weight = 1 + call * power
-        if (hokom) weight *= 1.25
+        if (hokom) weight *= 1.55
         if (s) {
           weight *= read.length[s]
           if (r === top[s]) weight *= read.control[s]

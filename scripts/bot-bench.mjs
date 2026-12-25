@@ -1,6 +1,7 @@
 // From the repository root with Node 22 and npm ci. Fetch the baseline
 // commit first in shallow clones. Each board starts at 0–0 under room rules.
 // node scripts/bot-bench.mjs --deals 400 --jobs 3 --out artifacts/ustad/bench.json
+// --sanad adds Ustad, paired Easy diagnostics and an independent board series.
 // --cache saves/replays only pinned baseline self-play. Omit for a fresh run.
 // --start 10000 --deals 12 --skip-expert is a separate, short development sample.
 // --baseline-only, --self-only and --mode 4|6|old can narrow a run further.
@@ -12,10 +13,9 @@ import { parseArgs } from 'node:util'
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads'
 import { tsImport } from 'tsx/esm/api'
 
-const baseline = 'c31a0420a6390837c257975767eaf728171e3ef4'
-const prefix = 'ustad-v1/'
+import { expert as baseline, ustad, prefixFor, traceFile } from './bot-baselines.mjs'
+
 const allModes = ['4', '6', 'old']
-const file = (mode, level) => `artifacts/ustad/base/${baseline}-${prefix.slice(0, -1)}-${level}-${mode}.json`
 const { values: flags } = parseArgs({
   options: {
     deals: { type: 'string', default: '32' },
@@ -26,27 +26,35 @@ const { values: flags } = parseArgs({
     'skip-expert': { type: 'boolean' },
     'self-only': { type: 'boolean' },
     'baseline-only': { type: 'boolean' },
+    sanad: { type: 'boolean' },
     cache: { type: 'boolean' },
   },
 })
+const prefix = prefixFor(flags.sanad)
 const modes = flags.mode ? [flags.mode] : allModes
 const start = Number(flags.start),
   count = Number(flags.deals),
   jobs = Number(flags.jobs)
 const opponents = flags['skip-expert'] ? ['normal'] : ['normal', 'hard']
-const labels = flags['baseline-only'] ? opponents : [...opponents, 'candidate']
+if (flags.sanad) opponents.push('ustad')
+const baselines = flags.sanad ? [...opponents, 'ustadEasy'] : opponents
+const labels = flags['baseline-only'] ? baselines : [...baselines, 'candidate']
+if (flags.sanad && !flags['baseline-only']) labels.push('easy')
 assert.ok(modes.every((mode) => allModes.includes(mode)))
 assert.ok(Number.isSafeInteger(start) && start >= 0 && Number.isSafeInteger(count) && count >= 2)
 assert.ok(Number.isInteger(jobs) && jobs >= 1 && jobs <= 3)
 
-const { act, createGame, defaults, isJoker, lead, playOf, view, winner } = await tsImport(
-  '../src/game/rules.ts',
-  import.meta.url,
-)
+const { act, createGame, defaults, deck, handTarget, isJoker, lead, playOf, rank, suit, view, winner } =
+  await tsImport('../src/game/rules.ts', import.meta.url)
 
 function jokerStats() {
   return {
     played: 0,
+    deadOpener: 0,
+    wonUnused: 0,
+    plainWinner: 0,
+    cheaperNow: 0,
+    cheaperRunOut: 0,
     dead: 0,
     led: 0,
     noPlainReply: 0,
@@ -67,6 +75,7 @@ function observeJoker(v, card, j) {
   const played = isJoker(card)
   if (played) j.played++
   if (!lead(v.trick, v.trump)) {
+    if (played && !v.trick.length && playOf(v, card).dead) j.deadOpener++
     if (played) j[playOf(v, card).dead ? 'dead' : 'led']++
     return
   }
@@ -83,21 +92,51 @@ function observeJoker(v, card, j) {
   const takes = (c) => winner([...v.trick, playOf(v, c)], v.trump) === v.seat
   const partner = winner(v.trick, v.trump) % 2 === v.seat % 2
   const overtakes = takes(card)
+  const alternatives = plain.filter((a) => takes(a.card))
+  if (alternatives.length) j.plainWinner++
+  const cheaper = alternatives.some((a) => !(card === 'JB' && a.card === 'A' + v.trump))
+  if (cheaper) {
+    j.cheaperNow++
+    const side = v.seat % 2
+    if (handTarget(v, side) - v.won[side] === v.hand.length) j.cheaperRunOut++
+  }
   if (partner && overtakes) j.overPartner++
   // These three flags are disjoint. Only the last seat can be certain that
   // an alternative winner will stand without making any assumptions.
   if (!overtakes) j.losing++
   else if (last && partner) j.overSecurePartner++
   // The Hokom ace outranks black. Preserving that ace is not waste.
-  else if (last && plain.some((a) => !(card === 'JB' && a.card === 'A' + v.trump) && takes(a.card))) {
+  else if (last && cheaper) {
     j.cheaperLast++
   } else return
   if (v.hand.filter((c) => !isJoker(c)).length >= 2) j.flagged++
 }
 
+function observeLead(v, card, leads) {
+  if (v.trick.length) return
+  leads.total++
+  const fallen = new Set(v.tricks.flat().map((p) => p.card))
+  const pack = deck(v.options)
+  const promoted = v.hand.filter((c) => {
+    const s = suit(c)
+    return (
+      s &&
+      s !== v.trump &&
+      rank(c) < 14 &&
+      pack.every((h) => suit(h) !== s || rank(h) <= rank(c) || fallen.has(h))
+    )
+  })
+  if (!promoted.length) return
+  leads.available++
+  if (promoted.includes(card)) leads.cashed++
+  else if (suit(card) === v.trump) leads.drewTrump++
+  else leads.other++
+}
+
 function board(opening, teams, policies, memo, cached) {
   let game = opening
   const moves = [],
+    leads = { total: 0, available: 0, cashed: 0, drewTrump: 0, other: 0 },
     joker = jokerStats()
   let raises = 0
   while (!game.history.length) {
@@ -117,14 +156,21 @@ function board(opening, teams, policies, memo, cached) {
     memo[key].set(observation, move)
     const [action] = move
     if (action.type === 'bid' && action.bid && v.maker % 2 === v.seat % 2) raises++
-    if (action.type === 'play') observeJoker(v, action.card, joker)
+    if (action.type === 'play') {
+      observeJoker(v, action.card, joker)
+      observeLead(v, action.card, leads)
+    }
     moves.push(move)
     game = act(game, game.turn, action)
   }
   const { bid, team, points, made, malzoom } = game.history[0]
+  joker.wonUnused = game.hands.reduce(
+    (n, hand, seat) => n + (seat % 2 === team ? hand.filter(isJoker).length : 0),
+    0,
+  )
   if (cached) assert.equal(cached.length, moves.length)
   assert.ok(bid >= 5 && team >= 0)
-  return { bid, team, points, made, malzoom, joker, raises, moves }
+  return { bid, team, points, made, malzoom, leads, joker, raises, moves }
 }
 
 async function runShard() {
@@ -133,16 +179,22 @@ async function runShard() {
     normal: (v) => old.chooseAction(v, 'normal'),
     hard: (v) => old.chooseAction(v, 'hard'),
   }
+  if (flags.sanad) {
+    const prior = await tsImport('../artifacts/sanad/ustad/bots.ts', import.meta.url)
+    policies.ustad = (v) => prior.chooseAction(v, 'hard')
+    policies.ustadEasy = (v) => prior.chooseAction(v, 'easy')
+  }
   if (!flags['baseline-only']) {
     const current = await tsImport('../src/game/bots.ts', import.meta.url)
+    if (flags.sanad) policies.easy = (v) => current.chooseAction(v, 'easy')
     policies.candidate = (v) => current.chooseAction(v, 'hard')
   }
   const rows = []
   for (const mode of modes) {
     const options = { ...defaults, players: mode === '6' ? 6 : 4, old: mode === 'old' }
     const cached = {}
-    for (const key of opponents) {
-      const path = file(mode, key)
+    for (const key of baselines) {
+      const path = traceFile(mode, key, prefix)
       if (flags.cache && existsSync(path)) cached[key] = JSON.parse(readFileSync(path, 'utf8'))
     }
     for (let i = start + workerData; i < start + count; i += jobs) {
@@ -179,6 +231,7 @@ function describe(records) {
     forcedBab: 0,
     madeForcedBab: 0,
     partnerRaises: 0,
+    leads: { total: 0, available: 0, cashed: 0, drewTrump: 0, other: 0 },
     joker: jokerStats(),
   }
   const times = []
@@ -189,6 +242,7 @@ function describe(records) {
     metrics.forcedBab += Number(r.malzoom && r.bid === 5)
     metrics.madeForcedBab += Number(r.malzoom && r.bid === 5 && r.made)
     metrics.partnerRaises += r.raises
+    for (const key in metrics.leads) metrics.leads[key] += r.leads[key]
     for (const key in metrics.joker) metrics.joker[key] += r.joker[key]
     for (const [, us] of r.moves) times.push(us)
   }
@@ -230,6 +284,15 @@ else {
       execFileSync('git', ['show', baseline + ':src/game/' + name + '.ts']),
     )
   }
+  if (flags.sanad) {
+    mkdirSync('artifacts/sanad/ustad', { recursive: true })
+    for (const name of ['rules', 'bots', 'auction', 'forecast', 'inference']) {
+      writeFileSync(
+        `artifacts/sanad/ustad/${name}.ts`,
+        execFileSync('git', ['show', ustad + ':src/game/' + name + '.ts']),
+      )
+    }
+  }
   const shards = await Promise.all(
     Array.from(
       { length: jobs },
@@ -244,7 +307,16 @@ else {
         }),
     ),
   )
-  const result = { baseline, prefix, start, count, jobs, node: process.version, modes: {} }
+  const result = {
+    baseline,
+    ustad: flags.sanad ? ustad : undefined,
+    prefix,
+    start,
+    count,
+    jobs,
+    node: process.version,
+    modes: {},
+  }
   for (const mode of modes) {
     const rows = shards
       .flat()
@@ -258,9 +330,9 @@ else {
       candidateVs = {}
     for (const key of labels) {
       self[key] = describe(rows.map((r) => r.self[key]))
-      if (key === 'candidate') continue
+      if (!baselines.includes(key)) continue
       if (flags.cache && !start) {
-        const path = file(mode, key)
+        const path = traceFile(mode, key, prefix)
         if (!existsSync(path) || JSON.parse(readFileSync(path, 'utf8')).length < count) {
           writeFileSync(path, JSON.stringify(rows.map((r) => r.self[key].moves)))
         }

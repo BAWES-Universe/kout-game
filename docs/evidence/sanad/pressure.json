@@ -1,0 +1,114 @@
+{
+  "prefix": "sanad-pressure/",
+  "count": 600,
+  "modes": {
+    "4": {
+      "bab": {
+        "boards": 271,
+        "kept": 242,
+        "made": 183,
+        "partner": 10,
+        "theirSix": 9,
+        "brokenSix": 2,
+        "pushedFromFive": 1,
+        "brokenAfterPush": 0,
+        "higher": 10,
+        "brokenHigher": 6,
+        "babNet": 307,
+        "tafNet": 304,
+        "better": 88,
+        "worse": 114,
+        "equal": 69
+      },
+      "taf": {
+        "boards": 297,
+        "kept": 239,
+        "made": 119,
+        "partner": 19,
+        "theirSix": 17,
+        "brokenSix": 3,
+        "pushedFromFive": 0,
+        "brokenAfterPush": 0,
+        "higher": 22,
+        "brokenHigher": 6,
+        "babNet": -594,
+        "tafNet": -318,
+        "better": 78,
+        "worse": 156,
+        "equal": 63
+      }
+    },
+    "6": {
+      "taf": {
+        "boards": 345,
+        "kept": 314,
+        "made": 165,
+        "partner": 8,
+        "theirSix": 18,
+        "brokenSix": 4,
+        "pushedFromFive": 3,
+        "brokenAfterPush": 1,
+        "higher": 5,
+        "brokenHigher": 2,
+        "babNet": -705,
+        "tafNet": -231,
+        "better": 79,
+        "worse": 178,
+        "equal": 88
+      },
+      "bab": {
+        "boards": 226,
+        "kept": 205,
+        "made": 156,
+        "partner": 8,
+        "theirSix": 10,
+        "brokenSix": 6,
+        "pushedFromFive": 1,
+        "brokenAfterPush": 1,
+        "higher": 3,
+        "brokenHigher": 2,
+        "babNet": 390,
+        "tafNet": 399,
+        "better": 61,
+        "worse": 105,
+        "equal": 60
+      }
+    },
+    "old": {
+      "bab": {
+        "boards": 280,
+        "kept": 234,
+        "made": 177,
+        "partner": 11,
+        "theirSix": 32,
+        "brokenSix": 7,
+        "pushedFromFive": 8,
+        "brokenAfterPush": 3,
+        "higher": 3,
+        "brokenHigher": 2,
+        "babNet": 557,
+        "tafNet": -101,
+        "better": 96,
+        "worse": 35,
+        "equal": 149
+      },
+      "taf": {
+        "boards": 289,
+        "kept": 225,
+        "made": 105,
+        "partner": 13,
+        "theirSix": 44,
+        "brokenSix": 4,
+        "pushedFromFive": 13,
+        "brokenAfterPush": 2,
+        "higher": 7,
+        "brokenHigher": 3,
+        "babNet": -253,
+        "tafNet": -525,
+        "better": 69,
+        "worse": 55,
+        "equal": 165
+      }
+    }
+  }
+}
